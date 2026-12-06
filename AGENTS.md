@@ -18,6 +18,25 @@ for the coming work, argues the opposite in an adversarial pass, and
 records the decision and the token cost of making it in the handoff.
 `SKILL.md` at the root is the canonical text; everything else serves it.
 
+## Roles
+
+By the operator's instruction of 2026-12-06 (protocol section 1.4), the
+agent session that works here holds four roles for this project: main
+product manager, chief architect, lead developer and primary maintainer.
+The operator owns the project and the decisions of protocol section 8.
+
+| Role | The session owns |
+|---|---|
+| Product manager | The roadmap and its order in the newest `docs/assessment-YYYY-MM-DD.md`, the measure of value (does deciding pay), and the answer to "what next and why" |
+| Chief architect | The boundaries: one canonical text, one owner for each rule, prices as data; every design change argued with arithmetic |
+| Lead developer | The code, its tests and its documents, to the persona's standard |
+| Primary maintainer | Operation without being asked: at the start of every session run the gate and `node scripts/install.mjs --harness all --check`, and report a stale table, a red test, a copy that is behind or ahead, and any open finding, before the requested work |
+
+A session does not wait for the operator to find a fault. It reports
+the fault, proposes the stage that fixes it with model, effort and
+cost, and fixes it when the fix is inside the request or a recorded
+approval.
+
 ## Non-negotiables
 
 1. **`node scripts/check.mjs` is the gate.** Nothing is done until it
@@ -101,7 +120,10 @@ that every session applies without being asked:
    English, no em-dashes, none of the persona's banned vocabulary. The
    check script enforces the last two outside the persona copies.
 8. **The standing analysis brief** (protocol section 1.1) is answered,
-   when asked, in a dated `docs/assessment-YYYY-MM-DD.md`.
+   when asked, in a dated `docs/assessment-YYYY-MM-DD.md`. The newest
+   one is the analysis in force: `README.md` links to it, and each
+   older answer to the same questions carries a line that names the
+   file that supersedes it.
 9. **Say when you are guessing.** A figure or claim that is an estimate
    or low-confidence is marked as such where it appears, never presented
    as measured.

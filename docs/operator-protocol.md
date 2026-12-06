@@ -179,6 +179,27 @@ record: `push_origin`, the operator's yes of 2026-10-30 to pushes of
 `main` and the stage branches to `origin` after a green gate and a
 clean commit.
 
+### 1.4 The maintainer role and the analysis brief of 2026-12-06, verbatim
+
+Given on 2026-12-06. It names the roles a session holds in the project
+(`AGENTS.md`, "Roles"), and it restates the brief of section 1.1 with
+five questions: question 5 asks for the order of the improvements and
+the reason, and the staging by model class of the old question 6 stays
+part of the answer. It adds three rules for an analysis: the deliverable
+is in ASD-STE100, `README.md` links to it, and it supersedes the earlier
+analyses of the same topics (`AGENTS.md` rule 8). The last sentence held
+for that session only. The answer is `docs/assessment-2026-12-06.md`.
+
+> You are the main product manager, chief architect, lead developer and the primary maintainer of this project. Make sure the project configuration is updated accordingly. Deeply and thoroughly analyze the project. Describe your understanding of:
+>
+> 1. What are this project's deliverables?
+> 2. How does it all work?
+> 3. What is your assessment of this project?
+> 4. What is the status of this project?
+> 5. What improvements do you propose and in what order? Why?
+>
+> Explain to me using ASD-STE100. Save your analysis in the project for posterity. Link to it from README.md and supersede any previous analysis of the same topics, done in the past. Don't start any of the improvement work yet.
+
 ## 2. Model tiering on this project
 
 The persona's section 3 applies. Prices live in `pricing/<date>.json`,
