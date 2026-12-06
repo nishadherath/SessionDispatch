@@ -1,5 +1,7 @@
 # Assessment 2026-10-30 (F4): reassessment on the H2 results
 
+**Superseded on 2026-12-06** by `docs/assessment-2026-12-06.md` for the questions of the analysis brief. This file stays as the record of its date.
+
 Written by Stage F4 (`claude-fable-5-1`, effort `high`, session
 `local_1edc5e80`) from `docs/handoffs/2026-10-30-stage-f4-reassessment.md`,
 reading `eval/results-2026-10-31.md` (its notes first) against the

@@ -7,7 +7,15 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-11-22, fifty-third update, by the public repository scrub session (claude-fable-5-2, high).
+Last updated: 2026-12-06, fifty-fourth update, by the assessment session (claude-fable-5-2, high).
+The operator asked for a full analysis of the project in ASD-STE100. It is `docs/assessment-2026-12-06.md`. It supersedes the four earlier assessments. `README.md` links to it.
+The operator named the session's roles: product manager, chief architect, lead developer and primary maintainer. `AGENTS.md` has a Roles section. Protocol section 1.4 holds the instruction.
+The price table is stale. Anthropic was read on 2026-11-10 and went past the limit on 2026-11-25. OpenAI and Google went past it on 2026-12-05. The calculator refuses each model.
+Gate: `node scripts/check.mjs` exits 2, 141 files read, 1 finding (the stale table). Tests: `npm test` 128 tests, 124 pass, 4 fail (571 s). The four failures come from the stale table.
+Installed copies: 4 copies, 0 files behind. The Claude Code copy has an extra table, `pricing/2026-11-27.json`, that is not in the repository.
+No improvement work started. The operator said so. Eight stages are proposed (M1 to M8, in "To do"). The handoff for M1 is `docs/handoffs/2026-12-06-stage-m1-price-refresh.md`.
+Five decisions wait for the operator: D21 to D25.
+The fifty-third update, of 2026-11-22, by the public repository scrub session (claude-fable-5-2, high), follows.
 The operator asked for the clean-up of the Codex copy ("update copies and cleanup Codex copy").
 The four copies were current before the clean-up: `--check` reported 0 files behind. The installer did not need to run again.
 The session moved the three files that the installer does not own from the Codex copy to the Windows Recycle Bin. The operator can restore them from there.
@@ -120,6 +128,7 @@ The operator asked for status updates in ASD-STE100. This update and later updat
 - `docs/status.md` (this file): work done, work in progress, work to do, decisions.
 - `docs/dispatch/calibration.md`: the cost ledger. It shows the projected cost and the measured cost of each stage.
 - `docs/handoffs/`: one file for each stage. The file of the active stage has the status `ready` or `in-progress`.
+- `docs/assessment-2026-12-06.md`: the analysis in force: deliverables, how it works, assessment, status, the stages M1 to M8 and decisions D21 to D25.
 - `docs/assessment-2026-11-12.md`: the plan for the Fable 5.2 model note, its stages and decision D17.
 - `models/claude-fable-5-2.md`: the model note. The skill reads it only when a session, a piece or a coordinator runs on `claude-fable-5-2`.
 - `docs/acceptance-2026-11-10-f8.md`: the F8 acceptance of Stage O6, its findings, and the rerun against its thresholds.
@@ -161,6 +170,8 @@ The operator asked for status updates in ASD-STE100. This update and later updat
 | Pricing refresh: Google + OpenAI (v1.2.1) | 2026-11-20 | `pricing/2026-11-20.json`: added 13 Google Gemini models (`fetched` 2026-11-20) and refreshed OpenAI (`fetched` 2026-11-20; added `gpt-6.2-astra` and `gpt-6.2-sol`, five earlier GPT-6 rows unchanged). Updated `adapters/gemini-cli-antigravity.md`, `scripts/dispatch.test.mjs`, `scripts/price-table.test.mjs`, `README.md` and `docs/status.md`. Installed across all four harnesses (`0` behind). Gate 138 files read, 0 findings. Tagged `v1.2.1` on `main` and pushed to `origin`. |
 | Public repository scrub | 2026-11-21 | Scan of 1,394 files and 117 commits: no credential or email address. Nine items decided by the operator; four removed from every commit and tag by a history rewrite, with dates in UTC and cited commit ids mapped. 363 files differ at the tip; `SKILL.md` is unchanged. Gate 138 files, 0 findings. Measured 7.164 USD on 39 calls before the closing commit. |
 
+| Assessment of the full project | 2026-12-06 | `docs/assessment-2026-12-06.md`: five questions answered in ASD-STE100; four older assessments marked superseded; Roles in `AGENTS.md`; protocol section 1.4. Found: the table stale from 2026-11-25, four tests that depend on the date, an installed-only table of 2026-11-27. Gate exit 2, 1 finding (the stale table). Measured 6.754 USD on 16 calls before the closing commit. |
+
 ## In progress
 
 | Stage | Session | Class, effort | Where | Estimate |
@@ -179,7 +190,20 @@ On 2026-11-22 the operator decided the removal. The three files went from the Co
 
 ## To do
 
-From `docs/assessment-2026-10-30-f5.md` sections 2 and 6. Costs at API
+From `docs/assessment-2026-12-06.md` section 5. Each cost is an estimate from the ledger, because the calculator refuses the stale table. No stage starts without the operator's word.
+
+| Order | Stage | Class, effort | Estimate | Waits for |
+|---|---|---|---|---|
+| 1 | M1: price refresh, the installed-only table, four tests with a fixed date | sonnet, medium | 1 to 3 USD, 20 to 45 min | the operator's word |
+| 2 | M2: small and true session documents | sonnet, medium | 1 to 3 USD, 20 to 45 min | M1 |
+| 3 | M3: a refresh that needs no person | sonnet, high; acceptance by opus, high | 5 to 10 USD, 1 to 2 h | D21; complete within 14 days of M1 |
+| 4 | M4: the value report | sonnet, medium; one reading by fable | 3 to 5 USD, about 1 h | M1 |
+| 5 | M5: the public repository | sonnet, medium | 2 to 4 USD, 30 to 60 min | D22, D23 |
+| 6 | M6: the open defects | sonnet, medium | 2 to 3 USD, 30 to 45 min | M5 |
+| 7 | M7: the old history leaves this computer | this session or the operator | less than 0.50 USD, 5 min | D24 |
+| 8 | M8: a wider evaluation | sonnet to run, fable to read | 25 to 40 USD, 2 to 3 h | the result of M4 |
+
+The text below is the history of the earlier chains. From `docs/assessment-2026-10-30-f5.md` sections 2 and 6. Costs at API
 list price from `pricing/2026-10-29.json` by one calculator run
 (`node scripts/dispatch.mjs --json docs/dispatch/2026-10-30-f5-close.json --today 2026-10-30`);
 wall clock is the model's, operator review separate.
@@ -238,6 +262,11 @@ assessment; D8 and D9 are repeated below.
 - D18 The tag for the release that holds the Fable 5.2 model note (F10, 2026-11-12): A, decided by the operator on 2026-11-12 ("Tag v1.2.0"). The F10 session made the tag v1.2.0 and pushed it. Five parts below.
 - D19 The standing push approval on a public remote (scrub, 2026-11-21): A, decided by the operator on 2026-11-21 ("Keep the standing approval"). The scope text in `docs/operator-preferences.json` says "public"; below.
 - D20 Commit dates in UTC from now on (scrub, 2026-11-21): A, decided by the operator on 2026-11-21 ("Yes, add rule"). `AGENTS.md` non-negotiable 9 holds the rule; below.
+- D21 How the price table stays fresh (assessment, 2026-12-06): open. Recommended C: a local task each 7 days and a command that copies the newest table into an installed copy. Five parts: `docs/assessment-2026-12-06.md` section 6.
+- D22 The changelog moves to `CHANGELOG.md` (2026-12-06): open. Recommended A, yes. The same section.
+- D23 Continuous integration on GitHub (2026-12-06): open. Recommended A: the gate, the tests on three systems, and a weekly alarm for a stale table. The same section.
+- D24 The old history leaves this computer (2026-12-06): open. Recommended A, delete. The same section.
+- D25 ASD-STE100 for all new documents that the operator reads (2026-12-06): open. Recommended A, yes. The same section.
 - F3-7 H2's runner (the coordinating session's, not the operator's): A, the `Agent` runner as H1 used it, decided 2026-10-30 so that H1 and H2 share one harness and F4 can attribute any change to the text; S4's CLI runner follows H2.
 - Carried from Stage 0: whether to paste the printed pointer blocks into `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`: answered yes by the operator on 2026-10-30 (S3); the blocks were already there and stay.
 

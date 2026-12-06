@@ -1,5 +1,7 @@
 # Assessment 2026-10-30 (F5): closing assessment on H3
 
+**Superseded on 2026-12-06** by `docs/assessment-2026-12-06.md` for the questions of the analysis brief. This file stays as the record of its date.
+
 Written by Stage F5 (`claude-fable-5-1`, effort `high`, session
 `local_9e9ec94a`) from `docs/handoffs/2026-10-30-stage-f5-closing.md`,
 reading `eval/results-2026-11-01.md` (its Notes first) against the two

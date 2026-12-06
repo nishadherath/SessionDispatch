@@ -13,6 +13,12 @@ The procedure is written for a model one or two classes below the
 frontier. The verdict comes from stated inputs and a formula, not from
 the model's confidence.
 
+**Current analysis of the project:**
+[`docs/assessment-2026-12-06.md`](docs/assessment-2026-12-06.md). It
+describes the deliverables, how the parts work, the assessment, the
+status and the improvements in order. It supersedes the earlier
+assessments.
+
 ## Layout
 
 | Path | What it is |
@@ -137,6 +143,15 @@ They run each script as a child process against a temporary copy, never
 writing into the working tree.
 
 ## Changelog
+
+- 2026-12-06: Analysis of the full project, `docs/assessment-2026-12-06.md`,
+  in ASD-STE100. It supersedes the four earlier assessments. It finds the
+  price table stale from 2026-11-25, four tests that depend on the date
+  and an installed-only table, and it proposes eight stages (M1 to M8)
+  and five decisions (D21 to D25). `AGENTS.md` gains a Roles section:
+  the session is product manager, chief architect, lead developer and
+  primary maintainer (protocol section 1.4). No change to `SKILL.md`,
+  the scripts or the price tables.
 
 - 2026-11-21: History rewritten after the repository became public. A
   scan found no credential or email address. Four kinds of local detail

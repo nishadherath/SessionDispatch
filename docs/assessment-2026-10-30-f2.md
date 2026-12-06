@@ -1,5 +1,7 @@
 # Assessment 2026-10-30 (Stage F2): the skill on its evaluation results
 
+**Superseded on 2026-12-06** by `docs/assessment-2026-12-06.md` for the questions of the analysis brief. This file stays as the record of its date.
+
 The second answer to the operator's six-question brief (`docs/operator-protocol.md`
 section 1.1), written after Stage H1's 80 evaluation runs. It reads
 `eval/results-2026-10-30.md`, checks figures against the `score.json` files

@@ -1,5 +1,7 @@
 # Assessment 2026-10-29: SessionDispatch
 
+**Superseded on 2026-12-06** by `docs/assessment-2026-12-06.md` for the questions of the analysis brief. This file stays as the record of its date.
+
 The first answer to the operator's six-question brief (`docs/operator-protocol.md`
 section 1.1) for this repository. Every tracked file was read in full; the
 two scripts were run; the arithmetic in both shipped records was re-checked
