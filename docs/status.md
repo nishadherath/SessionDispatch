@@ -7,7 +7,13 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-06, fifty-fourth update, by the assessment session (claude-fable-5-2, high).
+Last updated: 2026-12-06, fifty-fifth update, by the Stage M1 session (claude-sonnet-5-5, medium).
+Stage M1 is done. The price table `pricing/2026-12-06.json` holds Anthropic, OpenAI and Google figures read live on 2026-12-06, one sub-agent for each page. Anthropic and OpenAI figures are unchanged. Google changed: `gemini-4-carbon` and `gemini-4-argon` are now 4 / 20 / 0.20 (the introductory prices ended 2026-11-30), and `gemini-4-argon` is deprecated. `gemini-2.5-pro` and `gemini-2.5-flash` are removed because the page no longer lists them. The Anthropic figures equal the installed-only table of 2026-11-27.
+Four tests now run the gate with `--today 2026-12-06`, so a stale table cannot fail them.
+The table is stale for all three families from 2026-12-21. `gemini-3.8-flash` and `gemini-3.6-flash` double on 2027-01-01. The next refresh is due by 2026-12-20.
+Gate: `node scripts/check.mjs` exits 0, 0 findings. Tests: `npm test` 128 tests, 128 pass, 0 fail (450 s). The handoff for M2 is `docs/handoffs/2026-12-06-stage-m2-session-documents.md`. M1 cost 0.934 USD on 20 calls and 3 sub-agents (ledger row).
+Decisions D21 to D25 still wait for the operator. M2 is next and waits for the operator's word.
+The fifty-fourth update, of 2026-12-06, by the assessment session (claude-fable-5-2, high), follows.
 The operator asked for a full analysis of the project in ASD-STE100. It is `docs/assessment-2026-12-06.md`. It supersedes the four earlier assessments. `README.md` links to it.
 The operator named the session's roles: product manager, chief architect, lead developer and primary maintainer. `AGENTS.md` has a Roles section. Protocol section 1.4 holds the instruction.
 The price table is stale. Anthropic was read on 2026-11-10 and went past the limit on 2026-11-25. OpenAI and Google went past it on 2026-12-05. The calculator refuses each model.
@@ -171,6 +177,7 @@ The operator asked for status updates in ASD-STE100. This update and later updat
 | Public repository scrub | 2026-11-21 | Scan of 1,394 files and 117 commits: no credential or email address. Nine items decided by the operator; four removed from every commit and tag by a history rewrite, with dates in UTC and cited commit ids mapped. 363 files differ at the tip; `SKILL.md` is unchanged. Gate 138 files, 0 findings. Measured 7.164 USD on 39 calls before the closing commit. |
 
 | Assessment of the full project | 2026-12-06 | `docs/assessment-2026-12-06.md`: five questions answered in ASD-STE100; four older assessments marked superseded; Roles in `AGENTS.md`; protocol section 1.4. Found: the table stale from 2026-11-25, four tests that depend on the date, an installed-only table of 2026-11-27. Gate exit 2, 1 finding (the stale table). Measured 6.754 USD on 16 calls before the closing commit. |
+| Stage M1: price refresh | 2026-12-06 | `pricing/2026-12-06.json`: three families read live (one sub-agent each), fetched 2026-12-06; Google Carbon and Argon at 4 / 20 / 0.20, two Gemini 2.5 rows removed; four tests given `--today 2026-12-06`. Gate 0 findings. 0.934 USD. |
 
 ## In progress
 
@@ -194,7 +201,6 @@ From `docs/assessment-2026-12-06.md` section 5. Each cost is an estimate from th
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | M1: price refresh, the installed-only table, four tests with a fixed date | sonnet, medium | 1 to 3 USD, 20 to 45 min | the operator's word |
 | 2 | M2: small and true session documents | sonnet, medium | 1 to 3 USD, 20 to 45 min | M1 |
 | 3 | M3: a refresh that needs no person | sonnet, high; acceptance by opus, high | 5 to 10 USD, 1 to 2 h | D21; complete within 14 days of M1 |
 | 4 | M4: the value report | sonnet, medium; one reading by fable | 3 to 5 USD, about 1 h | M1 |

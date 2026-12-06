@@ -11,6 +11,9 @@ import { addNullPrice, copyTree, FIXTURES, rm, run, tmpDir } from "./fixtures/he
 
 const runGate = (tree, args = []) => run(path.join(tree, "scripts", "check.mjs"), args, { cwd: tree });
 
+// A fixed day inside the table of 2026-12-06 (its families were read that day), so a stale table cannot fail a test that expects a finding count.
+const FIXED_DAY = ["--today", "2026-12-06"];
+
 function withTree(label, fn) {
   const tree = tmpDir(label);
   try { copyTree(tree); fn(tree); } finally { rm(tree); }
@@ -137,7 +140,7 @@ test("a wrong cost_coord figure in the Tsunami example exits 1, in the term line
     mutateExample(tree, ex, "  cost_coord                      = 8.562", "  cost_coord                      = 8.662");
     mutateExample(tree, ex, "  Step B, 4 pieces, 120 turns     = 42.35 USD", "  Step B, 4 pieces, 120 turns     = 42.45 USD");
     mutateExample(tree, ex, "fresh 2.14, split 4.58, Step B 11.09 USD", "fresh 2.14, split 4.58, Step B 11.19 USD");
-    const r = runGate(tree);
+    const r = runGate(tree, FIXED_DAY);
     assert.equal(r.status, 1, r.out);
     assert.match(r.stdout, /Step A: cost_fresh term 8 \(cost_coord\) states 8\.662, the inputs give 8\.5621/);
     assert.match(r.stdout, /Step A: cost_coord Step B is 42\.45 USD, the inputs give 42\.3485 on claude-fable-5-1/);
@@ -215,7 +218,7 @@ test("a model note for a model id that the price table does not list exits 1 and
 test("a model note with effort_start ultra exits 1 and names the accepted values", () => {
   withTree("gate-note-effort", (tree) => {
     mutateNote(tree, "effort_start: high", "effort_start: ultra");
-    const r = runGate(tree);
+    const r = runGate(tree, FIXED_DAY);
     assert.equal(r.status, 1, r.out);
     assert.match(r.stdout, /claude-fable-5-2\.md: effort_start must be one of low, medium, high, xhigh, max, found "ultra"/);
     assert.match(r.stdout, /1 finding\(s\)/);

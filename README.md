@@ -144,6 +144,17 @@ writing into the working tree.
 
 ## Changelog
 
+- 2026-12-06: Price table refresh (`pricing/2026-12-06.json`), Stage M1.
+  Anthropic, OpenAI and Google were read live, one sub-agent for each page
+  (`fetched: 2026-12-06`). The Anthropic and OpenAI figures are unchanged
+  and the Anthropic figures equal the installed-only table of 2026-11-27.
+  Google: `gemini-4-carbon` and `gemini-4-argon` are now 4 / 20 / 0.20
+  (the introductory prices ended 2026-11-30); `gemini-4-argon` is deprecated;
+  `gemini-2.5-pro` and `gemini-2.5-flash` are removed because the page no
+  longer lists them. Four tests that expect a finding count now run the gate
+  with `--today 2026-12-06`, so a stale table cannot fail them. No change to
+  `SKILL.md`.
+
 - 2026-12-06: Analysis of the full project, `docs/assessment-2026-12-06.md`,
   in ASD-STE100. It supersedes the four earlier assessments. It finds the
   price table stale from 2026-11-25, four tests that depend on the date

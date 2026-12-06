@@ -2,7 +2,7 @@
 stage: "Stage M1: price refresh, the installed-only table, four tests with a fixed date"
 model: claude-sonnet-5-5
 effort: medium
-status: ready
+status: done
 created: 2026-12-06
 from: "the assessment session of 2026-12-06 (claude-fable-5-2, high)"
 ---
