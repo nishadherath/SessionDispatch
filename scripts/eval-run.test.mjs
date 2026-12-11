@@ -91,3 +91,30 @@ test("a run whose CLI prints no JSON is reported as failed and leaves no usage.j
     assert.match(fs.readFileSync(path.join(dir(out.runs[0]), "cli-stderr.txt"), "utf8"), /boom/);
   } finally { if (before === undefined) delete process.env.FAKE_CLAUDE_MODE; else process.env.FAKE_CLAUDE_MODE = before; rm(work); }
 });
+
+// Stage M6, F10-4: one manifest records one text under test, and the model notes the sandbox ships are part of it.
+test("F10-4: a second prepare on the same date after a change to a model note is refused", () => {
+  const work = tmpDir("eval-models-guard");
+  try {
+    const base = { date: "2026-11-05", only: ["03"], subjects: ["sonnet"], arms: ["hand"], runsRoot: path.join(work, "runs"), sandboxRoot: path.join(work, "sandbox"), repoRoot: ROOT };
+    const variant = path.join(work, "variant");
+    for (const e of ["SKILL.md", "templates", "examples", "models", "scripts"]) fs.cpSync(path.join(ROOT, e), path.join(variant, e), { recursive: true });
+    const manifestFile = path.join(work, "runs", "2026-11-05", "manifest.json");
+    prepare({ ...base, skillRoot: variant });
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+    assert.match(manifest.models_sha256, /^[0-9a-f]{64}$/);
+    // The same notes: a second call under the same date merges.
+    prepare({ ...base, arms: ["calculator"], skillRoot: variant });
+    // A changed note: refused, and the manifest is untouched.
+    const note = path.join(variant, "models", "claude-fable-5-2.md");
+    fs.appendFileSync(note, "\nA changed line.\n");
+    assert.throws(() => prepare({ ...base, arms: ["calculator"], skillRoot: variant, force: true }), /different models_sha256/);
+    assert.equal(JSON.parse(fs.readFileSync(manifestFile, "utf8")).runs.length, 2);
+    // A manifest from before the field existed cannot vouch for the notes.
+    const old = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+    delete old.models_sha256;
+    fs.writeFileSync(manifestFile, JSON.stringify(old));
+    fs.cpSync(path.join(ROOT, "models"), path.join(variant, "models"), { recursive: true });
+    assert.throws(() => prepare({ ...base, arms: ["calculator"], skillRoot: variant, force: true }), /records no models_sha256/);
+  } finally { rm(work); }
+});

@@ -67,6 +67,24 @@ function promptTemplate(repoRoot) {
 
 const fill = (template, values) => template.replace(/\{\{(\w+)\}\}/g, (whole, k) => (k in values ? values[k] : whole));
 
+/**
+ * One digest of a folder: each file's relative path and bytes, in name order. "none" where the folder is
+ * absent, so a skill folder with no models/ and one with an empty models/ differ from one with a note.
+ */
+function folderSha256(dir) {
+  if (!fs.existsSync(dir)) return "none";
+  const h = createHash("sha256");
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else h.update(`${path.relative(dir, p).split(path.sep).join("/")}\0`).update(fs.readFileSync(p)).update("\0");
+    }
+  };
+  walk(dir);
+  return h.digest("hex");
+}
+
 /** The newest pricing file name in a folder, for the manifest. */
 const newestTable = (dir) => fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().pop();
 
@@ -128,11 +146,13 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
   try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim(); } catch { /* not a git checkout */ }
   const manifestFile = path.join(dayDir, "manifest.json");
   fs.mkdirSync(dayDir, { recursive: true });
-  const head = { date, commit, table_in_force: newestTable(path.join(repoRoot, "pricing")), skill_source: skillRoot === REPO ? "repository" : skillRoot, skill_sha256: sha256(fs.readFileSync(skillMd)), prompt_sha256: promptSha };
+  const head = { date, commit, table_in_force: newestTable(path.join(repoRoot, "pricing")), skill_source: skillRoot === REPO ? "repository" : skillRoot, skill_sha256: sha256(fs.readFileSync(skillMd)), models_sha256: folderSha256(path.join(skillRoot, "models")), prompt_sha256: promptSha };
   let all = runs;
   if (fs.existsSync(manifestFile)) {
     const old = readJson(manifestFile);
-    for (const k of ["skill_sha256", "prompt_sha256", "skill_source"]) if (old[k] !== head[k]) throw new Error(`${manifestFile} records a different ${k}; one manifest records one text under test, so prepare this set under another --date`);
+    // F10-4: the text under test is SKILL.md, the prompt and the model notes the sandbox ships. A manifest from before
+    // models_sha256 existed cannot vouch for the notes, so it is refused as a changed text too.
+    for (const k of ["skill_sha256", "models_sha256", "prompt_sha256", "skill_source"]) if (old[k] !== head[k]) throw new Error(`${manifestFile} records ${old[k] === undefined ? `no ${k}` : `a different ${k}`}; one manifest records one text under test, so prepare this set under another --date`);
     const fresh = new Map(runs.map((r) => [r.run, r]));
     all = [...old.runs.map((r) => fresh.get(r.run) ?? r), ...runs.filter((r) => !old.runs.some((o) => o.run === r.run))];
   }
