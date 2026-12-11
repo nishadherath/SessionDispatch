@@ -5,7 +5,44 @@ name is the table in force. The skill reads it in step 1.4 and refuses
 to compute from figures older than `max_age_days` (14 days, counted
 from each family's `fetched` date) or from any `null` figure.
 
+## Get the newest table
+
+A copy of the skill (an installed copy, or a checkout that is behind)
+takes the newest valid table from the public repository
+`nishadherath/SessionDispatch` with one command, which reads public
+files only and sends no credential:
+
+```bash
+node scripts/pricing-pull.mjs
+```
+
+It lists `pricing/` of the repository, takes the newest
+`YYYY-MM-DD.json` by name, checks it with the rules of
+`scripts/price-table.mjs`, and writes it into the `pricing/` folder of
+the copy where it runs. It writes only when the table is valid and newer
+than the newest one here. It never overwrites or deletes a file, and it
+judges only the newest table there (an invalid one is refused, not
+skipped). A table dated up to 2 days ahead of the local day is accepted,
+because time zones differ. The newest table is written even when a family
+in it is stale; the command prints that on stderr.
+
+| Exit | Meaning |
+|---|---|
+| 0 | Written (with `--dry-run`: would be written) |
+| 1 | Usage fault: a flag or a value |
+| 3 | Already current: nothing newer there |
+| 4 | The source could not be read (network, HTTP status, folder) |
+| 5 | The newest table there is invalid; nothing written |
+
+Flags: `--dry-run`, `--json`, `--repo <owner/name>`, `--from <folder or URL>`
+(a folder of tables, or the URL of a GitHub contents listing; the tests use
+it), `--today YYYY-MM-DD`. The refresh task below puts a new table on the
+public repository each 7 days, so the pull has something to copy.
+
 ## Refresh
+
+A scheduled session follows `docs/tasks/price-refresh.md` each 7 days
+(decision D21, 2026-12-12). To refresh by hand:
 
 ```bash
 node scripts/pricing-new.mjs
