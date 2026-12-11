@@ -35,7 +35,8 @@ Two parts keep the price table inside its limit without a manual step. Part A: o
 - Stage M1 cost 0.934 USD on 20 calls for one manual refresh (the ledger).
 
 ## Work completed
-- None for this stage.
+- Build: `1648979`, `69ecaa8`, merged as `432efdd`.
+- Acceptance: accepted with the fixes, `docs/acceptance-2026-12-12-stage-m3.md`; fixes `cbc41b5` and `0c00cd0` on `claude/stage-m3-acceptance-8fcb72`.
 
 ## Unresolved questions
 - None for the operator.
@@ -56,7 +57,7 @@ From `node scripts/dispatch.mjs --json <inputs> --today 2026-12-12`, table `pric
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
 | M3 build (`claude-sonnet-5-5`, `high`; F 3,000, O 3,000, R 47,000) | 5.67 | 60 | 34 | 1.600 | `node scripts/session-cost.mjs <transcript>` |
-| M3 acceptance (`claude-opus-5-5`, `high`; F 3,000, O 1,500, R 45,000) | 3.67 | 25 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| M3 acceptance (`claude-opus-5-5`, `high`; F 3,000, O 1,500, R 45,000) | 3.67 | 25 | 43 | 3.603 | `node scripts/session-cost.mjs e4c42a81-2f85-4610-9f33-9264ccc52d78.jsonl` (at the record; the last turns are not in it) |
 | Coordinator (the coordinating session, To 10 for each piece) | 5.43 | 20 | pending | pending | `node scripts/session-cost.mjs 6e4112c4-62de-4f4d-b165-e249b7f8a8fa` |
 
 ## Time projection
