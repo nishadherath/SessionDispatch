@@ -2,7 +2,7 @@
 stage: "Stage M6: the open defects"
 model: claude-sonnet-5-5
 effort: medium
-status: ready
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -51,7 +51,7 @@ From `node scripts/dispatch.mjs` on 2026-12-12, table `pricing/2026-12-06.json`,
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| M6 | 3.50 | 50 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| M6 | 3.50 | 50 | 66 | 2.310 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 45 to 80 minutes of wall clock; each test run takes about 10. Operator review: about 10 minutes.

@@ -7,7 +7,15 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-12, fifty-sixth update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-12, fifty-seventh update, by the coordinating session (claude-fable-5-2, high).
+The operator decided D21 to D25: "Yes, all five" (C, A, A, A, A). The operator then said: continue autonomously with session dispatch and the maximum concurrency until all the work is done.
+Done today: M7 (the old history is deleted on this computer), M2, N1 (the design, `docs/design-2026-12-12-capability.md`), the M3 build, M4 and M6. The three stage branches are merged into `main`.
+Measured cost of the five sessions: 17.17 USD against 26.94 USD projected (the ledger has each row). This session: 18.10 USD at 81 calls.
+M4 result: the 34 decisions on record cost 7.10 USD to make (27 records give a figure) and found margins of 176.23 USD (26 records; the margins are projections). The rule was set before the script ran: the trigger of step 0 stays at 10 turns.
+In progress now, each in its own worktree: M5, the acceptance of M3, N2a, N2b and N2c. After them, in series: N2d, N2e, N2f, then N3.
+Three new decisions wait for the operator: D26, D27 and D28 (`docs/design-2026-12-12-capability.md`, section 11). N3 waits for D27 and D28. The read of the three families without prices waits for D26.
+Not done: the weekly refresh task (after the acceptance of M3); the removal of unreachable objects from the local Git store (when no session uses the repository).
+The fifty-sixth update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 The operator gave a new instruction (protocol section 1.5): no direct transport, no API key, and the skill must not limit the model for each class, each vendor family and each reasoning level. The operator said: "Go do what you do best!"
 The order of the stages changed. It is now by value for cost: `docs/assessment-2026-12-12.md`. Three stages are new: N1 (the capability design), N2 (build it) and N3 (the proof by evaluation, the old M8).
 Session dispatch ran. Continuing costs 7.82 USD and a fresh session costs 13.44 USD. Guardrail 2 decides: the design is design-heavy and this session was compacted, so the design goes to a fresh session. The record is in `docs/handoffs/2026-12-12-stage-n1-capability-design.md`.
@@ -39,12 +47,21 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | Assessment of the full project | 2026-12-06 | `docs/assessment-2026-12-06.md`: five questions answered in ASD-STE100; four older assessments marked superseded; Roles in `AGENTS.md`; protocol section 1.4. Found: the table stale from 2026-11-25, four tests that depend on the date, an installed-only table of 2026-11-27. Gate exit 2, 1 finding (the stale table). Measured 6.754 USD on 16 calls before the closing commit. |
 | Stage M1: price refresh | 2026-12-06 | `pricing/2026-12-06.json`: three families read live (one sub-agent each), fetched 2026-12-06; Google Carbon and Argon at 4 / 20 / 0.20, two Gemini 2.5 rows removed; four tests given `--today 2026-12-06`. Gate 0 findings. 0.934 USD. |
 | Stage M2: small and true session documents | 2026-12-12 | `docs/status.md` 397 to 109 lines; older material in `docs/status-archive.md`; protocol section 5 window 400,000 tokens and compaction 92 percent. |
+| Stage M7: the old history leaves this computer | 2026-12-12 | D24 A. The worktree `kind-curie-d09472`, its branch, five refs in `refs/pre-rewrite` and the bundle file are deleted. Unreachable objects stay until the clean-up. |
+| Stage N1: the capability design | 2026-12-12 | `docs/design-2026-12-12-capability.md`: ten changes (C1 to C10), the pieces of N2 and N3, decisions D26 to D28. Commit `bd60d90`. 10.81 USD measured, 10.23 projected. |
+| Stage M3 build: price refresh with no manual step | 2026-12-12 | `scripts/pricing-pull.mjs` (exit 0 written, 3 current, 4 unreadable, 5 invalid) and `docs/tasks/price-refresh.md`. 145 of 145 tests on the branch. Merged as `432efdd`. 1.60 USD measured. The acceptance is in progress. |
+| Stage M4: the value report | 2026-12-12 | `scripts/value-report.mjs` and `docs/dispatch/value-report-2026-12-12.md`. Merged as `63a7a65`. 1.57 USD measured. |
+| Stage M6: the open defects | 2026-12-12 | Seven defects closed, each with a test: F8-5, F10-4, F10-5, F10-7, the two F5 harness faults, the version (1.2.1), the drift of `eval/README.md`. Merged as `805b9ac`. 2.31 USD measured. |
 
 ## In progress
 
 | Stage | Session | Class, effort | Where | Estimate |
 |---|---|---|---|---|
-| N1: the capability design | started by the coordinating session on 2026-12-12 | fable, high | `docs/handoffs/2026-12-12-stage-n1-capability-design.md` | 10.23 USD, 60 to 90 min |
+| M5: the public repository (D22, D23) | started 2026-12-12 | sonnet, high | `docs/handoffs/2026-12-12-stage-m5-public-repository.md`, own worktree | 3.50 USD, 60 to 100 min |
+| M3 acceptance | started 2026-12-12 | opus, high | `docs/handoffs/2026-12-12-stage-m3-price-refresh-automation.md`, own worktree | 3.67 USD, 30 to 45 min |
+| N2a: effort data in the table (C1) | started 2026-12-12 | sonnet, high | `docs/handoffs/2026-12-12-stage-n2a-effort-data.md`, own worktree | 3.54 USD |
+| N2b: the evaluation runner (C8) | started 2026-12-12 | sonnet, high | `docs/handoffs/2026-12-12-stage-n2b-eval-runner.md`, own worktree | 3.79 USD |
+| N2c: notes and adapters (C7, C9) | started 2026-12-12 | sonnet, medium | `docs/handoffs/2026-12-12-stage-n2c-notes-adapters.md`, own worktree | 2.41 USD |
 
 The four installed copies (claude, codex, zcode, opencode) and the Cline rule file were written with
 `node scripts/install.mjs --harness all` on 2026-11-12 in F10, from `main` at `e01c4da`;
@@ -58,17 +75,16 @@ On 2026-11-22 the operator decided the removal. The three files went from the Co
 
 ## To do
 
-From `docs/assessment-2026-12-12.md` section 2. The order is value for cost, highest first. N1 is in progress; M2 is done. Costs are estimates; N1 gives the figures for N2 and N3.
+From `docs/design-2026-12-12-capability.md` sections 9 and 10. The pieces above are in progress. These pieces follow in series, because each one changes `SKILL.md`, the scenarios or the formula.
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 4 | M3: a refresh that needs no person | sonnet, high; acceptance by opus, high | 5 to 10 USD, 1 to 2 h | D21; complete within 14 days of M1 |
-| 5 | N2: build the design of N1 | N1 gives the classes | 8 to 15 USD | N1 |
-| 6 | M4: the value report | sonnet, medium; one reading by fable | 3 to 5 USD, about 1 h | nothing |
-| 7 | M5: the public repository | sonnet, medium | 2 to 4 USD, 30 to 60 min | D22, D23 |
-| 8 | M6: the open defects | sonnet, medium | 2 to 3 USD, 30 to 45 min | M5 |
-| 1 | M7: the old history leaves this computer | this session or the operator | less than 0.50 USD, 5 min | D24 |
-| 9 | N3: the proof by evaluation (the old M8) | N1 gives the classes | 25 to 60 USD | N2 |
+| 1 | N2d: the skill text (C2 to C6) | opus, high | 9.82 USD | N2a |
+| 2 | N2e: scenarios and rubric | sonnet, high | 3.23 USD | N2b, N2d |
+| 3 | N2f: the formula (C10), with a new worked example | opus, high | 14.21 USD | N2d, N2e |
+| 4 | The weekly refresh task in the desktop app (D21) | the coordinating session | less than 1 USD | the acceptance of M3 |
+| 5 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, for the acceptance session | 22.76 USD and about 110 USD of runs (estimate) | N2, D27, D28 |
+| 6 | The removal of unreachable objects from the local Git store | the coordinating session | less than 0.50 USD | no session in the repository |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 
@@ -99,11 +115,14 @@ assessment; D8 and D9 are repeated below.
 - D18 The tag for the release that holds the Fable 5.2 model note (F10, 2026-11-12): A, decided by the operator on 2026-11-12 ("Tag v1.2.0"). The F10 session made the tag v1.2.0 and pushed it. Five parts below.
 - D19 The standing push approval on a public remote (scrub, 2026-11-21): A, decided by the operator on 2026-11-21 ("Keep the standing approval"). The scope text in `docs/operator-preferences.json` says "public"; below.
 - D20 Commit dates in UTC from now on (scrub, 2026-11-21): A, decided by the operator on 2026-11-21 ("Yes, add rule"). `AGENTS.md` non-negotiable 9 holds the rule; below.
-- D21 How the price table stays fresh (assessment, 2026-12-06): open. Recommended C: a local task each 7 days and a command that copies the newest table into an installed copy. Five parts: `docs/assessment-2026-12-06.md` section 6.
-- D22 The changelog moves to `CHANGELOG.md` (2026-12-06): open. Recommended A, yes. The same section.
-- D23 Continuous integration on GitHub (2026-12-06): open. Recommended A: the gate, the tests on three systems, and a weekly alarm for a stale table. The same section.
-- D24 The old history leaves this computer (2026-12-06): open. Recommended A, delete. The same section.
-- D25 ASD-STE100 for all new documents that the operator reads (2026-12-06): open. Recommended A, yes. The same section.
+- D21 How the price table stays fresh (2026-12-06): C, decided by the operator on 2026-12-12 ("Yes, all five"). The M3 build is merged; the weekly task follows the acceptance.
+- D22 The changelog moves to `CHANGELOG.md` (2026-12-06): A, decided by the operator on 2026-12-12. Stage M5 does it.
+- D23 Continuous integration on GitHub (2026-12-06): A, decided by the operator on 2026-12-12. Stage M5 does it.
+- D24 The old history leaves this computer (2026-12-06): A, decided by the operator on 2026-12-12. Done on 2026-12-12 (Stage M7).
+- D25 ASD-STE100 for all new documents that the operator reads (2026-12-06): A, decided by the operator on 2026-12-12. `docs/operator-preferences.json` has the answer and its scope.
+- D26 The three families without prices (N1, 2026-12-12): open. Recommended A: a live read of the three vendor pages, and a class for each model for the operator's yes. Five parts: `docs/design-2026-12-12-capability.md` section 11.
+- D27 How much of Stage N3 runs (N1, 2026-12-12): open. Recommended C: tiers A, B and C in that order, about 110 USD of runs (estimate), with a stop when a cell is below the bar. The same section.
+- D28 Which logins N3 can use without a person (N1, 2026-12-12): open. Recommended A: Codex and Antigravity, after the operator checks the Antigravity login. The same section.
 - F3-7 H2's runner (the coordinating session's, not the operator's): A, the `Agent` runner as H1 used it, decided 2026-10-30 so that H1 and H2 share one harness and F4 can attribute any change to the text; S4's CLI runner follows H2.
 - Carried from Stage 0: whether to paste the printed pointer blocks into `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`: answered yes by the operator on 2026-10-30 (S3); the blocks were already there and stay.
 

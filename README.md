@@ -146,6 +146,34 @@ writing into the working tree.
 
 ## Changelog
 
+- 2026-12-12: Stage M6. Seven low defects are closed, each with a test:
+  F8-5 (1-hour cache writes are priced at the 1-hour figure in the
+  evaluation), F10-4 (the run manifest hashes `models/`), F10-5 (five edge
+  cases of `checkModels`), F10-7 (the four adapters name `models/` and
+  `scripts/`), the two harness faults of Stage F5, the version in
+  `package.json` (now 1.2.1; the gate finds a version behind the newest
+  tag), and the drift of `eval/README.md` (the gate checks it now).
+
+- 2026-12-12: Stage M4. `scripts/value-report.mjs` and
+  `docs/dispatch/value-report-2026-12-12.md`: the script counts the
+  dispatch decisions, their verdicts, their margins and the cost of
+  deciding, and the projected and measured cost of each stage in the
+  ledger.
+
+- 2026-12-12: Stage M3 (decision D21, option C). Price refresh with no
+  manual step. `node scripts/pricing-pull.mjs` copies the newest valid
+  table from the public repository into the copy where it runs (exit 0
+  written, 3 already current, 4 source unreadable, 5 invalid table).
+  `docs/tasks/price-refresh.md` holds the steps of a refresh that a
+  scheduled session follows each 7 days. The messages for a stale table
+  name the pull command.
+
+- 2026-12-12: Stage N1. The capability design,
+  `docs/design-2026-12-12-capability.md`: where the skill limits a model
+  for each class, vendor family and reasoning level, ten changes that
+  remove the limits, and the pieces of the build and the proof. No change
+  to `SKILL.md` yet.
+
 - 2026-12-12: Stage M2. `docs/status.md` keeps the current update and the
   work still to do; the older updates, old Done rows, the history of the
   earlier chains and decisions D8 to D20 are in `docs/status-archive.md`.

@@ -2,7 +2,7 @@
 stage: "Stage M4: the value report (does a decision pay?)"
 model: claude-sonnet-5-5
 effort: medium
-status: ready
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -43,7 +43,7 @@ From `node scripts/dispatch.mjs` on 2026-12-12, table `pricing/2026-12-06.json`,
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| M4 | 3.71 | 40 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| M4 | 3.71 | 40 | 33 | 1.568 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 40 to 70 minutes of wall clock; each test run takes about 10. Operator review: about 10 minutes.
