@@ -2,6 +2,12 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-12: Stage N2c (design changes C7 and C9). Model notes for
+  `claude-sonnet-5-5` and `claude-opus-5-5` give the step 1.2 inputs by
+  effort from the ledger. Each adapter has a "Model and effort" section
+  that names the flags of its harness, the version and the date, or says
+  "not verified".
+
 - 2026-12-12: Stage N2b (design change C8). The evaluation runner takes
   the four classes, `--efforts`, `--family` and a `codex` harness
   (`--harness`). It prints its commands with `--dry-run`, marks and
