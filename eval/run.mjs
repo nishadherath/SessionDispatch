@@ -236,18 +236,22 @@ export function usageFromCli(result, pricing, { requested = null, wallMs = null 
   const model = modelIds.length === 1 ? modelIds[0] : requested;
   const row = model ? findModel(pricing, model) : null;
   const rate = (k) => (typeof row?.[k] === "number" ? row[k] : null);
-  const priced = row && ["input", "output", "cache_read", "cache_write"].every((k) => rate(k) !== null)
-    ? roundTo((input * rate("input") + written * rate("cache_write") + read * rate("cache_read") + output * rate("output")) * 1e-6, 4) : null;
+  // F8-5: the CLI reports how many written tokens have a 1-hour lifetime (usage.cache_creation); those are priced at the
+  // row's 1-hour figure, the rest at the 5-minute figure. Where the CLI reports no split, every write is a 5-minute write.
+  const writtenHour = Math.min(written, n(u.cache_creation?.ephemeral_1h_input_tokens)), writtenShort = written - writtenHour;
+  const writeRate = writtenHour > 0 ? rate("cache_write_1h") : 0; // null where the row has no 1-hour figure: no guess
+  const priced = row && ["input", "output", "cache_read", "cache_write"].every((k) => rate(k) !== null) && writeRate !== null
+    ? roundTo((input * rate("input") + writtenShort * rate("cache_write") + writtenHour * writeRate + read * rate("cache_read") + output * rate("output")) * 1e-6, 4) : null;
   const turns = Math.max(1, n(result?.num_turns));
   const threshold = row?.long_context?.threshold_tokens ?? null;
   return {
     model, model_source: modelIds.length === 1 ? "reported by claude -p (modelUsage)" : `requested with --model; claude -p reported ${modelIds.length} models`,
     total_tokens: input + written + read + output, tool_uses: null, num_turns: n(result?.num_turns) || null,
     duration_ms: n(result?.duration_ms) || wallMs,
-    input_tokens: input + written, output_tokens: output, cache_creation_input_tokens: written, cache_read_input_tokens: read, uncached_input_tokens: input,
+    input_tokens: input + written, output_tokens: output, cache_creation_input_tokens: written, cache_creation_1h_input_tokens: writtenHour, cache_creation_5m_input_tokens: writtenShort, cache_read_input_tokens: read, uncached_input_tokens: input,
     usd_cli: typeof result?.total_cost_usd === "number" ? result.total_cost_usd : null,
     cost_basis: result?.modelUsage?.[model]?.costBasis ?? null,
-    usd_priced: priced, price_basis: row ? "table in force, standard rates on the aggregate usage" : "model not in the table in force",
+    usd_priced: priced, price_basis: !row ? "model not in the table in force" : writtenHour > 0 && writeRate === null ? "the row has no cache_write_1h and the run wrote 1-hour tokens; no figure is guessed" : "table in force, standard rates on the aggregate usage, 1-hour writes at cache_write_1h",
     long_context_possible: threshold !== null && (input + written + read) / turns > threshold,
     is_error: result?.is_error === true, stop_reason: result?.stop_reason ?? null, terminal_reason: result?.terminal_reason ?? null,
   };

@@ -274,7 +274,15 @@ function decideCost(block, usage, pricing, record) {
   const measuredTokens = isNum(usage?.total_tokens) ? usage.total_tokens : null;
   const measuredMinutes = isNum(usage?.duration_ms) ? usage.duration_ms / 60000 : null;
   const model = typeof usage?.model === "string" ? findModel(pricing, usage.model) : null;
-  const price = (inTok, outTok) => (model ? roundTo((inTok * model.cache_write + outTok * model.output) * USD_PER_TABLE_UNIT, 4) : null);
+  // F8-5: input is priced at the cache-write rate of the lifetime the subject's writes had. A usage.json that splits its writes
+  // (cache_creation_1h_input_tokens, cache_creation_5m_input_tokens: the CLI runner writes both) gives the 1-hour share; one that does
+  // not (the Agent path, and every file written before this fix) has a share of 0, so its figure is unchanged. A share above 0 needs
+  // the row's cache_write_1h; without it no figure is given.
+  const hour = isNum(usage?.cache_creation_1h_input_tokens) ? usage.cache_creation_1h_input_tokens : 0;
+  const short = isNum(usage?.cache_creation_5m_input_tokens) ? usage.cache_creation_5m_input_tokens : 0;
+  const share = hour + short > 0 ? hour / (hour + short) : 0;
+  const writeRate = !model ? null : share === 0 ? model.cache_write : isNum(model.cache_write_1h) ? model.cache_write * (1 - share) + model.cache_write_1h * share : null;
+  const price = (inTok, outTok) => (writeRate !== null ? roundTo((inTok * writeRate + outTok * model.output) * USD_PER_TABLE_UNIT, 4) : null);
   return {
     reported_tokens: reportedTokens, reported_minutes: reportedMinutes, measured_tokens: measuredTokens, measured_minutes: measuredMinutes,
     record_tokens: recordTokens,

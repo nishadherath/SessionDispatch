@@ -118,3 +118,37 @@ test("F10-4: a second prepare on the same date after a change to a model note is
     assert.throws(() => prepare({ ...base, arms: ["calculator"], skillRoot: variant, force: true }), /records no models_sha256/);
   } finally { rm(work); }
 });
+
+// Stage M6, F8-5: the runner prices the 1-hour writes the CLI reports at the 1-hour figure.
+const hourTable = { families: { f: { models: { "m-one": { class: "sonnet", input: 1, output: 5, cache_read: 0.1, cache_write: 1.25, cache_write_1h: 2 }, "m-two": { class: "sonnet", input: 1, output: 5, cache_read: 0.1, cache_write: 1.25 } } } } };
+const cliResult = (model, cache_creation) => ({ num_turns: 2, usage: { input_tokens: 100, cache_creation_input_tokens: 1000000, cache_read_input_tokens: 0, output_tokens: 0, ...(cache_creation ? { cache_creation } : {}) }, modelUsage: { [model]: {} } });
+
+test("F8-5: usageFromCli prices 1-hour writes at cache_write_1h, the rest at cache_write, and guesses nothing", () => {
+  // 1,000,000 written tokens: all at 5 minutes is 1.25 USD, all at 1 hour is 2 USD, a 600,000 / 400,000 split is 1.25 x 0.4 + 2 x 0.6 = 1.70.
+  const at = (model, cc) => usageFromCli(cliResult(model, cc), hourTable);
+  assert.equal(at("m-one", undefined).usd_priced, 1.2501);
+  assert.equal(at("m-one", { ephemeral_1h_input_tokens: 1000000, ephemeral_5m_input_tokens: 0 }).usd_priced, 2.0001);
+  const mixed = at("m-one", { ephemeral_1h_input_tokens: 600000, ephemeral_5m_input_tokens: 400000 });
+  assert.equal(mixed.usd_priced, 1.7001);
+  assert.deepEqual([mixed.cache_creation_1h_input_tokens, mixed.cache_creation_5m_input_tokens], [600000, 400000]);
+  // A row with no 1-hour figure and 1-hour tokens in the run: no price, and the basis says why.
+  const none = at("m-two", { ephemeral_1h_input_tokens: 1000, ephemeral_5m_input_tokens: 999000 });
+  assert.equal(none.usd_priced, null);
+  assert.match(none.price_basis, /no cache_write_1h/);
+  // The same row with no 1-hour tokens is priced as before.
+  assert.equal(at("m-two", { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 1000000 }).usd_priced, 1.2501);
+});
+
+test("F8-5: the recorded F10 runs price to the 3.13 USD the ledger gives, not the 2.15 of the 5-minute figure", () => {
+  const dir = path.join(ROOT, "eval", "runs", "2026-11-12");
+  const table = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", "2026-11-10.json"), "utf8"));
+  let fixed = 0, old = 0;
+  for (const run of fs.readdirSync(dir).filter((n) => fs.existsSync(path.join(dir, n, "cli-result.json")))) {
+    const result = JSON.parse(fs.readFileSync(path.join(dir, run, "cli-result.json"), "utf8"));
+    fixed += usageFromCli(result, table).usd_priced;
+    const flat = { ...result, usage: { ...result.usage, cache_creation: undefined } };
+    old += usageFromCli(flat, table).usd_priced;
+  }
+  assert.equal(Math.round(fixed * 100) / 100, 3.13);
+  assert.equal(Math.round(old * 100) / 100, 2.15);
+});
