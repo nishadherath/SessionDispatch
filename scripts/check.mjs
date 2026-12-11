@@ -9,7 +9,7 @@
 // or later. Exit codes: 0 green; 2 the table is stale and nothing else is
 // wrong (an expected state after max_age_days, see pricing/README.md); 1 any
 // other finding. Every finding names the file and the fix.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +42,7 @@ const INPUT_ROWS = [
   "Compacted already", "Expected turns T", "Fresh input per turn F", "Output per turn O", "Fresh baseline B",
   "Re-read set R", "Handoff size H", "Cache misses M", "Rediscovery turns L", "Coordinating turns To", "Coordinator",
 ];
+const INSTALLED_FOLDER_ITEMS = ["pricing/", "templates/", "examples/", "models/", "scripts/"];
 const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Numbers"];
 
 // Prose rules from the persona's section 14.1. The list is spelt out here
@@ -399,7 +400,7 @@ function checkModels() {
   try { table = tableFile === null ? null : JSON.parse(fs.readFileSync(tableFile, "utf8")); } catch { /* checkPricing reports it */ }
   for (const n of names) {
     const file = path.join(dir, n);
-    const text = read(file).replace(/\r\n/g, "\n");
+    const text = read(file).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"); // a byte order mark is not content (F10-5)
     const m = text.match(/^---\n([\s\S]*?)\n---/);
     if (!m) { fail(file, "missing YAML front matter (--- model / fetched / sources / effort_start / effort_switch ---)"); continue; }
     const field = (k) => m[1].match(new RegExp(`^${k}:[ \\t]*(\\S.*?)[ \\t]*$`, "m"))?.[1];
@@ -412,13 +413,18 @@ function checkModels() {
     const fetched = field("fetched");
     if (!validDate(fetched)) fail(file, `fetched must be a valid YYYY-MM-DD date, found ${JSON.stringify(fetched ?? null)}; set it to the day the vendor pages were read`);
     else if (fetched > todayIso()) fail(file, `fetched ${fetched} is in the future (today is ${todayIso()}); set it to the day the pages were read`);
-    const sources = [...m[1].matchAll(/^[ \t]+-[ \t]+(\S+)[ \t]*$/gm)].map((x) => x[1]);
+    // The list under "sources:", indented or not (YAML allows both); an item is the first word after the dash.
+    const lines = m[1].split("\n"), at = lines.findIndex((l) => /^sources:[ \t]*$/.test(l));
+    const sources = [];
+    for (let i = at + 1; at >= 0 && i < lines.length && /^[ \t]*-/.test(lines[i]); i++) sources.push(lines[i].replace(/^[ \t]*-[ \t]*/, "").split(/\s/)[0]);
     if (sources.length === 0 || !sources.every((s) => /^https:\/\//.test(s))) fail(file, `sources must list one or more https:// addresses, found ${JSON.stringify(sources)}; name the vendor pages the facts came from`);
     const start = field("effort_start");
-    if (!EFFORTS.has(start)) fail(file, `effort_start must be one of ${[...EFFORTS].join(", ")}, found ${JSON.stringify(start ?? null)}`);
+    if (!EFFORTS.has(start)) fail(file, `effort_start must be one of ${[...EFFORTS].join(", ")}, found ${JSON.stringify(start ?? null)}; set the effort at which a piece on this model starts`);
     const sw = field("effort_switch");
     if (!EFFORT_SWITCHES.has(sw)) fail(file, `effort_switch must be one of ${[...EFFORT_SWITCHES].join(", ")}, found ${JSON.stringify(sw ?? null)}; unmeasured when no probe was run`);
-    for (const h of MODEL_NOTE_HEADINGS) if (!hasLine(text, h)) fail(file, `missing required heading "${h}"`);
+    // A heading counts only outside a code fence (F10-5): an example block that quotes it is not the section.
+    const outsideFences = text.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, "");
+    for (const h of MODEL_NOTE_HEADINGS) if (!hasLine(outsideFences, h)) fail(file, `missing required heading "${h}"; add a line with exactly that text outside any code block`);
     if (text.length > MODEL_NOTE_MAX_CHARS) fail(file, `${text.length} characters, over the limit of ${MODEL_NOTE_MAX_CHARS}; cut ${text.length - MODEL_NOTE_MAX_CHARS} characters, because a note loads on every session that runs on its model`);
   }
 }
@@ -427,7 +433,52 @@ function checkAdapters() {
   const dir = path.join(ROOT, "adapters");
   const names = fs.readdirSync(dir).filter((n) => n.endsWith(".md"));
   if (names.length < 2) fail(dir, "expected at least a Claude Code adapter and a generic adapter");
-  for (const n of names) checkHeadings(path.join(dir, n), ADAPTER_HEADINGS, "adapter");
+  for (const n of names) {
+    const file = path.join(dir, n);
+    checkHeadings(file, ADAPTER_HEADINGS, "adapter");
+    // F10-7: an adapter that lists the installed folder lists all of it (scripts/install.mjs PAYLOAD_ITEMS).
+    const text = fs.readFileSync(file, "utf8");
+    if (text.includes("`templates/`")) {
+      const absent = INSTALLED_FOLDER_ITEMS.filter((item) => !text.includes("`" + item + "`"));
+      if (absent.length) fail(file, "lists the installed folder but not " + absent.join(", ") + "; name every item the installer copies (" + INSTALLED_FOLDER_ITEMS.join(", ") + ")");
+    }
+  }
+}
+
+// The version in package.json against the newest release tag. It was left at 0.1.0 through four releases. A package version
+// ahead of the newest tag is a release in preparation (commit, then tag), so only a version behind it, or unreadable, is a
+// finding. A tree with no git history or no v-tag (a copy, an installed folder) has nothing to compare and is skipped.
+const semver = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v)) ?? []).slice(1).map(Number);
+const semverCmp = (a, b) => a.reduce((d, x, i) => d || x - b[i], 0);
+function checkVersion() {
+  const file = path.join(ROOT, "package.json");
+  if (!fs.existsSync(file)) return;
+  let tags = [];
+  try { tags = execFileSync("git", ["tag", "--list", "v*"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split(/\r?\n/).filter((t) => semver(t).length === 3); } catch { return; }
+  if (!tags.length) return;
+  const newest = tags.sort((a, b) => semverCmp(semver(b), semver(a)))[0];
+  let version;
+  try { version = JSON.parse(read(file)).version; } catch (e) { fail(file, `not valid JSON (${e.message})`); return; }
+  if (semver(version).length !== 3) fail(file, `version must be MAJOR.MINOR.PATCH, found ${JSON.stringify(version ?? null)}; set it to ${newest.slice(1)}, the newest tag ${newest}`);
+  else if (semverCmp(semver(version), semver(newest)) < 0) fail(file, `version ${version} is behind the newest tag ${newest}; set it to ${newest.slice(1)}`);
+}
+
+// eval/README.md against the code of eval/ (it drifted: its table stopped at scenario 23 and its commands lacked flags). Every
+// scenario has a row in "The set", every option eval/run.mjs parses is written as --option, and the layout names the two scripts.
+function checkEvalReadme() {
+  const readmeFile = path.join(ROOT, "eval", "README.md"), runFile = path.join(ROOT, "eval", "run.mjs");
+  if (!fs.existsSync(readmeFile) || !fs.existsSync(runFile)) return;
+  const readme = read(readmeFile), run = fs.readFileSync(runFile, "utf8");
+  const dir = path.join(ROOT, "eval", "scenarios");
+  const rows = new Set([...readme.matchAll(/^\| (\d{2}) \|/gm)].map((m) => m[1]));
+  if (fs.existsSync(dir)) for (const n of fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
+    const no = n.slice(0, 2);
+    if (!rows.has(no)) fail(readmeFile, `"The set" has no row for scenario ${no} (${n}); add the row`);
+  }
+  const options = [...(run.match(/parseArgs\(\{[^\n]*options: \{([^\n]*)\} \} \}\)/)?.[1] ?? "").matchAll(/"?([a-z][a-z-]*)"?: \{ type:/g)].map((m) => m[1]);
+  if (!options.length) fail(runFile, "cannot read the options of parseArgs; the README check needs them on one line, as { name: { type: ... } }");
+  for (const o of options) if (!readme.includes(`--${o}`)) fail(readmeFile, `does not mention --${o}, an option of eval/run.mjs; add it to "Running it"`);
+  for (const f of ["run.mjs", "score.mjs"]) if (!readme.includes(`\`${f}\``)) fail(readmeFile, `the layout table does not name ${f}`);
 }
 
 function checkHook() {
@@ -589,7 +640,7 @@ async function checkEval() {
   await Promise.all(pending);
 }
 
-for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkHook, checkPreferences, checkEval, checkProse]) {
+for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkEvalReadme, checkProse]) {
   try { await step(); } catch (e) { fail(step.name, `threw ${e.message}`); }
 }
 

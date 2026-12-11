@@ -3,7 +3,7 @@
 ## Where it goes
 
 - Skill folder: `~/.config/opencode/skill/session-dispatch/SKILL.md`
-  with `pricing/`, `templates/` and `examples/` beside it. OpenCode
+  with `pricing/`, `templates/`, `examples/`, `models/` and `scripts/` beside it. OpenCode
   reads skills from `skill/` under its config folder and from
   `<repo>/.opencode/skill/` (to be checked on first use: the operator's
   `~/.config/opencode/` held `opencode.jsonc` on 2026-10-27 and no

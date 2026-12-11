@@ -169,7 +169,13 @@ Per run:
 - `usd_to_decide`: the step 6 rule applied to the reported tokens at the
   subject's own model (the one in `usage.json`, not the scenario's), at
   the table in force on the scoring day: input at the cache-write rate plus
-  output at the output rate. Where `usage.json` splits input from output,
+  output at the output rate. The cache-write rate is the one for the lifetime
+  of the subject's writes: where `usage.json` splits them into 1-hour and
+  5-minute tokens (`cache_creation_1h_input_tokens`,
+  `cache_creation_5m_input_tokens`), the rate is the mix of `cache_write_1h`
+  and `cache_write` by those shares, and null where the row has no
+  `cache_write_1h`; where it does not split them (the Agent path, and every
+  file written before 2026-12-12) the rate is `cache_write`. Where `usage.json` splits input from output,
   the same rule on the measured split is reported beside it as
   `usd_measured`.
 - `record_tokens`: the length of `record.txt` less the result block, in

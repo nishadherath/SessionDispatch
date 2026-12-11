@@ -3,7 +3,7 @@
 ## Where it goes
 
 - Skill folder: `~/.zcode/skills/session-dispatch/SKILL.md` with
-  `pricing/`, `templates/` and `examples/` beside it. Verified on
+  `pricing/`, `templates/`, `examples/`, `models/` and `scripts/` beside it. Verified on
   2026-10-27: `~/.zcode/skills/` on the operator's machine holds the
   same skill folders as `~/.claude/skills/`, so Z-Code reads the Claude
   Code skill layout.

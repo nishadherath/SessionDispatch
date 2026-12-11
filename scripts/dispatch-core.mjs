@@ -68,7 +68,8 @@ export function validateInputs(inp) {
 /** The model row for an id, with its family, or null. */
 export function findModel(table, id) {
   for (const [family, f] of Object.entries(table.families ?? {})) {
-    const m = f.models?.[id];
+    // Own keys only: an id such as "constructor" is a property of every object, not a row (F10-5).
+    const m = Object.hasOwn(f.models ?? {}, id) ? f.models[id] : null;
     if (m) return { id, family, ...m };
   }
   return null;

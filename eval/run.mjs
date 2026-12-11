@@ -4,7 +4,7 @@
 // (eval/rubric.md). Standard library only, Node 20 or later.
 //
 //   node eval/run.mjs prepare --date YYYY-MM-DD --subjects haiku,sonnet --arms calculator,hand [--only 03,04] [--skill <dir>] [--repeat <n>]
-//   node eval/run.mjs run     --date YYYY-MM-DD --runner cli [--only 03,04] [--force] [--concurrency <n>] [--max-turns <n>] [--max-budget-usd <x>] [--timeout-min <n>] [--models haiku=<id>,sonnet=<id>]
+//   node eval/run.mjs run     --date YYYY-MM-DD --runner cli [--only 03,04] [--force] [--concurrency <n>] [--max-turns <n>] [--max-budget-usd <x>] [--timeout-min <n>] [--models haiku=<id>,sonnet=<id>] [--autocompact haiku=<tokens>,sonnet=<tokens>]
 //   node eval/run.mjs usage   --date YYYY-MM-DD --file <usage.json> --models haiku=<id>,sonnet=<id>
 //   node eval/run.mjs collect --date YYYY-MM-DD
 //   node eval/run.mjs score   --date YYYY-MM-DD
@@ -67,6 +67,24 @@ function promptTemplate(repoRoot) {
 
 const fill = (template, values) => template.replace(/\{\{(\w+)\}\}/g, (whole, k) => (k in values ? values[k] : whole));
 
+/**
+ * One digest of a folder: each file's relative path and bytes, in name order. "none" where the folder is
+ * absent, so a skill folder with no models/ and one with an empty models/ differ from one with a note.
+ */
+function folderSha256(dir) {
+  if (!fs.existsSync(dir)) return "none";
+  const h = createHash("sha256");
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else h.update(`${path.relative(dir, p).split(path.sep).join("/")}\0`).update(fs.readFileSync(p)).update("\0");
+    }
+  };
+  walk(dir);
+  return h.digest("hex");
+}
+
 /** The newest pricing file name in a folder, for the manifest. */
 const newestTable = (dir) => fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().pop();
 
@@ -128,11 +146,13 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
   try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim(); } catch { /* not a git checkout */ }
   const manifestFile = path.join(dayDir, "manifest.json");
   fs.mkdirSync(dayDir, { recursive: true });
-  const head = { date, commit, table_in_force: newestTable(path.join(repoRoot, "pricing")), skill_source: skillRoot === REPO ? "repository" : skillRoot, skill_sha256: sha256(fs.readFileSync(skillMd)), prompt_sha256: promptSha };
+  const head = { date, commit, table_in_force: newestTable(path.join(repoRoot, "pricing")), skill_source: skillRoot === REPO ? "repository" : skillRoot, skill_sha256: sha256(fs.readFileSync(skillMd)), models_sha256: folderSha256(path.join(skillRoot, "models")), prompt_sha256: promptSha };
   let all = runs;
   if (fs.existsSync(manifestFile)) {
     const old = readJson(manifestFile);
-    for (const k of ["skill_sha256", "prompt_sha256", "skill_source"]) if (old[k] !== head[k]) throw new Error(`${manifestFile} records a different ${k}; one manifest records one text under test, so prepare this set under another --date`);
+    // F10-4: the text under test is SKILL.md, the prompt and the model notes the sandbox ships. A manifest from before
+    // models_sha256 existed cannot vouch for the notes, so it is refused as a changed text too.
+    for (const k of ["skill_sha256", "models_sha256", "prompt_sha256", "skill_source"]) if (old[k] !== head[k]) throw new Error(`${manifestFile} records ${old[k] === undefined ? `no ${k}` : `a different ${k}`}; one manifest records one text under test, so prepare this set under another --date`);
     const fresh = new Map(runs.map((r) => [r.run, r]));
     all = [...old.runs.map((r) => fresh.get(r.run) ?? r), ...runs.filter((r) => !old.runs.some((o) => o.run === r.run))];
   }
@@ -178,7 +198,19 @@ export function recordUsage({ date, entries, models, runsRoot = path.join(REPO, 
 // repository, so no project settings, CLAUDE.md or AGENTS.md is found either.
 const CLI_ISOLATION = ["--disable-slash-commands", "--setting-sources", "project", "--no-session-persistence"];
 // The hand arm needs no shell. The calculator arm gets Bash for the one script its sandbox holds.
-const CLI_TOOLS = { hand: { tools: "Read,Write", allowed: "Read,Write" }, calculator: { tools: "Read,Write,Bash", allowed: "Read,Write,Bash(node *dispatch.mjs*)" } };
+// F5: the Haiku subjects wrote `cd "<sandbox>/skill" && node scripts/dispatch.mjs ...` and `node "<absolute path>/dispatch.mjs" ...`
+// (eval/runs/2026-11-01, permission_denials); the CLI checks each part of a compound command, so `cd` is granted too. No pattern holds a
+// comma, which --allowedTools uses as its separator.
+const CALCULATOR_GRANT = ["Bash(node *dispatch.mjs*)", 'Bash(node "*dispatch.mjs"*)', "Bash(cd *)", "Bash(cd * && node *dispatch.mjs*)"];
+export const CLI_TOOLS = { hand: { tools: "Read,Write", allowed: "Read,Write" }, calculator: { tools: "Read,Write,Bash", allowed: ["Read,Write", ...CALCULATOR_GRANT].join(",") } };
+
+/** --autocompact for one subject: "auto" or a whole number of tokens from 100,000 to 1,000,000 (the CLI's range); null leaves the CLI's own choice. */
+function checkAutocompact(value, subject) {
+  if (value === undefined || value === null || value === "auto") return value ?? null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 100000 || n > 1000000) throw new Error(`--autocompact for ${subject} must be auto or a whole number of tokens from 100000 to 1000000, found ${JSON.stringify(value)}`);
+  return n;
+}
 
 /** The subject's model id per class: the table in force's row for the class, unless `models` overrides it. */
 function subjectModelIds(pricing, subjects, models = {}) {
@@ -191,12 +223,15 @@ function subjectModelIds(pricing, subjects, models = {}) {
 }
 
 /** The `claude -p` arguments for one run. The prompt goes in on stdin, so a variadic flag cannot swallow it. */
-export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null }) {
+export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autocompact = null }) {
   const grant = CLI_TOOLS[arm];
   if (!grant) throw new Error(`arm ${JSON.stringify(arm)} must be one of ${ARMS.join(", ")}`);
   const args = ["-p", "--model", model, "--output-format", "json", "--max-turns", String(maxTurns), ...CLI_ISOLATION,
     "--tools", grant.tools, "--allowedTools", grant.allowed, "--permission-mode", "dontAsk"];
   if (maxBudgetUsd !== null) args.push("--max-budget-usd", String(maxBudgetUsd));
+  // F5: the CLI gave claude-haiku-5-5 a 200,000-token window behind a baseline of about 150,000, so its session was summarised mid-run.
+  // The window is a vendor fact, so no default lives here: the operator names it per subject (--autocompact haiku=<tokens>).
+  if (autocompact !== null) args.push("--autocompact", String(checkAutocompact(autocompact, model)));
   return args;
 }
 
@@ -216,18 +251,22 @@ export function usageFromCli(result, pricing, { requested = null, wallMs = null 
   const model = modelIds.length === 1 ? modelIds[0] : requested;
   const row = model ? findModel(pricing, model) : null;
   const rate = (k) => (typeof row?.[k] === "number" ? row[k] : null);
-  const priced = row && ["input", "output", "cache_read", "cache_write"].every((k) => rate(k) !== null)
-    ? roundTo((input * rate("input") + written * rate("cache_write") + read * rate("cache_read") + output * rate("output")) * 1e-6, 4) : null;
+  // F8-5: the CLI reports how many written tokens have a 1-hour lifetime (usage.cache_creation); those are priced at the
+  // row's 1-hour figure, the rest at the 5-minute figure. Where the CLI reports no split, every write is a 5-minute write.
+  const writtenHour = Math.min(written, n(u.cache_creation?.ephemeral_1h_input_tokens)), writtenShort = written - writtenHour;
+  const writeRate = writtenHour > 0 ? rate("cache_write_1h") : 0; // null where the row has no 1-hour figure: no guess
+  const priced = row && ["input", "output", "cache_read", "cache_write"].every((k) => rate(k) !== null) && writeRate !== null
+    ? roundTo((input * rate("input") + writtenShort * rate("cache_write") + writtenHour * writeRate + read * rate("cache_read") + output * rate("output")) * 1e-6, 4) : null;
   const turns = Math.max(1, n(result?.num_turns));
   const threshold = row?.long_context?.threshold_tokens ?? null;
   return {
     model, model_source: modelIds.length === 1 ? "reported by claude -p (modelUsage)" : `requested with --model; claude -p reported ${modelIds.length} models`,
     total_tokens: input + written + read + output, tool_uses: null, num_turns: n(result?.num_turns) || null,
     duration_ms: n(result?.duration_ms) || wallMs,
-    input_tokens: input + written, output_tokens: output, cache_creation_input_tokens: written, cache_read_input_tokens: read, uncached_input_tokens: input,
+    input_tokens: input + written, output_tokens: output, cache_creation_input_tokens: written, cache_creation_1h_input_tokens: writtenHour, cache_creation_5m_input_tokens: writtenShort, cache_read_input_tokens: read, uncached_input_tokens: input,
     usd_cli: typeof result?.total_cost_usd === "number" ? result.total_cost_usd : null,
     cost_basis: result?.modelUsage?.[model]?.costBasis ?? null,
-    usd_priced: priced, price_basis: row ? "table in force, standard rates on the aggregate usage" : "model not in the table in force",
+    usd_priced: priced, price_basis: !row ? "model not in the table in force" : writtenHour > 0 && writeRate === null ? "the row has no cache_write_1h and the run wrote 1-hour tokens; no figure is guessed" : "table in force, standard rates on the aggregate usage, 1-hour writes at cache_write_1h",
     long_context_possible: threshold !== null && (input + written + read) / turns > threshold,
     is_error: result?.is_error === true, stop_reason: result?.stop_reason ?? null, terminal_reason: result?.terminal_reason ?? null,
   };
@@ -265,10 +304,11 @@ function runOneCli({ r, runDir, model, command, args, timeoutMs, pricing }) {
  * time, and writes usage.json (measured tokens and cost) and cli-result.json beside each prompt.
  * A run whose usage.json exists is skipped unless `force`. Returns { ran, skipped, failed }.
  */
-export async function runCli({ date, only, force = false, concurrency = 2, maxTurns = 40, maxBudgetUsd = null, timeoutMin = 20, models = {}, command = ["claude"], runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, onRun = () => {} }) {
+export async function runCli({ date, only, force = false, concurrency = 2, maxTurns = 40, maxBudgetUsd = null, timeoutMin = 20, models = {}, autocompact = {}, command = ["claude"], runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, onRun = () => {} }) {
   const m = loadManifest(runsRoot, date);
   const pricing = readJson(path.join(repoRoot, "pricing", newestTable(path.join(repoRoot, "pricing"))));
   const ids = subjectModelIds(pricing, [...new Set(m.runs.map((r) => r.subject))], models);
+  for (const [subject, v] of Object.entries(autocompact)) if (!SUBJECT_CLASSES.includes(subject)) throw new Error(`--autocompact names subject ${JSON.stringify(subject)}; use ${SUBJECT_CLASSES.join(" or ")}`); else checkAutocompact(v, subject);
   const chosen = m.runs.filter((r) => !only?.length || only.some((o) => r.run === o || r.scenario === o || r.scenario.startsWith(`${o}-`)));
   if (only?.length && !chosen.length) throw new Error(`--only names no prepared run in ${date}: ${only.join(", ")}`);
   const todo = chosen.filter((r) => force || !fs.existsSync(path.join(runsRoot, date, r.run, "usage.json")));
@@ -277,7 +317,7 @@ export async function runCli({ date, only, force = false, concurrency = 2, maxTu
   const worker = async () => {
     while (next < todo.length) {
       const r = todo[next++];
-      const res = await runOneCli({ r, runDir: path.join(runsRoot, date, r.run), model: ids[r.subject], command, args: cliArgs({ model: ids[r.subject], arm: r.arm, maxTurns, maxBudgetUsd }), timeoutMs: timeoutMin * 60000, pricing });
+      const res = await runOneCli({ r, runDir: path.join(runsRoot, date, r.run), model: ids[r.subject], command, args: cliArgs({ model: ids[r.subject], arm: r.arm, maxTurns, maxBudgetUsd, autocompact: autocompact[r.subject] ?? null }), timeoutMs: timeoutMin * 60000, pricing });
       ran += 1;
       if (!res.ok) failed.push({ run: res.run, error: res.error });
       onRun(res);
@@ -328,7 +368,7 @@ function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   let v;
   try {
-    v = parseArgs({ args: rest, strict: true, options: { date: { type: "string" }, subjects: { type: "string" }, arms: { type: "string" }, only: { type: "string" }, skill: { type: "string" }, force: { type: "boolean" }, file: { type: "string" }, models: { type: "string" }, repeat: { type: "string" }, runner: { type: "string" }, concurrency: { type: "string" }, "max-turns": { type: "string" }, "max-budget-usd": { type: "string" }, "timeout-min": { type: "string" } } }).values;
+    v = parseArgs({ args: rest, strict: true, options: { date: { type: "string" }, subjects: { type: "string" }, arms: { type: "string" }, only: { type: "string" }, skill: { type: "string" }, force: { type: "boolean" }, file: { type: "string" }, models: { type: "string" }, repeat: { type: "string" }, runner: { type: "string" }, concurrency: { type: "string" }, "max-turns": { type: "string" }, "max-budget-usd": { type: "string" }, "timeout-min": { type: "string" }, autocompact: { type: "string" } } }).values;
   } catch (e) { die(`${e.message}; usage: prepare|run|usage|collect|score --date YYYY-MM-DD [--subjects haiku,sonnet] [--arms calculator,hand] [--only 03,04] [--skill <dir>] [--repeat <n>] [--force]`); }
   const date = v.date ?? die("--date YYYY-MM-DD is required");
   const list = (s) => (s ? s.split(",").map((x) => x.trim()).filter(Boolean) : undefined);
@@ -341,7 +381,8 @@ function main() {
       if (v.runner !== "cli") die("run needs --runner cli; the Agent path is driven by the orchestrating session (prompt.txt, then `usage`), not by this script");
       const num = (x, d) => (x === undefined ? d : Number(x));
       const models = v.models ? Object.fromEntries(list(v.models).map((p) => p.split("="))) : {};
-      runCli({ date, only: list(v.only), force: v.force, concurrency: num(v.concurrency, 2), maxTurns: num(v["max-turns"], 40), maxBudgetUsd: v["max-budget-usd"] === undefined ? null : Number(v["max-budget-usd"]), timeoutMin: num(v["timeout-min"], 20), models,
+      const autocompact = v.autocompact ? Object.fromEntries(list(v.autocompact).map((p) => p.split("="))) : {};
+      runCli({ date, only: list(v.only), force: v.force, concurrency: num(v.concurrency, 2), maxTurns: num(v["max-turns"], 40), maxBudgetUsd: v["max-budget-usd"] === undefined ? null : Number(v["max-budget-usd"]), timeoutMin: num(v["timeout-min"], 20), models, autocompact,
         onRun: (res) => console.log(res.ok ? `${res.run}	ok	${res.usage.total_tokens} tokens	${res.usage.usd_priced ?? "n/a"} USD priced	${res.usage.usd_cli ?? "n/a"} USD by the CLI (${res.usage.cost_basis ?? "n/a"})` : `${res.run}	FAILED	${res.error}`) })
         .then(({ ran, skipped, failed }) => { console.log(`ran ${ran} run(s), skipped ${skipped} with a usage.json; ${failed.length} failed`); if (failed.length) process.exit(1); }).catch((e) => die(e.message));
     } else if (cmd === "usage") {

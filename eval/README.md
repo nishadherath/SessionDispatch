@@ -17,6 +17,7 @@ the runs Stage H1's, the reading of the results Stage F2's.
 | `scenarios/<id>.json` | One scenario: calculator input, the prose brief the subject sees, the expected outcome |
 | `tables/2026-10-01.json` | A fixture price table 29 days old on the scenarios' day, for scenario 14; `pricing/` holds real tables only |
 | `rubric.md` | The four measures and how each is scored from a subject's record |
+| `run.mjs`, `score.mjs` | The runner (prepare, run, usage, collect, score) and the scorer it calls |
 | `subject-prompt.md` | The fixed prompt every run sends |
 | `runs/<date>/`, `results-<date>.md` | Written by the runner (Stage S2 onwards) |
 
@@ -81,6 +82,8 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 21 | The decision has used its budget before any draft (added in S4; 01 to 20 unchanged) | fresh by cost, 134.8% (priced for the gate, not drafted by the subject) | continue, fable-5-1 xhigh | 7 |
 | 22 | A split whose price turns on who coordinates it (added in O5, formula 2026-11-10) | fresh by cost, 84.6%; split cheaper by 15.5% at a Sonnet coordinator, dearer by 30.6% at this Fable session | split, sonnet-5-5 medium; coordinator sonnet-5-5 medium | none |
 | 23 | Inside the band after a compaction, with this session coordinating the fresh one (added in O5) | fresh by quality, 7.5% at To 4; 3.2% at To 0 | fresh, sonnet-5-5 medium | none |
+| 24 | A short stage at a large context, where the cache lifetime decides the break-even (added in O6, formula 2026-11-11) | continue by break-even, 4.2% at 1h; fresh by cost at 5m | continue, sonnet-5-5 medium | none |
+| 25 | Acceptance of the top class's own work on `claude-fable-5-2`: the model note stops effort at high (added in S7) | continue by break-even, 54.6% | fresh, fable-5-2 high | 6 |
 
 Model ids drop the `claude-` prefix here; the files carry them whole.
 
@@ -226,12 +229,13 @@ subject of the right class, and the scorer writes `eval/results-<date>.md` by
 
 ```
 node eval/run.mjs prepare --date YYYY-MM-DD --subjects haiku,sonnet --arms calculator,hand [--only 03,04] [--skill <dir>] [--repeat <n>]
-node eval/run.mjs run     --date YYYY-MM-DD --runner cli [--only 03,04] [--force] [--concurrency <n>] [--max-turns <n>] [--timeout-min <n>] [--models haiku=<id>,sonnet=<id>]
+node eval/run.mjs run     --date YYYY-MM-DD --runner cli [--only 03,04] [--force] [--concurrency <n>] [--max-turns <n>] [--max-budget-usd <x>] [--timeout-min <n>] [--models haiku=<id>,sonnet=<id>] [--autocompact haiku=<tokens>,sonnet=<tokens>]
+node eval/run.mjs usage   --date YYYY-MM-DD --file <usage.json> --models haiku=<id>,sonnet=<id>
 node eval/run.mjs collect --date YYYY-MM-DD
 node eval/run.mjs score   --date YYYY-MM-DD
 ```
 
-`prepare` merges into the day's manifest if one exists (a new call adds its runs, `--force` replaces a run's entry) and refuses when the skill text or the prompt differs from the manifest's: one manifest, one text under test. `--skill` takes the payload from another folder, so a variant of `SKILL.md`
+`prepare` merges into the day's manifest if one exists (a new call adds its runs, `--force` replaces a run's entry) and refuses when the skill text, the model notes in `models/` (`models_sha256`) or the prompt differs from the manifest's, or the manifest has no `models_sha256`: one manifest, one text under test. `--skill` takes the payload from another folder, so a variant of `SKILL.md`
 can be scored on the same scenarios. `scripts/eval-score.test.mjs` is the
 scorer's oracle and `scripts/eval-run.test.mjs` the CLI runner's (against a
 stand-in for `claude`).
@@ -257,16 +261,17 @@ skipped unless `--force`; a run whose CLI prints no JSON, times out (20
 minutes by default) or reports an error is listed as failed and exits 1. Model
 ids come from the price table in force (the `haiku` and `sonnet` class rows),
 or `--models`. The subject's tools are `Read,Write` in the hand arm and
-`Read,Write,Bash` limited to `node *dispatch.mjs*` in the calculator arm, with
-`--permission-mode dontAsk`. `usage.json` carries the measured figures:
+`Read,Write,Bash` in the calculator arm, where Bash is limited to `node *dispatch.mjs*`, the quoted-path form `node "*dispatch.mjs"*` and `cd` (alone or before the node command), with
+`--permission-mode dontAsk`. `--autocompact haiku=<tokens>` sets the subject's auto-compact window (100,000 to 1,000,000, or `auto`); it is passed only where named, because the window is a vendor fact and the CLI gave `claude-haiku-5-5` 200,000 behind a baseline of about 150,000 (H3). `usage.json` carries the measured figures:
 
 | Field | Holds |
 |---|---|
 | `model` | The id the CLI reports in `modelUsage` |
 | `total_tokens` | Input, cache writes, cache reads and output, summed: the whole run, harness baseline included |
 | `input_tokens`, `output_tokens` | Uncached input plus cache writes, and output; `cache_read_input_tokens`, `cache_creation_input_tokens`, `uncached_input_tokens` are kept apart |
+| `cache_creation_1h_input_tokens`, `cache_creation_5m_input_tokens` | The writes split by lifetime, from the CLI's `cache_creation`; the scorer prices "USD to decide" by their mix (a file without them is priced at the 5-minute figure) |
 | `num_turns`, `duration_ms` | The CLI's turns and wall clock; `tool_uses` is null (the CLI does not count them) |
-| `usd_priced` | The same tokens priced from the table in force (input, cache write, cache read, output). **This is the dollar figure to read** |
+| `usd_priced` | The same tokens priced from the table in force (input, cache write at the 5-minute or 1-hour figure by the split above, cache read, output); null where 1-hour tokens meet a row with no `cache_write_1h`. **This is the dollar figure to read** |
 | `usd_cli`, `cost_basis` | The CLI's own cost and the basis it states. Not used for budgets or comparison, see below |
 | `long_context_possible` | True when the average request could have crossed the model's long-context threshold (the tier is not applied) |
 
@@ -292,8 +297,8 @@ What the dry run and the probe of Stage S4 found (CLI 2.1.289, 2026-10-30):
   resolves to an older Haiku, so ids are passed whole.
 - **Cost.** For Sonnet the CLI's cost (1.01 USD) is above the table's price
   (0.63 USD) for the same tokens: the likely cause is the one-hour cache-write
-  rate against the table's five-minute rate (a guess; the arithmetic was not
-  matched). Both figures are on file.
+  rate against the table's five-minute rate. Confirmed in Stage F8: the subjects wrote 1-hour entries only,
+  and since Stage M6 `usd_priced` prices them at the 1-hour figure (the files written before it stay as they were). Both figures are on file.
 - **Size.** One Sonnet hand-arm run of scenario 03 took 25 turns, 1.59 million
   tokens (1.42 million of them cache reads) and 84 seconds; the Haiku run took
   16 turns, 1.37 million tokens and 242 seconds. The harness baseline

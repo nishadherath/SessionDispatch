@@ -506,3 +506,16 @@ test("the report shows the three contract checks per run, their counts per row a
   assert.ok(md.some((l) => l.startsWith("| To | 1 |")), "the miss table lists To");
   assert.ok(md.every((l) => !l.startsWith("| ttl |")), "no ttl miss to list");
 });
+
+// Stage M6, F8-5: "USD to decide" is priced at the lifetime of the subject's writes.
+test("F8-5: usd_to_decide uses cache_write_1h for 1-hour writes, and is unchanged where usage.json has no split", () => {
+  const s = byId("03"), b = perfectBlock(s);
+  b.cost_of_deciding = { input_tokens: 1000000, output_tokens: 0, minutes: 5, usd: "0" };
+  const pricing = { families: { f: { models: { "m-one": { class: "sonnet", input: 1, output: 5, cache_read: 0.1, cache_write: 1.25, cache_write_1h: 2 }, "m-two": { class: "sonnet", input: 1, output: 5, cache_read: 0.1, cache_write: 1.25 } } } } };
+  const at = (usage) => scoreRun({ scenario: s, table: tableOf(s), record: recordOf(s, b), usage, pricing, subject: "sonnet", arm: "calculator" }).decide.usd_to_decide;
+  assert.equal(at({ model: "m-one", total_tokens: 1 }), 1.25, "no split: the 5-minute figure, as before");
+  assert.equal(at({ model: "m-one", cache_creation_1h_input_tokens: 0, cache_creation_5m_input_tokens: 500 }), 1.25);
+  assert.equal(at({ model: "m-one", cache_creation_1h_input_tokens: 500, cache_creation_5m_input_tokens: 0 }), 2);
+  assert.equal(at({ model: "m-one", cache_creation_1h_input_tokens: 500, cache_creation_5m_input_tokens: 500 }), 1.625);
+  assert.equal(at({ model: "m-two", cache_creation_1h_input_tokens: 500, cache_creation_5m_input_tokens: 0 }), null, "no 1-hour figure, no guess");
+});

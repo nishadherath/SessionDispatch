@@ -3,7 +3,7 @@
 ## Where it goes
 
 - Skill folder: `~/.codex/skills/session-dispatch/SKILL.md` with
-  `pricing/`, `templates/` and `examples/` beside it. Codex discovers
+  `pricing/`, `templates/`, `examples/`, `models/` and `scripts/` beside it. Codex discovers
   skills in that folder by their `SKILL.md` front matter (to be checked
   on first use on this machine: the folder did not exist on 2026-10-27,
   while `~/.codex/AGENTS.md` and `~/.codex/config.toml` did).
