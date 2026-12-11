@@ -12,8 +12,8 @@ import { addNullPrice, copyTree, FIXTURES, ROOT, rm, run, tmpDir } from "./fixtu
 
 const runGate = (tree, args = []) => run(path.join(tree, "scripts", "check.mjs"), args, { cwd: tree });
 
-// A fixed day inside the table of 2026-12-06 (its families were read that day), so a stale table cannot fail a test that expects a finding count.
-const FIXED_DAY = ["--today", "2026-12-06"];
+// A fixed day inside the table of 2026-12-06 (its families were read that day, 6 days before) and on or after the newest model note's fetched date (2026-12-12), so neither a stale table nor a future note can fail a test that expects a finding count.
+const FIXED_DAY = ["--today", "2026-12-12"];
 
 function withTree(label, fn) {
   const tree = tmpDir(label);

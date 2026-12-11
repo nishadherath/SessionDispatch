@@ -36,6 +36,15 @@ Before a stage of more than ten turns, at any model change, when
 Paste its decision record into the handoff.
 ```
 
+## Model and effort
+
+Read on 2026-12-12 (help text on this machine):
+
+- Gemini CLI 0.69.0: `-m <model>` sets the model. The help has no flag for a reasoning level, so a
+  run uses the model's default.
+- Antigravity (`agy` 1.5.29): the help did not print in 25 seconds. Its flags for the model and the
+  level are not verified.
+
 ## Numbers
 
 `/stats` in Gemini CLI and `/context` or `--output-format json` in

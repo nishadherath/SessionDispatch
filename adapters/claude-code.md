@@ -33,6 +33,20 @@ effort change, after a compaction, or before delegating, run the
 `session-dispatch` skill and paste its record into the handoff.
 ```
 
+## Model and effort
+
+Read on 2026-12-12 (help text of `claude` 2.1.316 on this machine, and the vendor page
+`code.claude.com/docs/en/model-config`):
+
+- Command line: `--model <alias|name>` and `--effort <level>`. The help text names no values; the
+  vendor page lists `low`, `medium`, `high`, `xhigh`, `max`. In a running session: `/model` and
+  `/effort`.
+- A sub-agent: the `Agent` tool takes a `model`. The vendor page says a sub-agent's level is set in
+  its definition (`effort` in its front matter). That sentence is from a summary of the page and not
+  verified word for word.
+- Desktop app: a fresh session started with `start_session` takes a `model` and an `effort`, at or
+  below its parent's (protocol section 5).
+
 ## Numbers
 
 Desktop app: the session usage tool reports `tokensUsed`,

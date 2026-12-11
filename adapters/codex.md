@@ -36,6 +36,14 @@ change, after the thread is compacted, or before delegating, read
 decision record into the handoff.
 ```
 
+## Model and effort
+
+Read on 2026-12-12 (help text of `codex` 0.154.0 on this machine):
+
+- Command line: `-m <model>`, and `-c model_reasoning_effort="<level>"` for the level. The help
+  text does not list the values; they are not verified here. Both can also be set in
+  `~/.codex/config.toml` (`model`, `model_reasoning_effort`).
+
 ## Numbers
 
 `/status` shows the context used in the thread. The model and effort

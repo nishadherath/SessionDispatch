@@ -147,6 +147,9 @@ test("the gate agrees on 2026-11-18 (0), 2026-11-19 (2) and 2026-11-30 (2)", () 
     copyTree(tree);
     const pdir = path.join(tree, "pricing");
     for (const n of fs.readdirSync(pdir)) if (/^\d{4}-\d{2}-\d{2}\.json$/.test(n) && n > TABLE_FILE) fs.unlinkSync(path.join(pdir, n));
+    // A model note read after the day under test would be a future date: leave only the notes fetched by 2026-11-18.
+    const mdir = path.join(tree, "models");
+    for (const n of fs.existsSync(mdir) ? fs.readdirSync(mdir) : []) if (n.endsWith(".md") && (fs.readFileSync(path.join(mdir, n), "utf8").match(/^fetched:\s*(\S+)/m)?.[1] ?? "") > "2026-11-18") fs.unlinkSync(path.join(mdir, n));
     for (const [today, expected] of [["2026-11-18", 0], ["2026-11-19", 2], ["2026-11-30", 2]]) {
       const r = run(path.join(tree, "scripts", "check.mjs"), ["--today", today], { cwd: tree });
       assert.equal(r.status, expected, `gate on ${today}: ${r.out}`);
