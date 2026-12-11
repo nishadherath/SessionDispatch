@@ -3,9 +3,10 @@
 // staleness rule of scripts/price-table.mjs, and a fractional turn count refused.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { ROOT } from "./fixtures/helpers.mjs";
+import { ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
 
 const BASE = ["--W", "1000000", "--K", "970000", "--C0", "400000", "--T", "13", "--F", "2000", "--O", "1000",
   "--B", "86450", "--R", "13550", "--H", "2500", "--M", "0", "--L", "0", "--compacted", "no"];
@@ -82,4 +83,43 @@ test("google models in 2026-11-20 resolve classes, long-context tier, 1h refusal
   const stale = calc([...T20, "--current", "gemini-4-carbon", "--target", "fable", "--today", "2026-12-05"]);
   assert.equal(stale.status, 2, stale.out);
   assert.match(stale.out, /family google was fetched 2026-11-20, 15 days before 2026-12-05; past max_age_days 14/);
+});
+
+// Stage N2a (change C1): the Step B table prints the level of the model that a step means, and says
+// when a raise changes nothing. The pieces come from a JSON file; the table is the one in force.
+function stepB(current, target, pieces, extra = []) {
+  const dir = tmpDir("dispatch-effort");
+  try {
+    const file = path.join(dir, "in.json");
+    fs.writeFileSync(file, JSON.stringify({ pieces: pieces.map((p, i) => ({ name: `p${i}`, T: 20, F: 2000, O: 1000, R: 10000, ...p })) }));
+    return calc(["--json", file, "--current", current, "--target", target, "--today", "2026-12-12", ...extra]);
+  } finally { rm(dir); }
+}
+
+test("a piece on gemini-4-carbon at xhigh prints the level high and 'lever used up'; max the same (C1)", () => {
+  const r = stepB("gemini-4-carbon", "fable", [{ model: "gemini-4-carbon", effort: "xhigh" }, { model: "gemini-4-carbon", effort: "max" }, { model: "gemini-4-carbon", effort: "high" }]);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /\| p0 \| gemini-4-carbon \| xhigh -> high \(lever used up\) \|/);
+  assert.match(r.out, /\| p1 \| gemini-4-carbon \| max -> high \(lever used up\) \|/);
+  assert.match(r.out, /\| p2 \| gemini-4-carbon \| high \|/); // high is a real step on this model: no arrow, not used up
+});
+
+test("a model with the step prints it unchanged; a model with null levels says so; a lowest step is never used up (C1)", () => {
+  const r = stepB("claude-fable-5-2", "fable", [
+    { model: "claude-fable-5-2", effort: "xhigh" }, { model: "gemini-4-neon", effort: "xhigh" },
+    { model: "gpt-6.2-sol", effort: "high" }, { model: "gemini-4-carbon", effort: "low" }, { model: "claude-opus-5-5", effort: "" },
+  ]);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /\| p0 \| claude-fable-5-2 \| xhigh \|/);
+  assert.match(r.out, /\| p1 \| gemini-4-neon \| xhigh \|/);
+  assert.match(r.out, /\| p2 \| gpt-6\.2-sol \| high \(levels unknown for gpt-6\.2-sol\) \|/);
+  assert.match(r.out, /\| p3 \| gemini-4-carbon \| low \|/);
+  assert.match(r.out, /\| p4 \| claude-opus-5-5 \|  \|/);
+  assert.doesNotMatch(r.out, /lever used up/);
+});
+
+test("a table from before the field prints the Effort cell as given", () => {
+  const r = stepB("claude-sonnet-5-5", "sonnet", [{ model: "claude-sonnet-5-5", effort: "xhigh" }], ["--table", "pricing/2026-11-10.json", "--today", "2026-11-11"]);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /\| p0 \| claude-sonnet-5-5 \| xhigh \|/);
 });

@@ -7,6 +7,12 @@
 // (scripts/dispatch-core.mjs), or choosing a model. Every function is pure except
 // newestTableFile, which lists one folder.
 //
+// Reasoning levels (Stage N2a, change C1 of docs/design-2026-12-12-capability.md): a model row may
+// carry `effort: { levels, default, map }` or null. validateTable checks its shape and its
+// internal consistency; effortLevel reads one step of its map. The levels are vendor facts and
+// live only in the table. effort_fetched has no maximum age, because a wrong level name makes the
+// harness refuse the command; the price figures keep the max_age_days rule.
+//
 // Non-obvious: staleness counts from each family's own `fetched` date, never from
 // `table_date`, which only names the file (it must equal the filename and not be after
 // today). A family with no numeric figure has nothing to go stale, so an all-null family
@@ -19,6 +25,8 @@ import path from "node:path";
 /** The four figures every row carries, USD per million tokens (null until filled). */
 export const PRICE_KEYS = ["input", "output", "cache_read", "cache_write"];
 const CLASSES = ["haiku", "sonnet", "opus", "fable"];
+/** The five reasoning steps of the skill, least to most. A model's `effort.map` has one level for each. */
+export const EFFORT_STEPS = ["low", "medium", "high", "xhigh", "max"];
 const DAY_MS = 86400000;
 const TABLE_NAME_RE = /^\d{4}-\d{2}-\d{2}\.json$/;
 
@@ -88,6 +96,22 @@ export function staleFamilies(table, today) {
 }
 
 /**
+ * The level of the model that a step of the skill means: { level, usedUp }, or null when the row
+ * has no effort data (a table from before the field, or effort null: levels unknown) or the step
+ * is not one of EFFORT_STEPS. usedUp is true when the step below it maps to the same level, so a
+ * raise to this step changes nothing on this model (the effort lever is used up). The lowest
+ * step is never a raise.
+ */
+export function effortLevel(model, step) {
+  const e = model?.effort;
+  const at = EFFORT_STEPS.indexOf(step);
+  if (!e || typeof e !== "object" || at < 0 || !e.map || typeof e.map !== "object") return null;
+  const level = e.map[step];
+  if (typeof level !== "string") return null;
+  return { level, usedUp: at > 0 && e.map[EFFORT_STEPS[at - 1]] === level };
+}
+
+/**
  * The staleness of one model id (an exact id, in any family): { stale, family, fetched,
  * ageDays }, or null when the id is not listed. A model with no numeric figure, or whose
  * family has no fetched date, is not stale (ageDays null in the second case).
@@ -101,6 +125,32 @@ export function modelStaleness(table, modelId, today) {
     return { stale, family, fetched: info.fetched ?? null, ageDays };
   }
   return null;
+}
+
+/**
+ * The rules of one `effort` object, each failure naming the field and the value found:
+ * levels (non-empty, distinct names), default (null or one of them), and a map with each of the
+ * five steps to a listed level that never goes down as the steps go up.
+ */
+function checkEffort(e, at, fail) {
+  if (!e || typeof e !== "object" || Array.isArray(e)) { fail(`${at} must be an object or null, found ${show(e)}`); return; }
+  const { levels } = e;
+  if (!Array.isArray(levels) || levels.length === 0 || levels.some((l) => typeof l !== "string" || l === "") || new Set(levels).size !== levels.length) {
+    fail(`${at}.levels must be a non-empty list of distinct level names, found ${show(levels)}`);
+    return;
+  }
+  const listed = `levels (${levels.join(", ")})`;
+  if (e.default !== null && !levels.includes(e.default)) fail(`${at}.default must be null or one of ${listed}, found ${show(e.default)}`);
+  if (!e.map || typeof e.map !== "object" || Array.isArray(e.map)) { fail(`${at}.map must be an object, found ${show(e.map)}`); return; }
+  let top = null; // the step that holds the highest level seen so far
+  for (const step of EFFORT_STEPS) {
+    const v = e.map[step];
+    if (v === undefined) { fail(`${at}.map.${step} is missing; the map needs ${EFFORT_STEPS.join(", ")}`); continue; }
+    const idx = levels.indexOf(v);
+    if (idx < 0) { fail(`${at}.map.${step} must be one of ${listed}, found ${show(v)}`); continue; }
+    if (top && idx < top.idx) fail(`${at}.map goes down: ${step} is ${show(v)}, below ${top.step} ${show(top.value)}`);
+    else top = { step, value: v, idx };
+  }
 }
 
 /**
@@ -141,6 +191,14 @@ export function validateTable(table, { fileName, today }) {
     const fetchedSet = info.fetched !== null && info.fetched !== undefined;
     if (info.fetched !== null && !validDate(info.fetched)) fail(`${where}.fetched must be null or a valid YYYY-MM-DD date, found ${show(info.fetched)}`);
     else if (fetchedSet && todayOk && info.fetched > today) fail(`${where}.fetched ${info.fetched} is in the future (today is ${today}); set it to the day the page was read`);
+    const effortFields = Object.hasOwn(info, "effort_source") || Object.hasOwn(info, "effort_fetched");
+    if (effortFields) {
+      if (info.effort_source !== null && !(typeof info.effort_source === "string" && /^https:\/\//.test(info.effort_source))) fail(`${where}.effort_source must be null or a page URL starting https://, found ${show(info.effort_source)}`);
+      // No future-date rule here: the levels may be read on a day after table_date, and a fixed
+      // earlier day (a test's --today) must still accept a table that was completed later.
+      if (info.effort_fetched !== null && !validDate(info.effort_fetched)) fail(`${where}.effort_fetched must be null or a valid YYYY-MM-DD date, found ${show(info.effort_fetched)}`);
+    }
+    let holdsEffort = false;
     const entries = Object.entries(info.models);
     if (!entries.length) warnings.push(`${where}: no models listed`);
     for (const [id, m] of entries) {
@@ -171,7 +229,13 @@ export function validateTable(table, { fileName, today }) {
           if (lcNulls > 0 && fetchedSet) fail(`${at}.long_context has ${lcNulls} null price(s) although the family was fetched on ${info.fetched}; fill them or set fetched to null`);
         }
       }
+      if (m.effort === undefined) { if (effortFields) fail(`${at}.effort must be an object or null, found nothing; a family that has effort_source and effort_fetched gives each row its levels or null`); }
+      else if (m.effort !== null) { holdsEffort = true; checkEffort(m.effort, `${at}.effort`, fail); }
       if (isPriced(m) && info.fetched === null) fail(`${where}: ${id} holds a numeric figure but fetched is null; set fetched to the day the page was read`);
+    }
+    if (holdsEffort) {
+      if (!validDate(info.effort_fetched)) fail(`${where}.effort_fetched must be a valid YYYY-MM-DD date because rows hold effort data, found ${show(info.effort_fetched)}`);
+      if (!(typeof info.effort_source === "string" && /^https:\/\//.test(info.effort_source))) fail(`${where}.effort_source must be the page URL starting https:// because rows hold effort data, found ${show(info.effort_source)}`);
     }
   }
   return { errors, warnings, stale: todayOk ? staleFamilies(table, today) : [] };
