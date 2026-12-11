@@ -1,0 +1,73 @@
+# The gate and the tests on Windows, Linux and macOS for each push and pull request (decision D23).
+# No secret, no model, no network beyond the checkout and the Node download. Read-only token.
+# The gate passes on exit 0 and on exit 2 (a stale price table and nothing else); exit 1 fails.
+# Node 22 runs the tests (the glob in `npm test` needs Node 21 or later); Node 20, the lowest
+# version `engines` allows, runs the gate. Actions are pinned by commit; the comment names the release.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate-and-tests:
+    name: gate and tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The persona copies are committed with CRLF line endings; a checkout that converts them changes their bytes.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Gate (exit 0 or 2 passes)
+        run: |
+          code=0
+          node scripts/check.mjs || code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning title=Price table stale::The gate exited 2: a price family is past max_age_days. The weekly run opens an issue; see docs/tasks/price-refresh.md."
+            exit 0
+          fi
+          exit "$code"
+      - name: Tests
+        run: npm test
+
+  gate-node20:
+    name: gate (Node 20, ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - name: Gate (exit 0 or 2 passes)
+        run: |
+          code=0
+          node scripts/check.mjs || code=$?
+          if [ "$code" -eq 2 ]; then exit 0; fi
+          exit "$code"
+      - name: Weekly alarm, dry run (files nothing, calls nothing)
+        run: node scripts/price-alarm.mjs --dry-run

@@ -1,0 +1,36 @@
+# The weekly alarm for a stale price table (decision D23). It runs the gate; when the gate exits 2
+# (the table is past max_age_days and nothing else is wrong) it opens one issue, or comments on the
+# open one. Exit 1 from the gate turns the run red. No secret and no model: the only credential is
+# the token that GitHub gives this run, with the smallest permissions the issue step needs.
+# GitHub runs a scheduled workflow from the default branch, and pauses it after 60 days with no
+# repository activity: a push or a manual run (the Actions tab) starts it again.
+name: Price table
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Monday 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: price-table
+  cancel-in-progress: false
+
+jobs:
+  alarm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Gate, then the issue if the table is stale
+        run: node scripts/price-alarm.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

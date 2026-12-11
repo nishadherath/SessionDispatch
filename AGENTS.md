@@ -73,8 +73,9 @@ approval.
    `approvals.push_origin` in `docs/operator-preferences.json`: push
    after a green gate and a clean commit, and name the push in the
    stage report (protocol section 1.3).
-8. **Keep the shape.** A changelog line in `README.md` per user-visible
-   change; a new adapter only after its harness's folder layout is
+8. **Keep the shape.** A changelog line in `CHANGELOG.md` per user-visible
+   change (decision D22: newest first, one dated line for each change, and
+   the gate checks the file); a new adapter only after its harness's folder layout is
    checked on a machine; a new worked example for any change to the
    step 2 formula.
 9. **Commit and tag dates are UTC.** Every `git commit`, `git merge`

@@ -2,7 +2,7 @@
 stage: "Stage M5: the public repository (D22 and D23, option A for each)"
 model: claude-sonnet-5-5
 effort: high
-status: ready
+status: built; the push and the workflow result are in the stage report
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -32,7 +32,11 @@ Three results. First, the changelog is in `CHANGELOG.md`, and `AGENTS.md` non-ne
 - `scripts/check.mjs` has no line with the word "changelog" (a search on 2026-12-12). Check the other scripts.
 
 ## Work completed
-- None for this stage.
+- 2026-12-12, by `claude-sonnet-5-5` (`high`), branch `claude/stage-m5-public-repo-3fb24b`.
+- `CHANGELOG.md` holds the 39 lines that `README.md` held, unchanged, and the M5 line on top. `README.md` links it. `AGENTS.md` non-negotiable 8 and `docs/tasks/price-refresh.md` name it. No script read the changelog from `README.md`; the gate has a new check (`checkChangelog`) and a test.
+- `.github/workflows/ci.yml`: the gate (exit 0 or 2 passes) and `npm test` on Windows, Linux and macOS, and the gate on Node 20. `.github/workflows/price-table.yml`: each Monday, `scripts/price-alarm.mjs` opens one issue (or comments on the open one) when the gate exits 2. `scripts/price-alarm.test.mjs` and `scripts/ci.test.mjs` hold the tests. No secret, no model; actions pinned by commit.
+- The first screen of `README.md`: 37 lines before the first detail heading.
+- The baseline `npm test` before the edits: 172 tests, 0 failures. No test needs a tool that a clean runner lacks: the harness command lines are fakes, and the git tests set their own identity.
 
 ## Unresolved questions
 - Does the stored credential permit a push of a workflow file? You find out at the push.

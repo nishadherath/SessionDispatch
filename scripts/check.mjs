@@ -640,7 +640,22 @@ async function checkEval() {
   await Promise.all(pending);
 }
 
-for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkEvalReadme, checkProse]) {
+// The changelog is CHANGELOG.md (decision D22), not README.md: the file exists and holds dated entries, README.md links it and holds
+// none, and AGENTS.md rule 8 names it. A tree without AGENTS.md or README.md (an installed copy) skips the pointers.
+function checkChangelog() {
+  const file = path.join(ROOT, "CHANGELOG.md");
+  if (!fs.existsSync(file)) return fail(file, "missing; the changelog is CHANGELOG.md (decision D22), one dated line for each user-visible change");
+  if (!/^- \d{4}-\d{2}-\d{2}: /m.test(read(file))) fail(file, "holds no entry; write each as '- YYYY-MM-DD: Stage X. What changed.'");
+  const readme = path.join(ROOT, "README.md"), agents = path.join(ROOT, "AGENTS.md");
+  if (fs.existsSync(readme)) {
+    const text = read(readme);
+    if (!text.includes("](CHANGELOG.md)")) fail(readme, "does not link CHANGELOG.md; add the link");
+    if (/^- \d{4}-\d{2}-\d{2}: /m.test(text)) fail(readme, "holds a dated changelog entry; the changelog is CHANGELOG.md, move the line there");
+  }
+  if (fs.existsSync(agents) && !read(agents).includes("CHANGELOG.md")) fail(agents, "does not name CHANGELOG.md (non-negotiable 8); the changelog moved there by decision D22");
+}
+
+for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkEvalReadme, checkProse, checkChangelog]) {
   try { await step(); } catch (e) { fail(step.name, `threw ${e.message}`); }
 }
 

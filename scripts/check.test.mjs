@@ -368,3 +368,23 @@ test("eval/README.md without a scenario row, a runner flag or a script in its la
     assert.match(r.stdout, /3 finding\(s\)/);
   });
 });
+
+// Stage M5: the changelog is CHANGELOG.md (D22). The gate names a missing file, a dated line left in README.md, a README without the link and an AGENTS.md that does not name it.
+test("a changelog that is missing, left in README.md, unlinked or unnamed in AGENTS.md exits 1 and names each", () => {
+  withTree("gate-changelog", (tree) => {
+    const readme = path.join(tree, "README.md"), agents = path.join(tree, "AGENTS.md"), log = path.join(tree, "CHANGELOG.md");
+    assert.ok(fs.readFileSync(readme, "utf8").includes("](CHANGELOG.md)"), "the shipped README links the file");
+    fs.writeFileSync(readme, fs.readFileSync(readme, "utf8").replaceAll("](CHANGELOG.md)", "](docs/none.md)") + "\n- 2026-12-12: Stage X. A line left behind.\n");
+    fs.writeFileSync(agents, fs.readFileSync(agents, "utf8").replaceAll("CHANGELOG.md", "the changelog file"));
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /README\.md: does not link CHANGELOG\.md/);
+    assert.match(r.stdout, /README\.md: holds a dated changelog entry/);
+    assert.match(r.stdout, /AGENTS\.md: does not name CHANGELOG\.md/);
+    assert.match(r.stdout, /3 finding\(s\)/);
+    fs.rmSync(log);
+    const gone = runGate(tree, FIXED_DAY);
+    assert.equal(gone.status, 1, gone.out);
+    assert.match(gone.stdout, /CHANGELOG\.md: missing; the changelog is CHANGELOG\.md/);
+  });
+});

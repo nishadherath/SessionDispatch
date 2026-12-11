@@ -61,11 +61,11 @@ do steps 1 to 6, do not push (step 7), and report.
    you cannot, delete the new table you made (it is uncommitted),
    restore the tree, and report. Do not push a red gate. Quote the
    counts the gate prints.
-6. **Write the changelog line and commit.** Add one line at the top of the
-   `README.md` changelog: the date, "price table of <date>", the families
+6. **Write the changelog line and commit.** Add one line at the top of
+   `CHANGELOG.md`: the date, "price table of <date>", the families
    re-read, and each figure that changed, old and new. Then run, with the
    time zone fixed to UTC (`$env:TZ = 'UTC'` first in PowerShell):
-   `git add pricing README.md` and
+   `git add pricing CHANGELOG.md` and
    `git commit -m "feat(pricing): table of <date>, figures re-read"`. End
    the message with the attribution lines the session was given.
    Check the date: `git log -1 --format=%ad --date=raw` must show
