@@ -1,0 +1,292 @@
+// The price-pull command (scripts/pricing-pull.mjs) run as a child process from a temporary
+// layout (the script, its sibling price-table.mjs and a pricing/ folder). The source is a
+// local folder (--from <folder>) or a local HTTP server on 127.0.0.1 (--from <url>), so no
+// test touches the network. Exit codes under test: 0 written (or would be, with --dry-run),
+// 1 usage, 3 already current, 4 source unreadable, 5 invalid table.
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import test from "node:test";
+import { FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
+
+// A fixed clock for every run: the newest local table is 2026-12-06 and "today" is 2026-12-12.
+const TODAY = "2026-12-12";
+const LOCAL = "2026-12-06";
+const REMOTE = "2026-12-12";
+const FIXTURE = fs.readFileSync(path.join(FIXTURES, "pricing-fresh.json"), "utf8");
+const tableText = (date, fetched = date) => FIXTURE.replaceAll("@TODAY@", date).replace(`"fetched": "${date}"`, `"fetched": "${fetched}"`);
+const put = (dir, date, text = tableText(date)) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, `${date}.json`), text); };
+
+// scripts/pricing-pull.mjs finds pricing/ and price-table.mjs by its own location, so a temp
+// folder with the two scripts is the "installed copy"; `remote` is a second folder.
+function sandbox(fn, { local = [LOCAL] } = {}) {
+  const dir = tmpDir("pull");
+  try {
+    fs.mkdirSync(path.join(dir, "scripts"));
+    for (const n of ["pricing-pull.mjs", "price-table.mjs"]) fs.copyFileSync(path.join(ROOT, "scripts", n), path.join(dir, "scripts", n));
+    fs.mkdirSync(path.join(dir, "pricing"));
+    for (const d of local) put(path.join(dir, "pricing"), d);
+    fn({ dir, script: path.join(dir, "scripts", "pricing-pull.mjs"), pricing: path.join(dir, "pricing"), remote: path.join(dir, "remote") });
+  } finally { rm(dir); }
+}
+const pull = (s, args) => run(s.script, ["--today", TODAY, ...args], { cwd: s.dir });
+const names = (dir) => fs.readdirSync(dir).sort();
+
+test("a newer valid table is written byte for byte and the older one stays", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE);
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${REMOTE}.json`]);
+    assert.equal(fs.readFileSync(path.join(s.pricing, `${REMOTE}.json`), "utf8"), tableText(REMOTE));
+    assert.match(r.stdout, /newest there 2026-12-12\.json/);
+    assert.match(r.stdout, /newest here 2026-12-06\.json/);
+    assert.match(r.stdout, /wrote .*2026-12-12\.json/);
+    assert.equal(fs.readdirSync(s.pricing).some((n) => n.includes(".tmp")), false, "no temporary file may be left behind");
+  });
+});
+
+test("the newest table is chosen by name, not by listing order, and a non-table name is ignored", () => {
+  sandbox((s) => {
+    put(s.remote, "2026-12-09");
+    put(s.remote, REMOTE);
+    put(s.remote, "2026-12-10");
+    fs.writeFileSync(path.join(s.remote, "README.md"), "not a table\n");
+    fs.writeFileSync(path.join(s.remote, "2026-12-30-draft.json"), "{}\n");
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${REMOTE}.json`]);
+  });
+});
+
+test("it writes into an empty pricing folder and creates the folder when it is missing", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE);
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(names(s.pricing), [`${REMOTE}.json`]);
+    assert.match(r.stdout, /newest here none/);
+  }, { local: [] });
+  sandbox((s) => {
+    put(s.remote, REMOTE);
+    fs.rmSync(s.pricing, { recursive: true });
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(names(s.pricing), [`${REMOTE}.json`]);
+  }, { local: [] });
+});
+
+test("--dry-run reports what it would write, exits 0 and writes nothing", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE);
+    const r = pull(s, ["--from", s.remote, "--dry-run"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /would write .*2026-12-12\.json/);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+  });
+});
+
+test("an equal table is already current: exit 3, and the local file is never overwritten", () => {
+  sandbox((s) => {
+    put(s.remote, LOCAL, tableText(LOCAL).replace('"input": 1,', '"input": 7,'));
+    const before = fs.readFileSync(path.join(s.pricing, `${LOCAL}.json`), "utf8");
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 3, r.out);
+    assert.match(r.stdout, /already current/);
+    assert.equal(fs.readFileSync(path.join(s.pricing, `${LOCAL}.json`), "utf8"), before);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+  });
+});
+
+test("an older table is already current: exit 3 and nothing is written", () => {
+  sandbox((s) => {
+    put(s.remote, "2026-11-20");
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 3, r.out);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+  });
+});
+
+test("an invalid newest table is refused with its faults named: exit 5, nothing written", () => {
+  const cases = [
+    ["a table_date that differs from the filename", (t) => t.replace(`"table_date": "${REMOTE}"`, '"table_date": "2026-12-11"'), /table_date 2026-12-11 must equal the filename date 2026-12-12/],
+    ["a null price beside a fetched date", (t) => t.replace('"output": 2,', '"output": null,'), /null price\(s\) although the family was fetched/],
+    ["a wrong currency", (t) => t.replace('"currency": "USD"', '"currency": "EUR"'), /currency must be "USD"/],
+    ["JSON that does not parse", () => "{ not json", /not valid JSON/],
+    ["a table dated beyond the clock-skew allowance", () => tableText("2026-12-20"), /in the future/],
+  ];
+  for (const [label, mutate, pattern] of cases) {
+    sandbox((s) => {
+      const name = label.includes("beyond") ? "2026-12-20" : REMOTE;
+      put(s.remote, name, mutate(tableText(name)));
+      const r = pull(s, ["--from", s.remote]);
+      assert.equal(r.status, 5, `${label}: ${r.out}`);
+      assert.match(r.stderr, pattern, label);
+      assert.deepEqual(names(s.pricing), [`${LOCAL}.json`], `${label}: nothing may be written`);
+    });
+  }
+});
+
+test("only the newest table is judged: an invalid newest is not skipped for an older valid one", () => {
+  sandbox((s) => {
+    put(s.remote, "2026-12-09");
+    put(s.remote, REMOTE, tableText(REMOTE).replace('"currency": "USD"', '"currency": "EUR"'));
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 5, r.out);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+  });
+});
+
+test("a table one day ahead of the local clock is accepted (time zones differ by more than a day)", () => {
+  sandbox((s) => {
+    put(s.remote, "2026-12-13");
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, "2026-12-13.json"]);
+  });
+});
+
+test("a newer table with a stale family is written and the staleness is reported on stderr", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE, tableText(REMOTE, "2026-11-01"));
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stderr, /stale: families\.fixture was fetched 2026-11-01, 41 days before 2026-12-12/);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${REMOTE}.json`]);
+  });
+});
+
+test("an unreadable source is exit 4 with the source named, and nothing is written", () => {
+  sandbox((s) => {
+    const missing = pull(s, ["--from", path.join(s.dir, "no-such-folder")]);
+    assert.equal(missing.status, 4, missing.out);
+    assert.match(missing.stderr, /no-such-folder/);
+    fs.mkdirSync(s.remote);
+    const empty = pull(s, ["--from", s.remote]);
+    assert.equal(empty.status, 4, empty.out);
+    assert.match(empty.stderr, /no YYYY-MM-DD\.json table/);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+  });
+});
+
+test("usage faults are exit 1 and name what is accepted", () => {
+  sandbox((s) => {
+    for (const [args, pattern] of [
+      [["--bogus"], /unknown argument "--bogus"; accepted: .*--repo.*--from/],
+      [["--repo"], /--repo needs a value/],
+      [["--repo", "not-a-repo"], /--repo must look like owner\/name/],
+      [["--repo", "a/b", "--from", s.remote], /--repo and --from are alternatives/],
+      [["--today", "12-12-2026", "--from", s.remote], /--today must be YYYY-MM-DD/],
+    ]) {
+      const r = run(s.script, args, { cwd: s.dir });
+      assert.equal(r.status, 1, `${args.join(" ")}: ${r.out}`);
+      assert.match(r.stderr, pattern);
+    }
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+  });
+});
+
+test("--json prints one object with the status, the code and both newest names", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE);
+    const r = pull(s, ["--from", s.remote, "--json", "--dry-run"]);
+    assert.equal(r.status, 0, r.out);
+    const o = JSON.parse(r.stdout);
+    assert.deepEqual({ status: o.status, code: o.code, there: o.there, here: o.here, dryRun: o.dryRun, written: o.written }, { status: "would-write", code: 0, there: `${REMOTE}.json`, here: `${LOCAL}.json`, dryRun: true, written: null });
+  });
+});
+
+// --- the HTTP source: a local server in this process, the child run asynchronously ----------
+
+const runAsync = (script, args, cwd) => new Promise((resolve) => {
+  execFile(process.execPath, [script, ...args], { cwd, encoding: "utf8" }, (error, stdout, stderr) => resolve({ status: error ? error.code : 0, stdout, stderr, out: `${stdout}${stderr}` }));
+});
+
+// Serves a GitHub-contents-shaped listing at /list and each file at /list/<name>.
+async function withServer(files, fn, { listing } = {}) {
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    hits.push({ url: req.url, auth: req.headers.authorization ?? null, accept: req.headers.accept ?? null });
+    if (req.url === "/list") {
+      const body = listing ?? Object.keys(files).map((name) => ({ name, type: "file", download_url: "http://127.0.0.1:1/never-used" }));
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+    } else if (req.url.startsWith("/list/") && Object.hasOwn(files, decodeURIComponent(req.url.slice(6)))) {
+      res.writeHead(200, { "content-type": "text/plain" }).end(files[decodeURIComponent(req.url.slice(6))]);
+    } else res.writeHead(404, { "content-type": "application/json" }).end('{"message":"Not Found"}');
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try { await fn(`http://127.0.0.1:${server.address().port}/list`, hits); } finally { await new Promise((ok) => server.close(ok)); }
+}
+
+test("an HTTP source: lists, fetches only <listing>/<name>, sends no credential and writes the newest", async () => {
+  const dir = tmpDir("pull-http");
+  try {
+    sandbox((made) => { fs.cpSync(made.dir, path.join(dir, "keep"), { recursive: true }); });
+    const root = path.join(dir, "keep");
+    const script = path.join(root, "scripts", "pricing-pull.mjs");
+    await withServer({ [`${LOCAL}.json`]: tableText(LOCAL), [`${REMOTE}.json`]: tableText(REMOTE) }, async (url, hits) => {
+      const r = await runAsync(script, ["--today", TODAY, "--from", url], root);
+      assert.equal(r.status, 0, r.out);
+      assert.deepEqual(names(path.join(root, "pricing")), [`${LOCAL}.json`, `${REMOTE}.json`]);
+      assert.deepEqual(hits.map((h) => h.url), ["/list", `/list/${REMOTE}.json`]);
+      assert.ok(hits.every((h) => h.auth === null), "no Authorization header may be sent");
+      assert.match(hits[1].accept, /raw/);
+    });
+  } finally { rm(dir); }
+});
+
+test("an HTTP listing with a hostile name is ignored: only a strict YYYY-MM-DD.json name is fetched", async () => {
+  const dir = tmpDir("pull-hostile");
+  try {
+    sandbox((made) => { fs.cpSync(made.dir, path.join(dir, "keep"), { recursive: true }); });
+    const root = path.join(dir, "keep");
+    const script = path.join(root, "scripts", "pricing-pull.mjs");
+    const listing = [
+      { name: "../../escape.json", type: "file" },
+      { name: "2099-01-01.json/../x", type: "file" },
+      { name: "2099-01-01.json", type: "dir" },
+      { name: `${REMOTE}.json`, type: "file" },
+    ];
+    await withServer({ [`${REMOTE}.json`]: tableText(REMOTE) }, async (url, hits) => {
+      const r = await runAsync(script, ["--today", TODAY, "--from", url], root);
+      assert.equal(r.status, 0, r.out);
+      assert.deepEqual(names(path.join(root, "pricing")), [`${LOCAL}.json`, `${REMOTE}.json`]);
+      assert.deepEqual(hits.map((h) => h.url), ["/list", `/list/${REMOTE}.json`]);
+    }, { listing });
+    assert.equal(fs.existsSync(path.join(dir, "escape.json")), false);
+  } finally { rm(dir); }
+});
+
+test("an HTTP failure is exit 4 with nothing written: a 404 listing, a closed port, a missing file and a bad listing body", async () => {
+  const dir = tmpDir("pull-fail");
+  try {
+    sandbox((made) => { fs.cpSync(made.dir, path.join(dir, "keep"), { recursive: true }); });
+    const root = path.join(dir, "keep");
+    const script = path.join(root, "scripts", "pricing-pull.mjs");
+    const before = names(path.join(root, "pricing"));
+    await withServer({}, async (url) => {
+      const notFound = await runAsync(script, ["--today", TODAY, "--from", url.replace("/list", "/nope")], root);
+      assert.equal(notFound.status, 4, notFound.out);
+      assert.match(notFound.stderr, /HTTP 404/);
+    });
+    // The server is closed now, so the same address refuses the connection.
+    const closed = await runAsync(script, ["--today", TODAY, "--from", "http://127.0.0.1:9/list"], root);
+    assert.equal(closed.status, 4, closed.out);
+    assert.match(closed.stderr, /127\.0\.0\.1:9/);
+    // The listing names a table the server then cannot serve.
+    await withServer({}, async (url) => {
+      const r = await runAsync(script, ["--today", TODAY, "--from", url], root);
+      assert.equal(r.status, 4, r.out);
+      assert.match(r.stderr, /HTTP 404/);
+    }, { listing: [{ name: `${REMOTE}.json`, type: "file" }] });
+    // The listing is not an array.
+    await withServer({}, async (url) => {
+      const r = await runAsync(script, ["--today", TODAY, "--from", url], root);
+      assert.equal(r.status, 4, r.out);
+      assert.match(r.stderr, /listing .* is not an array/);
+    }, { listing: { message: "rate limited" } });
+    assert.deepEqual(names(path.join(root, "pricing")), before);
+  } finally { rm(dir); }
+});
