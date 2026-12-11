@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { FIXTURES, ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
-import { cliArgs, collect, prepare, runCli, usageFromCli } from "../eval/run.mjs";
+import { CLI_TOOLS, cliArgs, collect, prepare, runCli, usageFromCli } from "../eval/run.mjs";
 
 const pricing = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", "2026-10-29.json"), "utf8"));
 const fake = [process.execPath, path.join(FIXTURES, "fake-claude.mjs")];
@@ -151,4 +151,42 @@ test("F8-5: the recorded F10 runs price to the 3.13 USD the ledger gives, not th
   }
   assert.equal(Math.round(fixed * 100) / 100, 3.13);
   assert.equal(Math.round(old * 100) / 100, 2.15);
+});
+
+// Stage M6, F5: the two harness faults of the Haiku cell.
+test("F5: --autocompact is passed per subject, only when named, and refused outside the CLI's range", async () => {
+  assert.equal(cliArgs({ model: "m", arm: "hand" }).includes("--autocompact"), false, "unnamed: the CLI's own window");
+  const args = cliArgs({ model: "m", arm: "hand", autocompact: 1000000 });
+  assert.equal(args[args.indexOf("--autocompact") + 1], "1000000");
+  assert.equal(cliArgs({ model: "m", arm: "hand", autocompact: "auto" }).at(-1), "auto");
+  for (const bad of [99999, 1000001, 150000.5, "big"]) assert.throws(() => cliArgs({ model: "m", arm: "hand", autocompact: bad }), /--autocompact/);
+  const work = tmpDir("eval-autocompact");
+  try {
+    const { runsRoot, out, dir } = setup(work, { subjects: ["haiku", "sonnet"] });
+    await runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake, autocompact: { haiku: 1000000 } });
+    for (const r of out.runs) {
+      const raw = JSON.parse(fs.readFileSync(path.join(dir(r), "cli-result.json"), "utf8"));
+      assert.equal(raw.args.includes("--autocompact"), r.subject === "haiku", r.run);
+    }
+    await assert.rejects(runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake, force: true, autocompact: { opus: 500000 } }), /names subject "opus"/);
+    await assert.rejects(runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake, force: true, autocompact: { haiku: 5 } }), /--autocompact for haiku/);
+  } finally { rm(work); }
+});
+
+// A model of the CLI's rule: a compound command is allowed when each of its parts matches an allowed pattern, * matching any text.
+function allowed(command, grant) {
+  const patterns = grant.split(",").filter((p) => p.startsWith("Bash(")).map((p) => new RegExp(`^${p.slice(5, -1).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`));
+  return command.split("&&").map((part) => part.trim()).every((part) => patterns.some((re) => re.test(part)));
+}
+
+test("F5: the calculator grant matches the command forms the Haiku subjects wrote, and nothing else of a shell", () => {
+  const { allowed: grant } = CLI_TOOLS.calculator;
+  const sandbox = "C:/Users/x/AppData/Local/Temp/sd-eval/2026-11-01/01-a.haiku.calculator/skill";
+  for (const ok of [
+    "node scripts/dispatch.mjs --current claude-fable-5-2 --T 40",
+    `cd "${sandbox}" && node scripts/dispatch.mjs --current claude-fable-5-2 --T 40`,
+    `node "${sandbox}/scripts/dispatch.mjs" --current claude-opus-5-5 --T 40`,
+  ]) assert.equal(allowed(ok, grant), true, ok);
+  for (const no of ["rm -rf /", "node -e \"1\"", `cd "${sandbox}" && rm -rf .`, "cat record.md", "powershell -NoProfile -Command ls"]) assert.equal(allowed(no, grant), false, no);
+  assert.equal(grant.split(",").filter((p) => !/^(Read|Write|Bash\()/.test(p)).length, 0, "no pattern holds a comma, the flag's separator");
 });
