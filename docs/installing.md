@@ -155,7 +155,8 @@ node scripts/pricing-pull.mjs
 ```
 
 Exit 0 means it wrote a table. Exit 3 means nothing newer exists, so the
-table is refreshed in this repository as above.
+table is refreshed in this repository as above, or that the newer table is
+dated after your local day; run the command again tomorrow.
 
 ## Troubleshooting
 

@@ -22,17 +22,20 @@ It lists `pricing/` of the repository, takes the newest
 the copy where it runs. It writes only when the table is valid and newer
 than the newest one here. It never overwrites or deletes a file, and it
 judges only the newest table there (an invalid one is refused, not
-skipped). A table dated up to 2 days ahead of the local day is accepted,
-because time zones differ. The newest table is written even when a family
+skipped). A table dated up to 2 days ahead of the local day is valid,
+because time zones differ, but the command holds it (exit 3) until the
+local day reaches it: the calculator refuses a table from the future. A
+table that starts with a byte order mark is refused. The newest table is written even when a family
 in it is stale; the command prints that on stderr.
 
 | Exit | Meaning |
 |---|---|
 | 0 | Written (with `--dry-run`: would be written) |
 | 1 | Usage fault: a flag or a value |
-| 3 | Already current: nothing newer there |
+| 3 | Nothing to write now: nothing newer there, or the newer table is dated after the local day (run again tomorrow) |
 | 4 | The source could not be read (network, HTTP status, folder) |
 | 5 | The newest table there is invalid; nothing written |
+| 6 | The new table could not be written into this copy's `pricing/` folder |
 
 Flags: `--dry-run`, `--json`, `--repo <owner/name>`, `--from <folder or URL>`
 (a folder of tables, or the URL of a GitHub contents listing; the tests use

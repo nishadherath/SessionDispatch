@@ -102,6 +102,6 @@ a small part of that (estimate, not measured).
 ## Related
 
 - `pricing/README.md`: the schema and the manual refresh.
-- `scripts/pricing-pull.mjs`: the pull command and its exit codes (0 written, 3 already current,
-  4 source unreadable, 5 invalid table, 1 usage).
+- `scripts/pricing-pull.mjs`: the pull command and its exit codes (0 written, 3 nothing to write
+  now, 4 source unreadable, 5 invalid table, 6 cannot write, 1 usage).
 - `scripts/price-table.mjs`: the one owner of the table rules.
