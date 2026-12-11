@@ -9,10 +9,10 @@ from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 
 # Stage M3: a price refresh that needs no person
 
-The coordinating session starts this stage after Stage M2 reports, because the two stages change `README.md`.
+This stage runs in its own worktree and branch, at the same time as other stages.
 
 ## Goal
-Two parts keep the price table inside its limit without a manual step. Part A: one file with the full steps of a refresh, which a scheduled session can follow each 7 days without a question. Part B: one command, `node scripts/pricing-pull.mjs`, that copies the newest valid table from the public repository into the copy where it runs. Done when `node scripts/check.mjs` exits 0, `npm test` has 0 failures, `node scripts/install.mjs --harness all --check` reports 0 files behind after an install, and the proof in "Oracle" passes.
+Two parts keep the price table inside its limit without a manual step. Part A: one file with the full steps of a refresh, which a scheduled session can follow each 7 days without a question. Part B: one command, `node scripts/pricing-pull.mjs`, that copies the newest valid table from the public repository into the copy where it runs. Done when `node scripts/check.mjs` exits 0, `npm test` has 0 failures, and the proof in "Oracle" passes.
 
 ## Decisions already made
 - D21, option C (operator, 2026-12-12: "Yes, all five"). The limit of 14 days does not change.
@@ -21,7 +21,8 @@ Two parts keep the price table inside its limit without a manual step. Part A: o
 - Part B: standard library only (Node 20 `fetch`). It lists `pricing/` of the public repository through the unauthenticated GitHub contents interface, takes the newest `<date>.json` by name, checks it with the rules in `scripts/price-table.mjs` (the one owner of the table rules), and writes it only when it is valid and newer than the newest local table. It never overwrites a file, never deletes one, and exits with a different code for each of: written, already current, network failure, invalid table. `--repo <owner/name>` and `--from <folder or URL>` change the source; the tests use `--from` with a local folder, so no test needs the network. Paths through `path.join`.
 - The installer copies the new script into each installed copy (`scripts/install.mjs` owns the file list). The message that the calculator and `check-pricing.mjs` print for a stale table names the pull command beside `pricing-new.mjs`.
 - Do not change `SKILL.md`. Step 1.4.2 names the refresh step; write the sentence that you propose for it in your final message, and Stage N2 applies it with its other changes to the text.
-- One changelog line in `README.md`. Update `pricing/README.md`.
+- Update `pricing/README.md`. Do not change `README.md`, `docs/status.md` or `docs/dispatch/calibration.md`: write your changelog line in your final message, and the coordinating session adds it at the merge.
+- You work in your own worktree and branch. Commit there with `TZ=UTC`. Do not push and do not merge. Do not run the installer against the copies of the operator: the coordinating session installs from `main` after the merge. The installer tests use their own folders.
 
 ## Files and links that matter
 - `scripts/price-table.mjs`, `scripts/check-pricing.mjs`, `scripts/pricing-new.mjs` and their tests; `scripts/install.mjs` and `scripts/install.test.mjs`; `scripts/dispatch.mjs` (the exit 2 message).
@@ -42,7 +43,7 @@ Two parts keep the price table inside its limit without a manual step. Part A: o
 ## Oracle
 1. `npm test` passes with new tests for the pull command: a newer valid table is written; an equal or older one is not; an invalid one is refused and nothing is written; a failed read gives its own exit code.
 2. One live run on this computer: `node scripts/pricing-pull.mjs --dry-run` against the public repository reports the newest table there and exits with the "already current" code.
-3. The gate exits 0. After `node scripts/install.mjs --harness all`, `--check` reports 0 files behind.
+3. The gate exits 0, and a test shows that the installer copies the new script.
 
 ## Exact next action
 Read `scripts/price-table.mjs` and `scripts/pricing-new.test.mjs`, then write the tests for the pull command before the command.
