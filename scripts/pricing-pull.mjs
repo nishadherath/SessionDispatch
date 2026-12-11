@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+// Copies the newest valid price table from the public repository into the copy where this
+// script runs (its own pricing/ folder), so a copy of the skill need not wait for a person to
+// refresh the table. Reads public files only, sends no credential and no data of the operator.
+//
+//   node scripts/pricing-pull.mjs                       from the default repository
+//   node scripts/pricing-pull.mjs --dry-run             report only, write nothing
+//   node scripts/pricing-pull.mjs --repo <owner/name>   another public repository
+//   node scripts/pricing-pull.mjs --from <folder|url>   a folder of tables, or the URL of a
+//                                                       GitHub contents listing (tests use it)
+//   node scripts/pricing-pull.mjs --json                one JSON object on stdout
+//   node scripts/pricing-pull.mjs --today YYYY-MM-DD    the clock (tests, dry runs)
+//
+// Exit codes: 0 written (with --dry-run: would be written); 1 usage fault; 3 already current
+// (the newest table there is not newer than the newest here); 4 the source could not be read;
+// 5 the newest table there is invalid (nothing is written). 2 is not used: check-pricing.mjs
+// and the gate use it for a stale table, and a pull never judges the local table.
+//
+// Not here: any price-table rule (scripts/price-table.mjs owns them all), a refresh of
+// figures (docs/tasks/price-refresh.md), or any write other than one new table file.
+//
+// Non-obvious: only the newest table by name is judged; an invalid newest table is refused,
+// never skipped for an older one. An existing file is never overwritten or deleted. File
+// names from the source are matched against a strict YYYY-MM-DD.json pattern before use, and
+// the file URL is built from the listing URL, never taken from a field in the listing, so a
+// hostile listing cannot steer the read to another host or path. A table dated up to
+// CLOCK_SKEW_DAYS ahead of the local day is accepted, because a table is named for its
+// maker's local day and time zones differ by up to two calendar days. Standard library only,
+// Node 20 or later.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { localToday, newestTableFile, staleFamilies, validDate, validateTable } from "./price-table.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PRICING_DIR = path.join(ROOT, "pricing");
+
+// The public repository whose pricing/ folder is the source. A configuration, not a price.
+const DEFAULT_REPO = "nishadherath/SessionDispatch";
+const API_ROOT = "https://api.github.com";
+const TABLES_FOLDER = "pricing";
+const TIMEOUT_MS = 20000;
+const MAX_TABLE_BYTES = 1048576;
+const CLOCK_SKEW_DAYS = 2;
+const DAY_MS = 86400000;
+const TABLE_NAME = /^\d{4}-\d{2}-\d{2}\.json$/;
+const REPO_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+const VALUE_FLAGS = ["--repo", "--from", "--today"];
+const BOOLEAN_FLAGS = ["--dry-run", "--json", "--help", "-h"];
+
+/** A fault that ends the run with its own exit code. */
+class Stop extends Error {
+  constructor(code, status, message, errors = []) { super(message); this.code = code; this.status = status; this.errors = errors; }
+}
+
+// Strict parse: a mistyped flag fails with the accepted list instead of a silent default.
+function parseArgs(argv) {
+  const out = { flags: new Set(), values: {} };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (VALUE_FLAGS.includes(a)) {
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith("--")) throw new Stop(1, "usage", `${a} needs a value (for example ${a === "--repo" ? "--repo owner/name" : a === "--today" ? "--today 2026-12-12" : "--from <folder or URL>"})`);
+      out.values[a] = v;
+      i += 1;
+    } else if (BOOLEAN_FLAGS.includes(a)) out.flags.add(a);
+    else throw new Stop(1, "usage", `unknown argument "${a}"; accepted: ${[...VALUE_FLAGS, ...BOOLEAN_FLAGS].join(", ")}`);
+  }
+  return out;
+}
+
+const addDays = (date, days) => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
+
+const describeError = (e) => e?.cause?.code ?? e?.cause?.message ?? e?.message ?? String(e);
+
+/**
+ * A GET with a timeout and a size cap. Returns the body as a Buffer; throws Stop(4) with the
+ * URL named on a network fault, a non-200 status or a body over MAX_TABLE_BYTES.
+ */
+async function get(url, accept) {
+  let res;
+  try {
+    res = await fetch(url, { headers: { Accept: accept, "User-Agent": "session-dispatch-pricing-pull" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (e) {
+    throw new Stop(4, "source-error", `cannot read ${url}: ${describeError(e)}; check the network, then run this command again`);
+  }
+  if (res.status !== 200) {
+    const hint = res.status === 403 || res.status === 429 ? " (a rate limit, probably; unauthenticated reads are limited per hour, so try again later)" : "";
+    throw new Stop(4, "source-error", `cannot read ${url}: HTTP ${res.status}${hint}`);
+  }
+  let body;
+  try { body = Buffer.from(await res.arrayBuffer()); } catch (e) { throw new Stop(4, "source-error", `cannot read ${url}: ${describeError(e)}`); }
+  if (body.length > MAX_TABLE_BYTES) throw new Stop(4, "source-error", `${url} is ${body.length} bytes; a table over ${MAX_TABLE_BYTES} bytes is refused`);
+  return body;
+}
+
+/** The source: { label, names(), read(name) }. A folder of tables, or a GitHub contents listing. */
+function openSource({ repo, from }) {
+  const target = from ?? `${API_ROOT}/repos/${repo}/contents/${TABLES_FOLDER}`;
+  if (!/^https?:\/\//i.test(target)) {
+    const dir = path.resolve(target);
+    return {
+      label: dir,
+      async names() {
+        let entries;
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { throw new Stop(4, "source-error", `cannot read the folder ${dir}: ${describeError(e)}`); }
+        return entries.filter((e) => e.isFile()).map((e) => e.name);
+      },
+      async read(name) {
+        const file = path.join(dir, name);
+        try {
+          if (fs.statSync(file).size > MAX_TABLE_BYTES) throw new Error(`over ${MAX_TABLE_BYTES} bytes`);
+          return fs.readFileSync(file);
+        } catch (e) { throw new Stop(4, "source-error", `cannot read ${file}: ${describeError(e)}`); }
+      },
+    };
+  }
+  let url;
+  try { url = new URL(target); } catch { throw new Stop(1, "usage", `--from "${target}" is not a valid URL or an existing folder path`); }
+  if (url.protocol !== "https:" && !LOOPBACK.has(url.hostname)) throw new Stop(1, "usage", `--from ${target}: only https is accepted for a remote host (plain http only for 127.0.0.1 or localhost)`);
+  const listing = url.toString();
+  return {
+    label: listing,
+    async names() {
+      let parsed;
+      try { parsed = JSON.parse((await get(listing, "application/vnd.github+json")).toString("utf8")); } catch (e) {
+        if (e instanceof Stop) throw e;
+        throw new Stop(4, "source-error", `the listing at ${listing} is not valid JSON: ${e.message}`);
+      }
+      if (!Array.isArray(parsed)) throw new Stop(4, "source-error", `the listing at ${listing} is not an array (found ${JSON.stringify(parsed)?.slice(0, 80)}); a rate limit or a wrong path gives this`);
+      return parsed.filter((e) => e && e.type === "file" && typeof e.name === "string").map((e) => e.name);
+    },
+    async read(name) {
+      const file = new URL(listing);
+      file.pathname = `${file.pathname.replace(/\/$/, "")}/${name}`;
+      return get(file.toString(), "application/vnd.github.raw+json");
+    },
+  };
+}
+
+/** Temp file, then rename: an interrupted run never leaves half a table. Never overwrites. */
+function writeNew(dest, data) {
+  if (fs.existsSync(dest)) throw new Stop(3, "current", `${dest} already exists; it is never overwritten`);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = `${dest}.tmp-${process.pid}`;
+  try {
+    fs.writeFileSync(tmp, data, { flag: "wx" });
+    fs.renameSync(tmp, dest);
+  } finally { fs.rmSync(tmp, { force: true }); }
+}
+
+async function pull({ flags, values }) {
+  const repo = values["--repo"] ?? DEFAULT_REPO;
+  if (values["--repo"] !== undefined && values["--from"] !== undefined) throw new Stop(1, "usage", "--repo and --from are alternatives; give one");
+  if (!REPO_NAME.test(repo)) throw new Stop(1, "usage", `--repo must look like owner/name, found "${repo}"`);
+  const today = values["--today"] ?? localToday();
+  if (!validDate(today)) throw new Stop(1, "usage", `--today must be YYYY-MM-DD, found "${today}"`);
+  const dryRun = flags.has("--dry-run");
+
+  const source = openSource({ repo, from: values["--from"] });
+  const tables = (await source.names()).filter((n) => TABLE_NAME.test(n)).sort();
+  if (tables.length === 0) throw new Stop(4, "source-error", `${source.label} lists no YYYY-MM-DD.json table; check the source path or repository`);
+  const there = tables[tables.length - 1];
+  const localFile = newestTableFile(PRICING_DIR);
+  const here = localFile ? path.basename(localFile) : null;
+  const base = { source: source.label, there, here, dryRun, written: null, warnings: 0, stale: [], errors: [] };
+  const header = `${source.label}: newest there ${there}; newest here ${here ?? "none"}`;
+
+  // Names are YYYY-MM-DD, so the byte order is the date order.
+  if (here !== null && there <= here) return { ...base, status: "current", code: 3, lines: [`${header}; already current, nothing written`] };
+
+  const body = await source.read(there);
+  let table;
+  try { table = JSON.parse(body.toString("utf8").replace(/^﻿/, "")); } catch (e) {
+    throw new Stop(5, "invalid", `${there} is not valid JSON: ${e.message}; nothing written`, [`not valid JSON: ${e.message}`]);
+  }
+  // A table is named for its maker's local day; allow the zones' difference before calling it future.
+  const { errors, warnings } = validateTable(table, { fileName: there, today: addDays(today, CLOCK_SKEW_DAYS) });
+  if (errors.length) {
+    throw new Stop(5, "invalid", `${there} is invalid (${errors.length} fault(s), checked against ${today} plus ${CLOCK_SKEW_DAYS} days for time zones); nothing written:\n${errors.map((m) => `  error: ${m}`).join("\n")}`, errors);
+  }
+  const stale = staleFamilies(table, today);
+  const dest = path.join(PRICING_DIR, there);
+  const lines = [header];
+  if (!dryRun) writeNew(dest, body);
+  lines.push(`${dryRun ? "would write" : "wrote"} ${dest}${warnings.length ? ` (${warnings.length} null figure(s) there; the skill refuses those models until they are filled)` : ""}`);
+  return { ...base, status: dryRun ? "would-write" : "written", code: 0, written: dryRun ? null : dest, warnings: warnings.length, stale, lines };
+}
+
+async function main() {
+  let args;
+  try {
+    args = parseArgs(process.argv.slice(2));
+    if (args.flags.has("--help") || args.flags.has("-h")) {
+      console.log(fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).map((l) => l.slice(3)).join("\n"));
+      return 0;
+    }
+    const r = await pull(args);
+    if (args.flags.has("--json")) console.log(JSON.stringify({ ...r, lines: undefined }));
+    else for (const l of r.lines) console.log(`pricing-pull: ${l}`);
+    for (const s of r.stale) console.error(`stale: families.${s.family} was fetched ${s.fetched}, ${s.ageDays} days before ${args.values["--today"] ?? localToday()}, past the table's max_age_days; the table there is the newest, so a refresh is due (docs/tasks/price-refresh.md)`);
+    return r.code;
+  } catch (e) {
+    if (!(e instanceof Stop)) throw e;
+    if (args?.flags.has("--json") && e.code !== 1) console.log(JSON.stringify({ status: e.status, code: e.code, written: null, errors: e.errors.length ? e.errors : [e.message] }));
+    console.error(`pricing-pull: ${e.message}`);
+    return e.code;
+  }
+}
+
+process.exitCode = await main();

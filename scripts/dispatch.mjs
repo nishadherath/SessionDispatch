@@ -108,7 +108,7 @@ function refuseStale(table, file, today, models) {
   const fams = [...new Map(stale.map((s) => [s.family, s])).values()];
   die(2, [
     `${shown(file)}: ${fams.map((s) => `family ${s.family} was fetched ${s.fetched}, ${s.ageDays} days before ${today}`).join("; ")}; past max_age_days ${table.max_age_days}. Nothing computed (SKILL.md step 1.4.2).`,
-    "Refresh: node scripts/pricing-new.mjs, then fill each figure from its family's source page and set its fetched date.",
+    "Refresh: node scripts/pricing-pull.mjs copies the newest table from the public repository (exit 3 means it holds nothing newer). Then node scripts/pricing-new.mjs, and fill each figure from its family's source page and set its fetched date.",
     "Default meanwhile: continue, same model, same effort; record the staleness.",
   ]);
 }

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { homeEnv, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
+import { FIXTURES, homeEnv, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 
 const INSTALL = path.join(ROOT, "scripts", "install.mjs");
 const SKILL_DIR = (home) => path.join(home, ".claude", "skills", "session-dispatch");
@@ -49,9 +49,32 @@ test("the payload carries the runnable scripts and not the gate, the installer o
     assert.ok(files.includes("SKILL.md"));
     assert.ok(files.includes("scripts/pricing-new.mjs"), "the installed copy must be able to run its own refresh");
     assert.ok(files.includes("scripts/check-pricing.mjs"));
+    assert.ok(files.includes("scripts/pricing-pull.mjs"), "the installed copy must be able to pull the newest table");
+    assert.ok(files.includes("scripts/price-table.mjs"), "the pull command imports the table rules from its sibling");
     assert.ok(!files.includes("scripts/check.mjs"));
     assert.ok(!files.includes("scripts/install.mjs"));
     assert.ok(!files.some((f) => f.endsWith(".test.mjs") || f.startsWith("scripts/fixtures")));
+  });
+});
+
+test("an installed copy runs its own pull command and writes the newer table into its own pricing/", () => {
+  withDirs("pull", (home, source) => {
+    assert.equal(install(home, []).status, 0);
+    const pricing = path.join(SKILL_DIR(home), "pricing");
+    const before = fs.readdirSync(pricing).sort();
+    // A folder that stands for the public repository, holding one table newer than any shipped one.
+    fs.writeFileSync(path.join(source, "2026-12-30.json"), fs.readFileSync(path.join(FIXTURES, "pricing-fresh.json"), "utf8").replaceAll("@TODAY@", "2026-12-30"));
+    const script = path.join(SKILL_DIR(home), "scripts", "pricing-pull.mjs");
+    const dry = run(script, ["--from", source, "--today", "2026-12-30", "--dry-run"]);
+    assert.equal(dry.status, 0, dry.out);
+    assert.deepEqual(fs.readdirSync(pricing).sort(), before);
+    const real = run(script, ["--from", source, "--today", "2026-12-30"]);
+    assert.equal(real.status, 0, real.out);
+    assert.deepEqual(fs.readdirSync(pricing).sort(), [...before, "2026-12-30.json"].sort());
+    // The repository's own folder is untouched: the pull wrote into the installed copy only.
+    assert.equal(fs.existsSync(path.join(ROOT, "pricing", "2026-12-30.json")), false);
+    // A second pull finds nothing newer.
+    assert.equal(run(script, ["--from", source, "--today", "2026-12-30"]).status, 3);
   });
 });
 

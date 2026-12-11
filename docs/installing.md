@@ -145,6 +145,18 @@ node scripts/pricing-new.mjs
 Fill the figures from the source pages that the new file names. Then
 run `node scripts/check.mjs` and `node scripts/install.mjs --check`.
 
+A copy of the skill that has no checkout of this repository (for example
+an installed copy) can take the newest table from the public repository
+instead. This command reads public files only and writes one new file
+into the `pricing/` folder of that copy:
+
+```bash
+node scripts/pricing-pull.mjs
+```
+
+Exit 0 means it wrote a table. Exit 3 means nothing newer exists, so the
+table is refreshed in this repository as above.
+
 ## Troubleshooting
 
 | Symptom | Cause | Action |
