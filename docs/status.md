@@ -7,7 +7,15 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-12, fifty-seventh update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-12, fifty-eighth update, by the coordinating session (claude-fable-5-2, high).
+Done since the last update: M5 (the changelog is `CHANGELOG.md`; continuous integration is green on Windows, Linux and macOS for the stage branch), the acceptance of M3 (accepted with fixes: 11 findings, 7 fixed, 1 fixed in part, 3 low and open), N2a (the reasoning levels are data in the price table) and N2b (the runner takes four classes, an effort and `codex`). The four branches are merged into `main`.
+In progress: N2c (notes and adapters; its tests run) and N2d (the skill text, opus, high).
+Next, in series: N2e (scenarios and rubric, sonnet, high; it also takes the open findings of the M3 acceptance: A7 code part, A9, A10, A11), N2f (the formula, opus, high), the weekly refresh task, N3, the removal of unreachable Git objects.
+Decision by the coordinating session on finding A7: the table rules refuse a `max_age_days` above 14, because `AGENTS.md` non-negotiable 3 gives 14 as the limit. N2e builds it.
+N2a edited `pricing/2026-12-06.json` in place and added no table of 2026-12-12, because four tests use the fixed day 2026-12-06. Accepted: the figures and the `fetched` dates did not change.
+The weekly workflow `price-table.yml` runs on GitHub only from the default branch, so its first run follows the push of `main`.
+D26, D27 and D28 still wait for the operator.
+The fifty-seventh update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 The operator decided D21 to D25: "Yes, all five" (C, A, A, A, A). The operator then said: continue autonomously with session dispatch and the maximum concurrency until all the work is done.
 Done today: M7 (the old history is deleted on this computer), M2, N1 (the design, `docs/design-2026-12-12-capability.md`), the M3 build, M4 and M6. The three stage branches are merged into `main`.
 Measured cost of the five sessions: 17.17 USD against 26.94 USD projected (the ledger has each row). This session: 18.10 USD at 81 calls.
@@ -52,6 +60,10 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | Stage M3 build: price refresh with no manual step | 2026-12-12 | `scripts/pricing-pull.mjs` (exit 0 written, 3 current, 4 unreadable, 5 invalid) and `docs/tasks/price-refresh.md`. 145 of 145 tests on the branch. Merged as `432efdd`. 1.60 USD measured. The acceptance is in progress. |
 | Stage M4: the value report | 2026-12-12 | `scripts/value-report.mjs` and `docs/dispatch/value-report-2026-12-12.md`. Merged as `63a7a65`. 1.57 USD measured. |
 | Stage M6: the open defects | 2026-12-12 | Seven defects closed, each with a test: F8-5, F10-4, F10-5, F10-7, the two F5 harness faults, the version (1.2.1), the drift of `eval/README.md`. Merged as `805b9ac`. 2.31 USD measured. |
+| Stage M5: the public repository | 2026-12-12 | `CHANGELOG.md`, two workflows (`ci.yml`, `price-table.yml`), a new first screen of `README.md`. The CI run for the stage branch is green on three systems. |
+| Acceptance of Stage M3 | 2026-12-12 | Accepted with fixes; record `docs/acceptance-2026-12-12-stage-m3.md`. |
+| Stage N2a: effort data (C1) | 2026-12-12 | Each model row has `effort` (levels, default, map); 197 of 197 tests on the branch. |
+| Stage N2b: the evaluation runner (C8) | 2026-12-12 | Four classes, `--efforts`, `--family`, `--harness claude|codex`, `--dry-run`; 185 of 185 tests on the branch. |
 
 ## In progress
 

@@ -2,6 +2,25 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-12: Stage N2b (design change C8). The evaluation runner takes
+  the four classes, `--efforts`, `--family` and a `codex` harness
+  (`--harness`). It prints its commands with `--dry-run`, marks and
+  reruns a run that the harness limited, and passes no API key to a
+  subject.
+
+- 2026-12-12: Stage N2a (design change C1). The price table holds the
+  reasoning levels of each model (`effort`: the levels, the default and
+  a map from the five steps of the skill), with validation, a gate check
+  and a calculator column that prints the model's level and "lever used
+  up".
+
+- 2026-12-12: Acceptance of Stage M3 (`docs/acceptance-2026-12-12-stage-m3.md`).
+  `node scripts/pricing-pull.mjs` holds a table that is dated after the
+  local day, refuses a table with a byte order mark (exit 5), and gives
+  exit 6 for a write fault. `docs/tasks/price-refresh.md` pushes one
+  commit only, needs two reads that agree for a changed figure, and
+  changes only figures and `fetched` dates.
+
 - 2026-12-12: Stage M5 (D22, D23). The changelog moves from `README.md` to this file, and `AGENTS.md` non-negotiable 8 names it (the gate checks both). `.github/workflows/ci.yml` runs the gate (exit 0 or 2 passes) and `npm test` on Windows, Linux and macOS for each push and pull request. `.github/workflows/price-table.yml` runs `scripts/price-alarm.mjs` each Monday and opens one issue, titled "Price table is stale", when the table is past `max_age_days`; it comments on that issue while it stays open. No secret and no model; the weekly run holds `issues: write` and nothing else. The first screen of `README.md` now says what the skill does, how to install it and how to run the check.
 
 - 2026-12-12: Stage M6. Seven low defects are closed, each with a test:
