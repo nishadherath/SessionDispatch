@@ -2,7 +2,7 @@
 stage: "Stage N1: the capability design (the skill must not limit the model)"
 model: claude-fable-5-2
 effort: high
-status: ready
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -55,7 +55,7 @@ When blocked: write five lines (what you tried, what you found, the options, you
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N1 | 10.23 | 22 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| N1 | 10.23 | 22 | 17 (at the pricing; the last calls for the commit and the report are not counted), and 27 calls in three Sonnet sub-agents | 10.15 (session 8.86, sub-agents 1.30) | `node scripts/session-cost.mjs 7aaca267-0d8f-4b45-9871-30e65ea23156`, table 2026-12-06. Gate at the close: 153 files read, 0 findings |
 | M2 | 2.83 | 40 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
 | Coordinator (this session), To 12 for each piece | 6.30 | 24 | pending | pending | `node scripts/session-cost.mjs 6e4112c4-62de-4f4d-b165-e249b7f8a8fa` |
 
