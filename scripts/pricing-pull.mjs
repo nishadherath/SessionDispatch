@@ -11,10 +11,12 @@
 //   node scripts/pricing-pull.mjs --json                one JSON object on stdout
 //   node scripts/pricing-pull.mjs --today YYYY-MM-DD    the clock (tests, dry runs)
 //
-// Exit codes: 0 written (with --dry-run: would be written); 1 usage fault; 3 already current
-// (the newest table there is not newer than the newest here); 4 the source could not be read;
-// 5 the newest table there is invalid (nothing is written). 2 is not used: check-pricing.mjs
-// and the gate use it for a stale table, and a pull never judges the local table.
+// Exit codes: 0 written (with --dry-run: would be written); 1 usage fault; 3 nothing to write
+// now (the newest table there is not newer than the newest here, or it is dated after the
+// local day and so held until that day); 4 the source could not be read; 5 the newest table
+// there is invalid (nothing is written); 6 the new table could not be written here. 2 is not
+// used: check-pricing.mjs and the gate use it for a stale table, and a pull never judges the
+// local table.
 //
 // Not here: any price-table rule (scripts/price-table.mjs owns them all), a refresh of
 // figures (docs/tasks/price-refresh.md), or any write other than one new table file.
@@ -24,9 +26,10 @@
 // names from the source are matched against a strict YYYY-MM-DD.json pattern before use, and
 // the file URL is built from the listing URL, never taken from a field in the listing, so a
 // hostile listing cannot steer the read to another host or path. A table dated up to
-// CLOCK_SKEW_DAYS ahead of the local day is accepted, because a table is named for its
-// maker's local day and time zones differ by up to two calendar days. Standard library only,
-// Node 20 or later.
+// CLOCK_SKEW_DAYS ahead of the local day is valid (a table is named for its maker's local day
+// and time zones differ by up to two calendar days) but is held, not written, until the local
+// day reaches it, because every reader here refuses a table from the future. Standard library
+// only, Node 20 or later.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,11 +146,13 @@ function openSource({ repo, from }) {
 /** Temp file, then rename: an interrupted run never leaves half a table. Never overwrites. */
 function writeNew(dest, data) {
   if (fs.existsSync(dest)) throw new Stop(3, "current", `${dest} already exists; it is never overwritten`);
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.tmp-${process.pid}`;
   try {
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(tmp, data, { flag: "wx" });
     fs.renameSync(tmp, dest);
+  } catch (e) {
+    throw new Stop(6, "write-error", `cannot write ${dest}: ${describeError(e)}; make ${path.dirname(dest)} a writable folder, then run this command again`);
   } finally { fs.rmSync(tmp, { force: true }); }
 }
 
@@ -172,14 +177,22 @@ async function pull({ flags, values }) {
   if (here !== null && there <= here) return { ...base, status: "current", code: 3, lines: [`${header}; already current, nothing written`] };
 
   const body = await source.read(there);
+  // The calculator and the gate parse the file as it is, so a byte order mark makes it unreadable there.
+  if (body[0] === 0xef && body[1] === 0xbb && body[2] === 0xbf) {
+    throw new Stop(5, "invalid", `${there} starts with a byte order mark, which dispatch.mjs and check.mjs cannot parse; nothing written`, ["starts with a byte order mark"]);
+  }
   let table;
-  try { table = JSON.parse(body.toString("utf8").replace(/^﻿/, "")); } catch (e) {
+  try { table = JSON.parse(body.toString("utf8")); } catch (e) {
     throw new Stop(5, "invalid", `${there} is not valid JSON: ${e.message}; nothing written`, [`not valid JSON: ${e.message}`]);
   }
   // A table is named for its maker's local day; allow the zones' difference before calling it future.
   const { errors, warnings } = validateTable(table, { fileName: there, today: addDays(today, CLOCK_SKEW_DAYS) });
   if (errors.length) {
     throw new Stop(5, "invalid", `${there} is invalid (${errors.length} fault(s), checked against ${today} plus ${CLOCK_SKEW_DAYS} days for time zones); nothing written:\n${errors.map((m) => `  error: ${m}`).join("\n")}`, errors);
+  }
+  // Valid on the maker's day but not yet on this one: every reader here would refuse it, so hold it.
+  if (validateTable(table, { fileName: there, today }).errors.length) {
+    return { ...base, status: "ahead", code: 3, lines: [`${header}; ${there} is dated after the local day ${today}, and the calculator refuses a table from the future, so nothing is written; run this command again tomorrow`] };
   }
   const stale = staleFamilies(table, today);
   const dest = path.join(PRICING_DIR, there);

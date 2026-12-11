@@ -2,7 +2,7 @@
 // layout (the script, its sibling price-table.mjs and a pricing/ folder). The source is a
 // local folder (--from <folder>) or a local HTTP server on 127.0.0.1 (--from <url>), so no
 // test touches the network. Exit codes under test: 0 written (or would be, with --dry-run),
-// 1 usage, 3 already current, 4 source unreadable, 5 invalid table.
+// 1 usage, 3 nothing to write now, 4 source unreadable, 5 invalid table, 6 cannot write.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -139,13 +139,53 @@ test("only the newest table is judged: an invalid newest is not skipped for an o
   });
 });
 
-test("a table one day ahead of the local clock is accepted (time zones differ by more than a day)", () => {
+// The calculator (dispatch.mjs), the gate and check-pricing.mjs refuse a table dated after
+// the local day with exit 1, so a table made in a time zone ahead is held, not written, until
+// the local day reaches it (acceptance finding A1).
+test("a table dated within the clock-skew allowance is held: exit 3, nothing written, and it is written on its own day", () => {
+  for (const ahead of ["2026-12-13", "2026-12-14"]) {
+    sandbox((s) => {
+      put(s.remote, ahead);
+      const r = pull(s, ["--from", s.remote]);
+      assert.equal(r.status, 3, `${ahead}: ${r.out}`);
+      assert.match(r.stdout, new RegExp(`${ahead}\\.json is dated after the local day ${TODAY}`));
+      assert.deepEqual(names(s.pricing), [`${LOCAL}.json`], `${ahead}: nothing may be written`);
+      const json = JSON.parse(pull(s, ["--from", s.remote, "--json"]).stdout);
+      assert.deepEqual({ status: json.status, code: json.code, written: json.written }, { status: "ahead", code: 3, written: null });
+      const onTheDay = run(s.script, ["--today", ahead, "--from", s.remote], { cwd: s.dir });
+      assert.equal(onTheDay.status, 0, onTheDay.out);
+      assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${ahead}.json`]);
+    });
+  }
+});
+
+// dispatch.mjs and check.mjs parse a table without removing a byte order mark, so a table
+// that starts with one would be in force and unreadable (acceptance finding A2).
+test("a table that starts with a byte order mark is refused: exit 5, nothing written", () => {
   sandbox((s) => {
-    put(s.remote, "2026-12-13");
+    put(s.remote, REMOTE, `﻿${tableText(REMOTE)}`);
     const r = pull(s, ["--from", s.remote]);
-    assert.equal(r.status, 0, r.out);
-    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, "2026-12-13.json"]);
+    assert.equal(r.status, 5, r.out);
+    assert.match(r.stderr, /byte order mark/);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
   });
+});
+
+// A write fault is not a usage fault (exit 1): it has its own code and a message, and --json
+// still prints one object (acceptance finding A3).
+test("a table that cannot be written is exit 6 with the folder named, and --json prints one object", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE);
+    fs.rmSync(s.pricing, { recursive: true });
+    fs.writeFileSync(s.pricing, "a file where the pricing folder should be\n");
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 6, r.out);
+    assert.match(r.stderr, /pricing-pull: cannot write .*2026-12-12\.json/);
+    assert.doesNotMatch(r.stderr, /\n\s+at /, "no stack trace");
+    const json = pull(s, ["--from", s.remote, "--json"]);
+    assert.equal(json.status, 6, json.out);
+    assert.deepEqual((({ status, code, written }) => ({ status, code, written }))(JSON.parse(json.stdout)), { status: "write-error", code: 6, written: null });
+  }, { local: [] });
 });
 
 test("a newer table with a stale family is written and the staleness is reported on stderr", () => {

@@ -11,6 +11,10 @@ the standing approval `approvals.push_origin` in
 `docs/operator-preferences.json`. If that approval is withdrawn there,
 do steps 1 to 6, do not push (step 7), and report.
 
+Run the task in the main checkout of the repository, not in a git
+worktree: step 1 switches to `main`, and git refuses that in a worktree
+while the main checkout holds `main`.
+
 ## Rules that hold for every step
 
 - Take each figure from a live read of the family's `source` page, made in
@@ -20,6 +24,10 @@ do steps 1 to 6, do not push (step 7), and report.
   Read pages with the web-fetch tool of the session, or with one
   sub-agent for each page.
 - Do not edit an old table. A refresh makes a new file.
+- In the new table, change only figures and `fetched` dates. Do not
+  change `max_age_days`, `table_date`, `currency`, `unit`, a `source`
+  URL, a `class`, or the list of rows. The gate does not stop every such
+  change, and the pull command copies the table to every copy.
 - Write the prose in Australian English. Use no em-dash.
 - Stop and report on any step that fails in a way this file does not
   describe. Do not guess.
@@ -27,8 +35,11 @@ do steps 1 to 6, do not push (step 7), and report.
 ## Steps
 
 1. **Start from a clean `main`.** Run `git status --short` (it must print
-   nothing), `git switch main`, `git pull --ff-only origin main`. If the
-   tree is not clean or the pull is not a fast-forward, stop and report.
+   nothing), `git switch main`, `git pull --ff-only origin main`, then
+   `git rev-list --count origin/main..main` (it must print 0). If the
+   tree is not clean, the pull is not a fast-forward, or the count is not
+   0, stop and report: the push in step 7 would publish commits that this
+   run did not make.
 2. **Check the need.** Open the newest `pricing/<date>.json`. If every
    family that holds a figure has a `fetched` date less than 7 days
    before today, there is nothing to do. Report "no refresh needed", with
@@ -46,6 +57,12 @@ do steps 1 to 6, do not push (step 7), and report.
    one. Change a figure only to what the page shows. When a family is
    read in full, set its `fetched` to today's date (the local day, the
    same clock as `pricing-new.mjs`).
+   - **A figure that differs from the table:** read the page again in a
+     separate read (a new sub-agent, or a new fetch) and name, in each
+     read, the row label and the column heading of the figure. Change
+     the figure only when both reads give the same value from the same
+     row and column. When they differ, keep that family's figures and
+     its old `fetched` date, and report both values.
    - **A page that cannot be read** (network fault, a block, a page that
      no longer shows the rows): keep that family's figures and its old
      `fetched` date, and report the family by name. Do not set `fetched`
@@ -53,8 +70,9 @@ do steps 1 to 6, do not push (step 7), and report.
    - **A model on the page that the table does not list:** do not add
      it. A row needs a `class`, and that is a judgement for the
      operator. Name the model in the report.
-   - **A listed model that the page no longer shows:** keep its row and
-     report it.
+   - **A listed model that the page no longer shows:** the family is not
+     read in full. Keep its row, keep that family's figures and its old
+     `fetched` date, and report the model.
 5. **Run the gate.** Run `node scripts/check.mjs`. Exit 0 is green. Exit 2
    is allowed only when a family you could not read is now stale and
    there is no other finding. Exit 1 means a fault: fix the new table. If
@@ -70,7 +88,9 @@ do steps 1 to 6, do not push (step 7), and report.
    the message with the attribution lines the session was given.
    Check the date: `git log -1 --format=%ad --date=raw` must show
    `+0000`.
-7. **Push.** Run `git push origin main`. This is the step that puts the table
+7. **Push.** Run `git rev-list --count origin/main..main` (it must print
+   1, the commit of step 6; otherwise stop and report), then
+   `git push origin main`. This is the step that puts the table
    where `node scripts/pricing-pull.mjs` reads it, so a copy of the
    skill on another machine can get it. Name the push in the report.
 8. **Update the operator's installed copies.** Run
@@ -102,6 +122,6 @@ a small part of that (estimate, not measured).
 ## Related
 
 - `pricing/README.md`: the schema and the manual refresh.
-- `scripts/pricing-pull.mjs`: the pull command and its exit codes (0 written, 3 already current,
-  4 source unreadable, 5 invalid table, 1 usage).
+- `scripts/pricing-pull.mjs`: the pull command and its exit codes (0 written, 3 nothing to write
+  now, 4 source unreadable, 5 invalid table, 6 cannot write, 1 usage).
 - `scripts/price-table.mjs`: the one owner of the table rules.
