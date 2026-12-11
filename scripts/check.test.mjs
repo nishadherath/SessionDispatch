@@ -256,3 +256,17 @@ test("a model note of exactly 5,000 characters passes and one of 5,001 exits 1",
     assert.match(over.stdout, /claude-fable-5-2\.md: 5001 characters, over the limit of 5000; cut 1 characters/);
   });
 });
+
+// Stage M6, F10-7: an adapter that lists the installed folder must list all of it, models/ and scripts/ included.
+test("F10-7: an adapter that lists the installed folder without models/ or scripts/ exits 1 and names the missing items", () => {
+  withTree("gate-adapter-folder", (tree) => {
+    const file = path.join(tree, "adapters", "codex.md");
+    const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    assert.ok(text.includes("`models/`") && text.includes("`scripts/`"), "the shipped adapter must name both items");
+    fs.writeFileSync(file, text.replace("`models/`", "`examples-extra/`").replace("`scripts/`", "`tools/`"));
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /codex\.md: lists the installed folder but not models\/, scripts\/; name every item the installer copies/);
+    assert.match(r.stdout, /1 finding\(s\)/);
+  });
+});

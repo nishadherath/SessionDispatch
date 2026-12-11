@@ -4,7 +4,7 @@
 
 - User level, every project: `~/.claude/skills/session-dispatch/SKILL.md`
   (on Windows `C:\Users\<you>\.claude\skills\session-dispatch\SKILL.md`),
-  with `pricing/`, `templates/` and `examples/` beside it. Verified on
+  with `pricing/`, `templates/`, `examples/`, `models/` and `scripts/` beside it. Verified on
   2026-10-27: skills in that folder appear in every session's skill
   list on the operator's machine.
 - Project level: `<repo>/.claude/skills/session-dispatch/SKILL.md`, same

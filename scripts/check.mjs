@@ -42,6 +42,7 @@ const INPUT_ROWS = [
   "Compacted already", "Expected turns T", "Fresh input per turn F", "Output per turn O", "Fresh baseline B",
   "Re-read set R", "Handoff size H", "Cache misses M", "Rediscovery turns L", "Coordinating turns To", "Coordinator",
 ];
+const INSTALLED_FOLDER_ITEMS = ["pricing/", "templates/", "examples/", "models/", "scripts/"];
 const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Numbers"];
 
 // Prose rules from the persona's section 14.1. The list is spelt out here
@@ -427,7 +428,16 @@ function checkAdapters() {
   const dir = path.join(ROOT, "adapters");
   const names = fs.readdirSync(dir).filter((n) => n.endsWith(".md"));
   if (names.length < 2) fail(dir, "expected at least a Claude Code adapter and a generic adapter");
-  for (const n of names) checkHeadings(path.join(dir, n), ADAPTER_HEADINGS, "adapter");
+  for (const n of names) {
+    const file = path.join(dir, n);
+    checkHeadings(file, ADAPTER_HEADINGS, "adapter");
+    // F10-7: an adapter that lists the installed folder lists all of it (scripts/install.mjs PAYLOAD_ITEMS).
+    const text = fs.readFileSync(file, "utf8");
+    if (text.includes("`templates/`")) {
+      const absent = INSTALLED_FOLDER_ITEMS.filter((item) => !text.includes("`" + item + "`"));
+      if (absent.length) fail(file, "lists the installed folder but not " + absent.join(", ") + "; name every item the installer copies (" + INSTALLED_FOLDER_ITEMS.join(", ") + ")");
+    }
+  }
 }
 
 function checkHook() {
