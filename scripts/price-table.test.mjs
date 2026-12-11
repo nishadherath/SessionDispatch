@@ -8,7 +8,7 @@ import test from "node:test";
 import { copyTree, rm, ROOT, run, tmpDir } from "./fixtures/helpers.mjs";
 import { modelForClass } from "./dispatch-core.mjs";
 import {
-  PRICE_KEYS, familyAgeDays, localToday, modelStaleness, newestTableFile, staleFamilies, validateTable,
+  EFFORT_STEPS, PRICE_KEYS, effortLevel, familyAgeDays, localToday, modelStaleness, newestTableFile, staleFamilies, validateTable,
 } from "./price-table.mjs";
 
 const TABLE_FILE = "2026-11-10.json";
@@ -172,4 +172,99 @@ test("2026-11-20.json prices Google and OpenAI models, resolves capability class
   assert.equal(modelForClass(t20, "openai", "opus").id, "gpt-6.2-sol");
   assert.equal(modelForClass(t20, "openai", "sonnet").id, "gpt-6.1-terra");
   assert.equal(modelForClass(t20, "openai", "haiku").id, "gpt-6-luna");
+});
+
+// Stage N2a (change C1 of docs/design-2026-12-12-capability.md): the reasoning levels of each
+// model are data in the table in force. Each refusal below names the bad value and fails
+// without the code that makes it.
+const NEWEST_FILE = path.basename(newestTableFile(path.join(ROOT, "pricing")));
+const cur = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", NEWEST_FILE), "utf8"));
+const curClone = () => structuredClone(cur);
+const curCheck = (t) => validateTable(t, { fileName: NEWEST_FILE, today: cur.table_date });
+const sonnet = (t) => t.families.anthropic.models["claude-sonnet-5-5"];
+
+test("the five steps of the skill, least to most", () => {
+  assert.deepEqual(EFFORT_STEPS, ["low", "medium", "high", "xhigh", "max"]);
+});
+
+test("the table in force is valid and carries the effort data (anthropic identity, google carbon tops out at high, unread rows null)", () => {
+  assert.deepEqual(curCheck(cur).errors, []);
+  for (const [name, info] of Object.entries(cur.families)) {
+    assert.ok(Object.hasOwn(info, "effort_source") && Object.hasOwn(info, "effort_fetched"), `${name} lacks effort_source or effort_fetched`);
+    for (const [id, m] of Object.entries(info.models)) assert.ok(Object.hasOwn(m, "effort"), `${id} lacks the effort field (an object or null)`);
+  }
+  for (const [id, m] of Object.entries(cur.families.anthropic.models)) {
+    assert.deepEqual(m.effort.levels, EFFORT_STEPS, id);
+    assert.deepEqual(m.effort.map, Object.fromEntries(EFFORT_STEPS.map((s) => [s, s])), `${id}: the map is the identity`);
+  }
+  assert.deepEqual(cur.families.google.models["gemini-4-carbon"].effort, {
+    levels: ["low", "medium", "high"], default: "medium", map: { low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" },
+  });
+  assert.equal(cur.families.openai.models["gpt-6.2-astra"].effort, null); // the page lists no levels: null, not a guess
+  assert.equal(cur.families.openai.models["gpt-6.2-sol"].effort, null);
+  for (const m of Object.values(cur.families.kimi.models)) assert.equal(m.effort, null); // D26 is open
+  assert.equal(cur.families.kimi.effort_fetched, null);
+});
+
+test("effortLevel gives the model's level for a step, and says when a raise changes nothing (the lever is used up)", () => {
+  const carbon = cur.families.google.models["gemini-4-carbon"];
+  assert.deepEqual(effortLevel(carbon, "high"), { level: "high", usedUp: false });
+  assert.deepEqual(effortLevel(carbon, "xhigh"), { level: "high", usedUp: true });
+  assert.deepEqual(effortLevel(carbon, "max"), { level: "high", usedUp: true });
+  assert.deepEqual(effortLevel(carbon, "low"), { level: "low", usedUp: false }); // the lowest step is never a raise
+  assert.deepEqual(effortLevel(sonnet(cur), "xhigh"), { level: "xhigh", usedUp: false });
+  assert.equal(effortLevel({ class: "sonnet", effort: null }, "high"), null); // levels unknown
+  assert.equal(effortLevel({ class: "sonnet" }, "high"), null); // a table from before the field
+  assert.equal(effortLevel(carbon, "ultra"), null); // not a step of the skill
+  assert.equal(effortLevel(carbon, ""), null);
+});
+
+const EFFORT_FAULTS = [
+  ["a map value that is not in levels", (t) => { sonnet(t).effort.map.xhigh = "ultra"; }, /claude-sonnet-5-5\.effort\.map\.xhigh must be one of levels \(low, medium, high, xhigh, max\), found "ultra"/],
+  ["a default that is not in levels", (t) => { t.families.google.models["gemini-4-carbon"].effort.default = "xhigh"; }, /gemini-4-carbon\.effort\.default must be null or one of levels \(low, medium, high\), found "xhigh"/],
+  ["a map that goes down while the steps go up", (t) => { sonnet(t).effort.map.max = "low"; }, /claude-sonnet-5-5\.effort\.map goes down: max is "low", below xhigh "xhigh"/],
+  ["a map without one of the five steps", (t) => { delete sonnet(t).effort.map.xhigh; }, /claude-sonnet-5-5\.effort\.map\.xhigh is missing; the map needs low, medium, high, xhigh, max/],
+  ["a map that is not an object", (t) => { sonnet(t).effort.map = ["low"]; }, /claude-sonnet-5-5\.effort\.map must be an object, found \["low"\]/],
+  ["empty levels", (t) => { sonnet(t).effort.levels = []; }, /claude-sonnet-5-5\.effort\.levels must be a non-empty list of distinct level names, found \[\]/],
+  ["a repeated level", (t) => { sonnet(t).effort.levels = ["low", "low", "high"]; }, /claude-sonnet-5-5\.effort\.levels must be a non-empty list of distinct level names/],
+  ["effort that is neither an object nor null", (t) => { sonnet(t).effort = "high"; }, /claude-sonnet-5-5\.effort must be an object or null, found "high"/],
+  ["an effort field missing in a family that has the fields", (t) => { delete sonnet(t).effort; }, /claude-sonnet-5-5\.effort must be an object or null, found nothing/],
+  ["effort data without a read date", (t) => { t.families.anthropic.effort_fetched = null; }, /families\.anthropic\.effort_fetched must be a valid YYYY-MM-DD date because rows hold effort data, found null/],
+  ["effort data without a source page", (t) => { t.families.anthropic.effort_source = null; }, /families\.anthropic\.effort_source must be the page URL starting https:\/\/ because rows hold effort data, found null/],
+  ["an effort_source that is not https", (t) => { t.families.google.effort_source = "http://example.com"; }, /families\.google\.effort_source must be null or a page URL starting https:\/\/, found "http:\/\/example\.com"/],
+  ["an effort_fetched that is not a date", (t) => { t.families.google.effort_fetched = "2026-02-30"; }, /families\.google\.effort_fetched must be null or a valid YYYY-MM-DD date, found "2026-02-30"/],
+];
+for (const [name, mutate, pattern] of EFFORT_FAULTS) {
+  test(`seeded effort fault fails: ${name}`, () => {
+    const t = curClone();
+    mutate(t);
+    const r = curCheck(t);
+    assert.ok(r.errors.some((e) => pattern.test(e)), `no error matched ${pattern}; got ${JSON.stringify(r.errors)}`);
+  });
+}
+
+test("effort_fetched has no maximum age: an old read date adds no error and no stale family", () => {
+  const t = curClone();
+  for (const f of ["anthropic", "openai", "google"]) t.families[f].effort_fetched = "2026-01-01";
+  const r = curCheck(t);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.stale, []);
+  assert.deepEqual(staleFamilies(t, "2026-12-30").map((s) => s.family), ["anthropic", "openai", "google"]); // the price rule, unchanged
+});
+
+test("a table from before the field (no effort keys at all) is still valid, so older tables keep validating", () => {
+  const r = check(real); // 2026-11-10: no effort_source, no effort_fetched, no effort
+  assert.deepEqual(r.errors, []);
+});
+
+test("a level list that includes a name outside the five steps (none, minimal) is accepted when the map stays inside it", () => {
+  const t = curClone();
+  const terra = t.families.openai.models["gpt-6.1-terra"];
+  assert.deepEqual(terra.effort.levels.slice(0, 2), ["none", "low"]);
+  assert.deepEqual(curCheck(t).errors, []);
+  terra.effort.map.low = "none"; // a map to the lowest listed level is allowed; it is still not below itself
+  assert.deepEqual(curCheck(t).errors, []);
+  terra.effort.map.medium = "none";
+  terra.effort.map.low = "medium"; // low above medium: down as the steps go up
+  assert.ok(curCheck(t).errors.some((e) => /terra\.effort\.map goes down: medium is "none", below low "medium"/.test(e)));
 });

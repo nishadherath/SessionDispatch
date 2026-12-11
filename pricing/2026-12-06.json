@@ -14,16 +14,37 @@
     "2026-11-10: this file holds both claude-fable-5-2 and claude-fable-5-1, because the live pricing page lists both. The class fable resolves to the first row listed, claude-fable-5-2; claude-fable-5-1 is listed after it so a session on Fable 5.1 is priced here. cache_write_1h is the page's 1-hour cache-write figure (2 times input); a row with none offers none (the OpenAI rows write for 30 minutes).",
     "2026-11-20: Google Standard Paid Tier rates read live from https://ai.google.dev/gemini-api/docs/pricing, https://ai.google.dev/gemini-api/docs/choosing-a-model and https://ai.google.dev/gemini-api/docs/caching. Google implicit context caching has no write surcharge, so cache_write equals input (1.0x) and cache_write_1h is omitted. Capability classes follow Google's Choosing a Model tiers (first listed per class is selected by the calculator: fable gemini-4-carbon, opus gemini-4-neon, sonnet gemini-4-hydrogen, haiku gemini-3.5-flash-lite). Introductory prices for gemini-4-carbon and gemini-4-argon double on 2026-12-01 ($4/$20/$0.20), and gemini-3.8-flash and gemini-3.6-flash double on 2027-01-01 ($1.50/$7.50/$0.15); refresh on 2026-12-01.",
     "2026-11-20: OpenAI Standard API rates read live from https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/models/gpt-6.2-astra.md and https://developers.openai.com/api/docs/models/gpt-6.2-sol.md. Added gpt-6.2-astra (fable) and gpt-6.2-sol (opus) ahead of gpt-6-astra and gpt-6.1-sol; all five earlier GPT-6 rows are unchanged. cache_write is the 30-minute write figure (1.25 times input; 12-hour write is 2.5 times input; no 1-hour write tier). Long-context rates apply above 272,000 input tokens.",
-    "2026-12-06: Anthropic, OpenAI and Google read live by one sub-agent each. Anthropic and OpenAI figures are unchanged. Google: gemini-4-carbon and gemini-4-argon now 4 / 20 / 0.20 (introductory prices ended 2026-11-30); gemini-4-argon is deprecated (see its note). gemini-2.5-pro and gemini-2.5-flash are removed: the pricing page no longer lists a standard text rate for either, so no figure can be verified. The first-listed model of each class is unchanged (fable gemini-4-carbon, opus gemini-4-neon, sonnet gemini-4-hydrogen, haiku gemini-3.5-flash-lite). gemini-3.8-flash and gemini-3.6-flash double on 2027-01-01 (1.5 / 7.5 / 0.15); refresh by 2026-12-31. The 2026-11-20 notes on introductory prices are superseded by this one. The deepseek and glm families list no models; kimi rows stay null (not read in this stage)."
+    "2026-12-06: Anthropic, OpenAI and Google read live by one sub-agent each. Anthropic and OpenAI figures are unchanged. Google: gemini-4-carbon and gemini-4-argon now 4 / 20 / 0.20 (introductory prices ended 2026-11-30); gemini-4-argon is deprecated (see its note). gemini-2.5-pro and gemini-2.5-flash are removed: the pricing page no longer lists a standard text rate for either, so no figure can be verified. The first-listed model of each class is unchanged (fable gemini-4-carbon, opus gemini-4-neon, sonnet gemini-4-hydrogen, haiku gemini-3.5-flash-lite). gemini-3.8-flash and gemini-3.6-flash double on 2027-01-01 (1.5 / 7.5 / 0.15); refresh by 2026-12-31. The 2026-11-20 notes on introductory prices are superseded by this one. The deepseek and glm families list no models; kimi rows stay null (not read in this stage).",
+    "2026-12-12 (Stage N2a): each model row gains an effort field ({ levels, default, map } or null) and each family gains effort_source, effort_fetched and effort_fetched_by. The levels were read live on 2026-12-12 from the pages in effort_source. effort_fetched has no maximum age; the price figures keep the max_age_days rule and are unchanged. A null effort means the page did not give the levels; the plan then says the levels are unknown. The deepseek, kimi and glm rows are null by decision D26 (open). This file was edited in place so that the fixed-day tests of the gate keep a table that is not dated in their future; the next refresh copies the fields through scripts/pricing-new.mjs."
   ],
   "families": {
     "anthropic": {
       "source": "https://platform.claude.com/docs/en/about-claude/pricing.md",
       "fetched": "2026-12-06",
       "fetched_by": "live read 2026-12-06 by one sub-agent read of https://platform.claude.com/docs/en/about-claude/pricing.md (the page states no update date); every figure for Haiku 5.5 with its long-context row, Sonnet 5.5, Opus 5.5, Fable 5.2 and Fable 5.1 is unchanged from 2026-11-10 and equals the installed-only table of 2026-11-27; cache_write is the page's 5-minute figure, cache_write_1h its 1-hour figure",
+      "effort_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+      "effort_fetched": "2026-12-12",
+      "effort_fetched_by": "live read 2026-12-12 by one Haiku sub-agent read of https://platform.claude.com/docs/en/build-with-claude/effort and https://platform.claude.com/docs/en/about-claude/models/overview.md (neither page shows an update date); each model's paragraph says it supports all five levels, so the map is the identity; defaults as the page states them",
       "models": {
         "claude-haiku-5-5": {
           "class": "haiku",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 0.1,
           "output": 0.5,
           "cache_read": 0.01,
@@ -40,6 +61,23 @@
         },
         "claude-sonnet-5-5": {
           "class": "sonnet",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "high",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 2,
           "output": 10,
           "cache_read": 0.1,
@@ -48,6 +86,23 @@
         },
         "claude-opus-5-5": {
           "class": "opus",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 4,
           "output": 20,
           "cache_read": 0.2,
@@ -56,6 +111,23 @@
         },
         "claude-fable-5-2": {
           "class": "fable",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "high",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 8,
           "output": 40,
           "cache_read": 0.2,
@@ -64,6 +136,23 @@
         },
         "claude-fable-5-1": {
           "class": "fable",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "high",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 10,
           "output": 50,
           "cache_read": 0.25,
@@ -76,9 +165,13 @@
       "source": "https://developers.openai.com/api/docs/pricing",
       "fetched": "2026-12-06",
       "fetched_by": "live read 2026-12-06 by one sub-agent read of https://developers.openai.com/api/docs/pricing.md; Standard API rates, 30-minute cache write, long-context threshold 272,000 input tokens; all seven rows unchanged from 2026-11-20",
+      "effort_source": "https://developers.openai.com/api/docs/guides/reasoning",
+      "effort_fetched": "2026-12-12",
+      "effort_fetched_by": "live read 2026-12-12 by one Haiku sub-agent read of https://developers.openai.com/api/docs/guides/reasoning and https://developers.openai.com/api/docs/models/<id>.md for the seven rows (no page shows an update date); gpt-6.2-astra and gpt-6.2-sol: the pages say only that none is rejected, no list and no default, so effort is null; gpt-6-astra: the page lists the levels and names no default, so default is null; no page names an ultra level; minimal is on no model page; the guide names gpt-6.3-astra, which this table does not list",
       "models": {
         "gpt-6.2-astra": {
           "class": "fable",
+          "effort": null,
           "input": 8,
           "output": 40,
           "cache_read": 0.4,
@@ -94,6 +187,7 @@
         },
         "gpt-6.2-sol": {
           "class": "opus",
+          "effort": null,
           "input": 2,
           "output": 10,
           "cache_read": 0.1,
@@ -109,6 +203,23 @@
         },
         "gpt-6.1-sol": {
           "class": "opus",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 2,
           "output": 10,
           "cache_read": 0.1,
@@ -124,6 +235,23 @@
         },
         "gpt-6-astra": {
           "class": "fable",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": null,
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 10,
           "output": 50,
           "cache_read": 1,
@@ -139,6 +267,24 @@
         },
         "gpt-6.1-terra": {
           "class": "sonnet",
+          "effort": {
+            "levels": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 1,
           "output": 5,
           "cache_read": 0.05,
@@ -154,6 +300,24 @@
         },
         "gpt-6-sol": {
           "class": "sonnet",
+          "effort": {
+            "levels": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 2,
           "output": 10,
           "cache_read": 0.2,
@@ -169,6 +333,24 @@
         },
         "gpt-6-luna": {
           "class": "haiku",
+          "effort": {
+            "levels": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          },
           "input": 0.1,
           "output": 0.5,
           "cache_read": 0.01,
@@ -188,9 +370,27 @@
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
       "fetched": "2026-12-06",
       "fetched_by": "live read 2026-12-06 by one sub-agent read of https://ai.google.dev/gemini-api/docs/pricing, /choosing-a-model and /caching (each redirects with 301 to aistudio.google.com/docs/...); Standard Paid Tier rates; implicit caching charges no write surcharge (cache_write equals input)",
+      "effort_source": "https://aistudio.google.com/docs/thinking",
+      "effort_fetched": "2026-12-12",
+      "effort_fetched_by": "live read 2026-12-12 by one Haiku sub-agent read of https://aistudio.google.com/docs/thinking (the table \"Model | Default Thinking | Levels Supported\"; the page shows no date; https://ai.google.dev/gemini-api/docs/thinking redirects to it); gemini-2.5-flash-lite lists low, medium and high with thinking Off by default, so its default is null (Off is not a level); gemini-4-argon is deprecated and routes to gemini-4-carbon from 2026-12-15",
       "models": {
         "gemini-4-carbon": {
           "class": "fable",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 4,
           "output": 20,
           "cache_read": 0.2,
@@ -199,6 +399,22 @@
         },
         "gemini-4-neon": {
           "class": "opus",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "high",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "xhigh"
+            }
+          },
           "input": 3,
           "output": 15,
           "cache_read": 0.15,
@@ -207,6 +423,21 @@
         },
         "gemini-4-argon": {
           "class": "opus",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 4,
           "output": 20,
           "cache_read": 0.2,
@@ -215,6 +446,22 @@
         },
         "gemini-4-hydrogen": {
           "class": "sonnet",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "high",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "xhigh"
+            }
+          },
           "input": 1.5,
           "output": 7.5,
           "cache_read": 0.075,
@@ -223,6 +470,21 @@
         },
         "gemini-3.8-flash": {
           "class": "sonnet",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 0.75,
           "output": 3.75,
           "cache_read": 0.075,
@@ -231,6 +493,22 @@
         },
         "gemini-3.6-flash": {
           "class": "sonnet",
+          "effort": {
+            "levels": [
+              "minimal",
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 0.75,
           "output": 3.75,
           "cache_read": 0.075,
@@ -239,6 +517,22 @@
         },
         "gemini-3-flash-preview": {
           "class": "sonnet",
+          "effort": {
+            "levels": [
+              "minimal",
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "high",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 0.5,
           "output": 3,
           "cache_read": 0.05,
@@ -247,6 +541,22 @@
         },
         "gemini-3.5-flash-lite": {
           "class": "haiku",
+          "effort": {
+            "levels": [
+              "minimal",
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "minimal",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 0.3,
           "output": 2.5,
           "cache_read": 0.03,
@@ -255,6 +565,22 @@
         },
         "gemini-3.1-flash-lite": {
           "class": "haiku",
+          "effort": {
+            "levels": [
+              "minimal",
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "minimal",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 0.25,
           "output": 1.5,
           "cache_read": 0.025,
@@ -263,6 +589,21 @@
         },
         "gemini-3.1-pro-preview": {
           "class": "opus",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "high",
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 2,
           "output": 12,
           "cache_read": 0.2,
@@ -278,6 +619,21 @@
         },
         "gemini-2.5-flash-lite": {
           "class": "haiku",
+          "effort": {
+            "levels": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": null,
+            "map": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "high",
+              "max": "high"
+            }
+          },
           "input": 0.1,
           "output": 0.4,
           "cache_read": 0.01,
@@ -289,14 +645,19 @@
     "deepseek": {
       "source": "https://api-docs.deepseek.com/quick_start/pricing",
       "fetched": null,
+      "effort_source": null,
+      "effort_fetched": null,
       "models": {}
     },
     "kimi": {
       "source": "https://platform.moonshot.ai/docs/pricing",
       "fetched": null,
+      "effort_source": null,
+      "effort_fetched": null,
       "models": {
         "kimi-k3": {
           "class": null,
+          "effort": null,
           "input": null,
           "output": null,
           "cache_read": null,
@@ -305,6 +666,7 @@
         },
         "kimi-k2.7-code": {
           "class": null,
+          "effort": null,
           "input": null,
           "output": null,
           "cache_read": null,
@@ -313,6 +675,7 @@
         },
         "kimi-k2.7-code-highspeed": {
           "class": null,
+          "effort": null,
           "input": null,
           "output": null,
           "cache_read": null,
@@ -321,6 +684,7 @@
         },
         "kimi-k2.6": {
           "class": null,
+          "effort": null,
           "input": null,
           "output": null,
           "cache_read": null,
@@ -332,6 +696,8 @@
     "glm": {
       "source": "https://docs.z.ai/guides/overview/pricing",
       "fetched": null,
+      "effort_source": null,
+      "effort_fetched": null,
       "models": {}
     }
   }

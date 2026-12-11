@@ -68,3 +68,36 @@ test("it fails with the folder named when no table exists", () => {
     assert.match(r.stderr, /no table in .*pricing to copy from/);
   });
 });
+
+// Stage N2a (change C1): the effort fields ride along into the new day's file, and a row whose levels
+// are unknown (effort null) is listed with the other nulls, but only in a family that has the fields.
+test("the effort fields are copied unchanged, and a null effort row is listed to fill", () => {
+  sandbox((dir, script) => {
+    const old = JSON.parse(seedOldTable(dir));
+    old.families.unfilled.effort_source = "https://example.test/effort";
+    old.families.unfilled.effort_fetched = null;
+    old.families.unfilled.models["fixture-model-b"].effort = null;
+    const fresh = Object.values(old.families).find((f) => f !== old.families.unfilled);
+    const [freshId, freshRow] = Object.entries(fresh.models)[0];
+    freshRow.effort = { levels: ["low", "high"], default: "high", map: { low: "low", medium: "low", high: "high", xhigh: "high", max: "high" } };
+    fresh.effort_source = "https://example.test/effort-fresh";
+    fresh.effort_fetched = "2026-12-12";
+    fs.writeFileSync(path.join(dir, "pricing", "2020-01-01.json"), JSON.stringify(old));
+    const r = run(script, [], { cwd: dir });
+    assert.equal(r.status, 0, r.out);
+    const made = JSON.parse(fs.readFileSync(path.join(dir, "pricing", `${localDate()}.json`), "utf8"));
+    assert.deepEqual({ ...made, table_date: null }, { ...old, table_date: null });
+    assert.deepEqual(made.families[Object.keys(old.families).find((k) => old.families[k] === fresh)].models[freshId].effort, freshRow.effort);
+    assert.match(r.stdout, /fixture-model-b \(class, input, output, cache_read, cache_write, effort\)/);
+  });
+});
+
+test("a null effort in a family without the effort fields is not listed", () => {
+  sandbox((dir, script) => {
+    const old = JSON.parse(seedOldTable(dir));
+    old.families.unfilled.models["fixture-model-b"].effort = null; // no effort_source on the family: not opted in
+    fs.writeFileSync(path.join(dir, "pricing", "2020-01-01.json"), JSON.stringify(old));
+    const r = run(script, [], { cwd: dir });
+    assert.doesNotMatch(r.stdout, /effort\)/);
+  });
+});

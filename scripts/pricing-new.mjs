@@ -31,10 +31,13 @@ let nulls = 0;
 for (const [fam, f] of Object.entries(table.families ?? {})) {
   const missing = [];
   for (const [id, m] of Object.entries(f.models ?? {})) {
+    // A family that carries the effort fields lists the rows whose levels are unknown (effort null);
+    // the fields themselves are copied with the rest of the table (the levels are re-read from effort_source).
     const keys = ["class", "input", "output", "cache_read", "cache_write", "cache_write_1h"].filter((k) => m[k] === null);
+    if (m.effort === null && Object.hasOwn(f, "effort_source")) keys.push("effort");
     if (keys.length) missing.push(`${id} (${keys.join(", ")})`);
   }
   if (Object.keys(f.models ?? {}).length === 0) missing.push("no models listed");
   if (missing.length) { nulls += missing.length; console.log(`  ${fam}: fill from ${f.source}: ${missing.join("; ")}`); }
 }
-console.log(`pricing-new: ${nulls} item(s) to fill; set each family's "fetched" to the day you read its page, then run node scripts/check-pricing.mjs`);
+console.log(`pricing-new: ${nulls} item(s) to fill; set each family's "fetched" to the day you read its page (and "effort_fetched" where you re-read its levels from effort_source), then run node scripts/check-pricing.mjs`);

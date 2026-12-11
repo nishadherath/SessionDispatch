@@ -51,7 +51,7 @@ node scripts/pricing-new.mjs
 That copies the newest table to today's date and lists every null. Fill
 the figures from each family's `source` page, set that family's
 `fetched` to the day you read the page, place each model in a `class`,
-then run `node scripts/check.mjs`. Commit the new file; never edit an
+re-read the levels of each model from its family's `effort_source` and set `effort_fetched`, then run `node scripts/check.mjs`. Commit the new file; never edit an
 old one, because handoffs cite tables by date.
 
 When a model meets a null mid-decision, it offers the operator the
@@ -73,6 +73,8 @@ origin through the REST API with the stored credential (there is no
 | `input`, `output`, `cache_read`, `cache_write` | USD per million tokens, or null. `cache_write` is the 5-minute write. |
 | `cache_write_1h` | Optional. USD per million tokens for 1-hour cache writes. Absent means the row offers none (the OpenAI rows write for 30 minutes); null in a fetched family is a missing figure. |
 | `long_context` | Optional. `threshold_tokens` and the four prices that apply once a request's prompt exceeds it. |
+| `families.<name>.effort_source`, `effort_fetched` | The page the reasoning levels came from (https URL or null) and the day it was read (or null). Both are required when any row of the family holds effort data. `effort_fetched` has no maximum age: a wrong level name makes the harness refuse the command, so the fault is not silent. The price figures keep the `max_age_days` rule. `effort_fetched_by` is free text: the pages and how they were read. |
+| `families.<name>.models.<id>.effort` | `{ "levels", "default", "map" }` or null. A family that has `effort_source` or `effort_fetched` gives every row the field, an object or null; an older table without them stays valid. `levels`: the names the model accepts, least to most, as its harness accepts them (distinct, at least one). `default`: the vendor's default level, or null (also when the default is not a level, such as thinking off). `map`: for each step of the skill (`low`, `medium`, `high`, `xhigh`, `max`), the level of the model that the step means. The rules refuse a map value or default outside `levels`, a map that goes down while the steps go up, and a map without one of the five steps. Null means the vendor page did not give the levels (never a guess); the plan then says the levels are unknown for that model. For the `anthropic` rows the map is the identity. |
 
 ## Provenance of the first table
 

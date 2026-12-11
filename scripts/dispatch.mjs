@@ -22,7 +22,7 @@ import {
   COORD_F_DEFAULT, COORD_O_DEFAULT, formulaHas, validateInputs, findModel, resolveModel, modelForClass, missingPrices,
   growth, continueSide, freshSide, draftVerdict, breakEven, splitCost, pieceCost, coordCost, planCoord, roundTo, parseTokens,
 } from "./dispatch-core.mjs";
-import { localToday, familyAgeDays, modelStaleness } from "./price-table.mjs";
+import { effortLevel, localToday, familyAgeDays, modelStaleness } from "./price-table.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SYMBOLS = [...REQUIRED_SYMBOLS, ...OPTIONAL_SYMBOLS];
@@ -286,11 +286,25 @@ function main() {
     if (missingPrices(m, ttl).length) die(3, `piece "${p.name}": price of ${m.id} unknown (${missingPrices(m, ttl).join(", ")}); step 1.4.4`);
     const c = pieceCost(inp, m, p).total;
     sum += c;
-    out.push(`| ${p.name} | ${m.id} | ${p.effort ?? ""} | ${p.T} | ${tok(p.F)} | ${tok(p.O)} | ${tok(p.R)} | ${usd(c, 2)} |`);
+    out.push(`| ${p.name} | ${m.id} | ${effortCell(m, p.effort)} | ${p.T} | ${tok(p.F)} | ${tok(p.O)} | ${tok(p.R)} | ${usd(c, 2)} |`);
   }
   if (!stepBCoord) out.push(`Pieces total: ${usd(sum, 2)} USD, plus the handoff ${usd(fresh.handoff, 3)} when the stage starts fresh.`);
   else out.push(`Pieces total: ${usd(sum, 2)} USD; cost_coord ${usd(stepBCoord.total, 2)} USD (To ${tok(inp.To ?? 0)} x ${pieces.length} piece${pieces.length === 1 ? "" : "s"} on ${coordinator.id}); plan ${usd(sum + stepBCoord.total, 2)} USD, plus the handoff ${usd(fresh.handoff, 3)} when the stage starts fresh.`);
   console.log(out.join("\n"));
+}
+
+/**
+ * The Effort cell of a Step B row. The piece names a step of the skill (low to max); the table
+ * says which level of this model that step means. Same level: the step alone. A different level:
+ * "xhigh -> high". A raise that changes nothing on this model adds "(lever used up)". A model
+ * whose levels are not in the table (effort null) says so; a table from before the field, or a
+ * piece with no step, prints as given.
+ */
+function effortCell(m, step) {
+  const given = step ?? "";
+  const e = effortLevel(m, given);
+  if (e === null) return m.effort === null && given !== "" ? `${given} (levels unknown for ${m.id})` : given;
+  return (e.level === given ? given : `${given} -> ${e.level}`) + (e.usedUp ? " (lever used up)" : "");
 }
 
 function listModels(table) {

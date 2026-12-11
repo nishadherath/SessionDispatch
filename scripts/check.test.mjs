@@ -368,3 +368,22 @@ test("eval/README.md without a scenario row, a runner flag or a script in its la
     assert.match(r.stdout, /3 finding\(s\)/);
   });
 });
+
+// Stage N2a (change C1): the gate reads the effort data of the table in force through the rules of
+// scripts/price-table.mjs, so a seeded fault in a tree copy exits 1 with the field and the value.
+test("a map value outside levels, or a map that goes down, in the table in force exits 1 (C1)", () => {
+  withTree("gate-effort", (tree) => {
+    const dir = path.join(tree, "pricing");
+    const newest = fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().pop();
+    const file = path.join(dir, newest);
+    const table = JSON.parse(fs.readFileSync(file, "utf8"));
+    table.families.google.models["gemini-4-carbon"].effort.map.xhigh = "xhigh"; // carbon has no xhigh
+    table.families.anthropic.models["claude-opus-5-5"].effort.map.max = "low"; // down as the steps go up
+    fs.writeFileSync(file, JSON.stringify(table, null, 2) + "\n");
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /gemini-4-carbon\.effort\.map\.xhigh must be one of levels \(low, medium, high\), found "xhigh"/);
+    assert.match(r.stdout, /claude-opus-5-5\.effort\.map goes down: max is "low", below xhigh "xhigh"/);
+    assert.match(r.stdout, /2 finding\(s\)/);
+  });
+});
