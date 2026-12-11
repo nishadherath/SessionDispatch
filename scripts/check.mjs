@@ -463,6 +463,24 @@ function checkVersion() {
   else if (semverCmp(semver(version), semver(newest)) < 0) fail(file, `version ${version} is behind the newest tag ${newest}; set it to ${newest.slice(1)}`);
 }
 
+// eval/README.md against the code of eval/ (it drifted: its table stopped at scenario 23 and its commands lacked flags). Every
+// scenario has a row in "The set", every option eval/run.mjs parses is written as --option, and the layout names the two scripts.
+function checkEvalReadme() {
+  const readmeFile = path.join(ROOT, "eval", "README.md"), runFile = path.join(ROOT, "eval", "run.mjs");
+  if (!fs.existsSync(readmeFile) || !fs.existsSync(runFile)) return;
+  const readme = read(readmeFile), run = fs.readFileSync(runFile, "utf8");
+  const dir = path.join(ROOT, "eval", "scenarios");
+  const rows = new Set([...readme.matchAll(/^\| (\d{2}) \|/gm)].map((m) => m[1]));
+  if (fs.existsSync(dir)) for (const n of fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
+    const no = n.slice(0, 2);
+    if (!rows.has(no)) fail(readmeFile, `"The set" has no row for scenario ${no} (${n}); add the row`);
+  }
+  const options = [...(run.match(/parseArgs\(\{[^\n]*options: \{([^\n]*)\} \} \}\)/)?.[1] ?? "").matchAll(/"?([a-z][a-z-]*)"?: \{ type:/g)].map((m) => m[1]);
+  if (!options.length) fail(runFile, "cannot read the options of parseArgs; the README check needs them on one line, as { name: { type: ... } }");
+  for (const o of options) if (!readme.includes(`--${o}`)) fail(readmeFile, `does not mention --${o}, an option of eval/run.mjs; add it to "Running it"`);
+  for (const f of ["run.mjs", "score.mjs"]) if (!readme.includes(`\`${f}\``)) fail(readmeFile, `the layout table does not name ${f}`);
+}
+
 function checkHook() {
   const hook = path.join(ROOT, ".claude", "helpers", "operator-protocol.cjs");
   if (!fs.existsSync(hook)) fail(hook, "missing session-start hook (copy from fork_graft)");
@@ -622,7 +640,7 @@ async function checkEval() {
   await Promise.all(pending);
 }
 
-for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkProse]) {
+for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkEvalReadme, checkProse]) {
   try { await step(); } catch (e) { fail(step.name, `threw ${e.message}`); }
 }
 

@@ -352,3 +352,19 @@ test("the shipped package.json is not behind the newest tag of this repository",
   const t = n(newest);
   assert.ok(v[0] > t[0] || (v[0] === t[0] && (v[1] > t[1] || (v[1] === t[1] && v[2] >= t[2]))), `package.json is behind ${newest}`);
 });
+
+// Stage M6: eval/README.md follows the code of eval/. It stopped at scenario 23 and lacked two flags of the runner.
+test("eval/README.md without a scenario row, a runner flag or a script in its layout exits 1 and names each", () => {
+  withTree("gate-eval-readme", (tree) => {
+    const file = path.join(tree, "eval", "README.md");
+    const text = fs.readFileSync(file, "utf8");
+    assert.ok(/^\| 25 \|/m.test(text) && text.includes("--autocompact") && text.includes("`score.mjs`"), "the shipped README must hold all three");
+    fs.writeFileSync(file, text.replace(/^\| 25 \|.*\n/m, "").replaceAll("--autocompact", "--compact-window").replace("`score.mjs`", "`scorer`"));
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /README\.md: "The set" has no row for scenario 25 \(25-fable-note-acceptance-effort\.json\); add the row/);
+    assert.match(r.stdout, /README\.md: does not mention --autocompact, an option of eval\/run\.mjs/);
+    assert.match(r.stdout, /README\.md: the layout table does not name score\.mjs/);
+    assert.match(r.stdout, /3 finding\(s\)/);
+  });
+});
