@@ -6,11 +6,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { FIXTURES, ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
-import { CLI_TOOLS, cliArgs, collect, prepare, runCli, usageFromCli } from "../eval/run.mjs";
+import { FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
+import { CLI_TOOLS, EFFORT_STEPS, childEnv, cliArgs, codexArgs, collect, limitsOf, prepare, runCli, score, shellText, usageFromCli, usageFromCodex, withheldNames } from "../eval/run.mjs";
 
 const pricing = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", "2026-10-29.json"), "utf8"));
 const fake = [process.execPath, path.join(FIXTURES, "fake-claude.mjs")];
+const fakeCodex = [process.execPath, path.join(FIXTURES, "fake-codex.mjs")];
 
 function setup(work, { subjects = ["sonnet"], arms = ["hand"], only = ["03"] } = {}) {
   const runsRoot = path.join(work, "runs");
@@ -168,7 +169,7 @@ test("F5: --autocompact is passed per subject, only when named, and refused outs
       const raw = JSON.parse(fs.readFileSync(path.join(dir(r), "cli-result.json"), "utf8"));
       assert.equal(raw.args.includes("--autocompact"), r.subject === "haiku", r.run);
     }
-    await assert.rejects(runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake, force: true, autocompact: { opus: 500000 } }), /names subject "opus"/);
+    await assert.rejects(runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake, force: true, autocompact: { gpt: 500000 } }), /names subject "gpt"/);
     await assert.rejects(runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake, force: true, autocompact: { haiku: 5 } }), /--autocompact for haiku/);
   } finally { rm(work); }
 });
@@ -189,4 +190,259 @@ test("F5: the calculator grant matches the command forms the Haiku subjects wrot
   ]) assert.equal(allowed(ok, grant), true, ok);
   for (const no of ["rm -rf /", "node -e \"1\"", `cd "${sandbox}" && rm -rf .`, "cat record.md", "powershell -NoProfile -Command ls"]) assert.equal(allowed(no, grant), false, no);
   assert.equal(grant.split(",").filter((p) => !/^(Read|Write|Bash\()/.test(p)).length, 0, "no pattern holds a comma, the flag's separator");
+});
+
+// ---- Stage N2b (change C8): four classes, an effort, a second harness, no key ----
+
+const DATE = "2026-11-05";
+const prep = (work, o = {}) => prepare({ date: DATE, only: ["03"], subjects: ["sonnet"], arms: ["hand"], runsRoot: path.join(work, "runs"), sandboxRoot: path.join(work, "sandbox"), skillRoot: ROOT, repoRoot: ROOT, ...o });
+const rawOf = (work, run, file = "cli-result.json") => JSON.parse(fs.readFileSync(path.join(work, "runs", DATE, run, file), "utf8"));
+const flag = (args, k) => args[args.indexOf(k) + 1];
+// A copy of the table in force whose sonnet row carries an effort.map (the field Stage N2a adds), as a repository root for runCli.
+function mappedRoot(work) {
+  const dir = path.join(work, "root", "pricing"), name = fs.readdirSync(path.join(ROOT, "pricing")).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().pop();
+  fs.mkdirSync(dir, { recursive: true });
+  const table = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", name), "utf8"));
+  table.families.anthropic.models["claude-sonnet-5-5"].effort = { levels: ["low", "medium", "high"], default: "medium", map: { low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" } };
+  fs.writeFileSync(path.join(dir, name), JSON.stringify(table));
+  return path.join(work, "root");
+}
+
+test("C8: each of the four classes is a subject, and a fable subject at high effort is prepared, named and run with its effort", async () => {
+  const work = tmpDir("eval-n2b-classes");
+  try {
+    const out = prep(work, { subjects: ["haiku", "sonnet", "opus", "fable"], efforts: ["high"] });
+    assert.deepEqual(out.runs.map((r) => r.run), ["haiku", "sonnet", "opus", "fable"].map((s) => `03-break-even-continue.${s}-high.hand`));
+    const fable = out.runs.find((r) => r.subject === "fable");
+    assert.deepEqual([fable.family, fable.harness, fable.effort], ["anthropic", "claude", "high"], "the entry holds the cell");
+    const res = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake });
+    assert.deepEqual([res.ran, res.failed.length], [4, 0]);
+    const ids = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5", opus: "claude-opus-5-5", fable: "claude-fable-5-2" };
+    for (const r of out.runs) {
+      const raw = rawOf(work, r.run), usage = rawOf(work, r.run, "usage.json");
+      assert.equal(flag(raw.args, "--model"), ids[r.subject]);
+      assert.equal(flag(raw.args, "--effort"), "high");
+      assert.deepEqual([usage.harness, usage.effort, usage.effort_level, usage.model], ["claude", "high", "high", ids[r.subject]]);
+    }
+    assert.throws(() => prep(work, { subjects: ["gpt"] }), /subject "gpt"/);
+  } finally { rm(work); }
+});
+
+test("C8: a run made without --efforts keeps the id and the arguments it had before N2b", async () => {
+  const work = tmpDir("eval-n2b-compat");
+  try {
+    const out = prep(work);
+    assert.deepEqual(out.runs.map((r) => r.run), ["03-break-even-continue.sonnet.hand"]);
+    assert.equal(out.runs[0].effort, null);
+    await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake });
+    const raw = rawOf(work, out.runs[0].run), usage = rawOf(work, out.runs[0].run, "usage.json");
+    assert.equal(raw.args.includes("--effort"), false, "no effort named: the CLI's own default");
+    assert.deepEqual([usage.effort, usage.effort_level], [null, null]);
+  } finally { rm(work); }
+});
+
+test("C8: the level passed is the row's effort.map for the step, else the step as written; above high the time limit doubles", async () => {
+  const work = tmpDir("eval-n2b-map");
+  try {
+    const out = prep(work, { efforts: ["low", "high", "xhigh", "max"] });
+    const root = mappedRoot(work);
+    const dry = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: root, command: fake, dryRun: true, timeoutMin: 20 });
+    const by = Object.fromEntries(dry.plan.map((p) => [p.effort, p]));
+    assert.deepEqual(["low", "high", "xhigh", "max"].map((e) => by[e].level), ["low", "high", "high", "high"], "xhigh and max map to high for this row");
+    assert.deepEqual(["low", "high", "xhigh", "max"].map((e) => by[e].timeoutMin), [20, 20, 40, 40]);
+    // A table row without the field passes the step as written.
+    const plain = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true });
+    assert.deepEqual(plain.plan.map((p) => p.level), ["low", "high", "xhigh", "max"]);
+    await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: root, command: fake });
+    const xhigh = out.runs.find((r) => r.effort === "xhigh");
+    assert.equal(flag(rawOf(work, xhigh.run).args, "--effort"), "high");
+    const usage = rawOf(work, xhigh.run, "usage.json");
+    assert.deepEqual([usage.effort, usage.effort_level], ["xhigh", "high"], "usage.json keeps the step and the level");
+  } finally { rm(work); }
+});
+
+test("C8: --efforts takes only the five steps, once each; a harness and a family are checked", () => {
+  const work = tmpDir("eval-n2b-bad");
+  try {
+    assert.deepEqual(EFFORT_STEPS, ["low", "medium", "high", "xhigh", "max"]);
+    assert.throws(() => prep(work, { efforts: ["ultra"] }), /effort "ultra"/);
+    assert.throws(() => prep(work, { efforts: ["high", "high"] }), /twice/);
+    assert.throws(() => prep(work, { efforts: [] }), /at least one/);
+    assert.throws(() => prep(work, { harness: "agy" }), /D28/);
+    assert.throws(() => prep(work, { family: "Open AI" }), /--family/);
+    const ids = prep(work, { efforts: ["low", "high"] }).runs.map((r) => r.run);
+    assert.deepEqual(ids, ["03-break-even-continue.sonnet-low.hand", "03-break-even-continue.sonnet-high.hand"]);
+  } finally { rm(work); }
+});
+
+test("C8: the claude and codex arguments carry the model, the level, the isolation and the grant", () => {
+  const claude = cliArgs({ model: "claude-opus-5-5", arm: "calculator", effort: "xhigh" });
+  assert.equal(flag(claude, "--effort"), "xhigh");
+  assert.equal(cliArgs({ model: "m", arm: "hand" }).includes("--effort"), false);
+  assert.throws(() => cliArgs({ model: "m", arm: "hand", effort: "high --x" }), /not a level name/);
+  const args = codexArgs({ model: "gpt-6.1-terra", arm: "calculator", effort: "medium", sandbox: "/box", lastMessageFile: "/run/last.txt" });
+  assert.deepEqual(args.slice(0, 3), ["exec", "--json", "--ephemeral"]);
+  assert.equal(flag(args, "-m"), "gpt-6.1-terra");
+  assert.equal(flag(args, "-C"), "/box");
+  assert.equal(flag(args, "-s"), "workspace-write", "the subject writes record.md and runs node scripts/dispatch.mjs inside its sandbox");
+  assert.ok(args.includes('model_reasoning_effort="medium"'));
+  assert.ok(args.includes('approval_policy="never"'));
+  for (const f of ["--skip-git-repo-check", "--ignore-user-config", "--ignore-rules"]) assert.ok(args.includes(f), f);
+  assert.equal(args.at(-1), "-", "the prompt comes on stdin");
+  assert.equal(args.includes("danger-full-access") || args.some((a) => /bypass/.test(a)), false, "no sandbox bypass is ever passed");
+  assert.equal(codexArgs({ model: "m", arm: "hand", sandbox: "/b", lastMessageFile: "/l" }).some((a) => /model_reasoning_effort/.test(a)), false);
+});
+
+test("C8: a codex run is started from its sandbox, its events become usage.json priced from the table, and the model is the family's row", async () => {
+  const work = tmpDir("eval-n2b-codex");
+  try {
+    const out = prep(work, { harness: "codex", efforts: ["medium"] });
+    assert.deepEqual([out.runs[0].run, out.runs[0].family, out.runs[0].harness], ["03-break-even-continue.sonnet-openai-medium.hand", "openai", "codex"]);
+    const res = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: { codex: fakeCodex } });
+    assert.deepEqual([res.ran, res.failed.length], [1, 0]);
+    const run = out.runs[0].run, events = rawOf(work, run).events, info = events.find((e) => e.type === "fixture.info");
+    assert.equal(fs.realpathSync(info.cwd), fs.realpathSync(out.runs[0].sandbox));
+    assert.equal(flag(info.args, "-m"), "gpt-6.1-terra");
+    assert.ok(info.args.includes('model_reasoning_effort="medium"'));
+    assert.equal(fs.readFileSync(path.join(work, "runs", DATE, run, "codex-last-message.txt"), "utf8"), "done\n");
+    const u = rawOf(work, run, "usage.json");
+    // 21,000 input of which 20,000 cached; 500 output. Priced: 1,000 x 1 + 20,000 x 0.05 + 500 x 5 per million = 0.0045.
+    assert.deepEqual([u.harness, u.effort, u.effort_level, u.model, u.total_tokens, u.input_tokens, u.cache_read_input_tokens, u.output_tokens, u.tool_uses, u.usd_priced, u.usd_cli, u.is_error],
+      ["codex", "medium", "medium", "gpt-6.1-terra", 21500, 1000, 20000, 500, 1, 0.0045, null, false]);
+    assert.equal(collect({ date: DATE, runsRoot: path.join(work, "runs") }).collected, 1);
+    // A failed turn is a failed run and keeps the events.
+    process.env.FAKE_CODEX_MODE = "error";
+    const bad = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: { codex: fakeCodex }, force: true });
+    assert.match(bad.failed[0].error, /fixture failure/);
+  } finally { delete process.env.FAKE_CODEX_MODE; rm(work); }
+});
+
+test("C8: a class with no row of its own in the family is refused, not run as the class above", async () => {
+  const work = tmpDir("eval-n2b-family");
+  try {
+    prep(work, { family: "kimi" });
+    await assert.rejects(runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true }), /no model id for subject class sonnet in family kimi/);
+    // The same manifest now holds a google run too; name it, since the kimi run still has no model to plan.
+    const only = prep(work, { harness: "codex", family: "google" }).runs.map((r) => r.run);
+    const dry = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, only });
+    assert.equal(dry.plan[0].model, "gemini-4-hydrogen");
+    await assert.rejects(runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, only, autocompact: { sonnet: 1000000 } }), /only the claude adapter sets a window/);
+  } finally { rm(work); }
+});
+
+test("C8: no API key reaches a subject: the child environment drops every key variable and the source reads none", async () => {
+  const keys = { ANTHROPIC_API_KEY: "k1", ANTHROPIC_AUTH_TOKEN: "k2", OPENAI_API_KEY: "k3", CODEX_API_KEY: "k4", OPENAI_BASE_URL: "http://x", MY_SERVICE_TOKEN: "k5", AWS_SECRET_ACCESS_KEY: "k6", CLAUDE_CODE_USE_BEDROCK: "1", CLAUDE_CODE_OAUTH_TOKEN: "k7", gemini_api_key: "k8" };
+  const keep = { CODEX_HOME: "C:/codex-home", CLAUDE_CONFIG_DIR: "C:/claude", HOMEPATH: "x" };
+  const env = { ...keep, ...keys, PATH: "p" };
+  assert.deepEqual(Object.keys(childEnv(env)).sort(), [...Object.keys(keep), "PATH"].sort());
+  assert.deepEqual(withheldNames(env), Object.keys(keys).sort());
+  const work = tmpDir("eval-n2b-env");
+  const before = Object.fromEntries(Object.keys(keys).map((k) => [k, process.env[k]]));
+  try {
+    Object.assign(process.env, keys);
+    const claude = prep(work);
+    const codex = prep(work, { harness: "codex" });
+    await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: { claude: fake, codex: fakeCodex } });
+    const names = [...rawOf(work, claude.runs[0].run).env_names, ...rawOf(work, codex.runs[0].run).events.find((e) => e.type === "fixture.info").env_names];
+    for (const k of Object.keys(keys)) assert.equal(names.some((n) => n.toLowerCase() === k.toLowerCase()), false, `${k} reached the child`);
+    assert.ok(names.some((n) => /^path$/i.test(n)), "the rest of the environment still passes");
+    const dry = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, force: true });
+    assert.ok(Object.keys(keys).every((k) => dry.withheld.includes(k)), "the dry run names what it withholds");
+    assert.equal(JSON.stringify(dry).includes("k3"), false, "and no value");
+  } finally { for (const k of Object.keys(keys)) { if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k]; } rm(work); }
+  // Static: no code of the runner or the scorer reads an environment variable by name, and none builds a header or a URL for a model API.
+  for (const f of ["run.mjs", "score.mjs"]) {
+    const src = fs.readFileSync(path.join(ROOT, "eval", f), "utf8");
+    assert.equal(/process\.env\.[A-Za-z_]*(KEY|TOKEN|SECRET|AUTH)/i.test(src) || /process\.env\[/.test(src), false, `${f} reads a key variable`);
+    assert.equal(/api\.(anthropic|openai)\.com|x-api-key|Authorization|fetch\(|node:https?\b/.test(src), false, `${f} has a direct transport`);
+  }
+});
+
+test("C8: a run cut short by the harness is marked harness-limited in its manifest entry and run once more with the limits doubled", async () => {
+  const work = tmpDir("eval-n2b-limited");
+  const runsRoot = path.join(work, "runs");
+  try {
+    const out = prep(work, { subjects: ["sonnet"], arms: ["hand", "calculator"], efforts: ["high"] });
+    const [hand, calc] = out.runs.map((r) => r.run);
+    process.env.FAKE_CLAUDE_MODE = "turns-once";
+    const seen = [];
+    const res = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [hand], onRun: (r) => seen.push(r) });
+    assert.deepEqual([res.ran, res.failed.length, res.limited], [1, 0, [hand]]);
+    const entry = (r) => JSON.parse(fs.readFileSync(path.join(runsRoot, DATE, "manifest.json"), "utf8")).runs.find((x) => x.run === r);
+    assert.deepEqual(entry(hand).harness_limited.reasons, ["turn limit"]);
+    assert.deepEqual([entry(hand).harness_limited.first_limits.maxTurns, entry(hand).harness_limited.retry_limits.maxTurns], [40, 80]);
+    assert.deepEqual(entry(hand).harness_limited.retry_reasons, []);
+    assert.equal(entry(calc).harness_limited, undefined, "a run that was not cut short has no mark");
+    assert.equal(flag(rawOf(work, hand).args, "--max-turns"), "80", "the retry's files are the run's own");
+    assert.equal(flag(rawOf(work, hand, "cli-result.attempt1.json").args, "--max-turns"), "40", "the first attempt is kept beside it");
+    assert.equal(rawOf(work, hand, "cli-result.attempt1.json").subtype, "error_max_turns");
+    assert.equal(seen[0].ok, true);
+    assert.deepEqual(seen[0].limited, ["turn limit"]);
+    // A compaction on both attempts: marked, run twice, and the mark says the second was cut short as well.
+    process.env.FAKE_CLAUDE_MODE = "compaction-always";
+    const again = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [calc] });
+    assert.deepEqual(again.limited, [calc]);
+    assert.deepEqual([entry(calc).harness_limited.reasons, entry(calc).harness_limited.retry_reasons], [["compaction"], ["compaction"]]);
+    // The time limit: a fractional limit in minutes, so the test waits a second, not twenty minutes.
+    process.env.FAKE_CLAUDE_MODE = "hang-once";
+    const slow = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [hand], force: true, timeoutMin: 0.03 });
+    assert.deepEqual(slow.limited, [hand]);
+    assert.deepEqual(entry(hand).harness_limited.reasons, ["time limit"]);
+    assert.equal(entry(hand).harness_limited.retry_limits.timeoutMin, 0.06);
+    assert.equal(slow.failed.length, 0);
+  } finally { delete process.env.FAKE_CLAUDE_MODE; rm(work); }
+});
+
+test("C8: the marks are read from the harness's own words: turn limit, compaction, time limit; codex by its compaction item", () => {
+  assert.deepEqual(limitsOf("claude", { subtype: "error_max_turns", terminal_reason: "max_turns", usage: {} }, false), ["turn limit"]);
+  assert.deepEqual(limitsOf("claude", { subtype: "success", terminal_reason: "completed", usage: { iterations: [{ type: "compaction" }, { type: "message" }] } }, false), ["compaction"]);
+  assert.deepEqual(limitsOf("claude", { subtype: "success", terminal_reason: "completed", usage: { iterations: [{ type: "message" }] } }, false), [], "the recorded Haiku runs show no compaction entry");
+  assert.deepEqual(limitsOf("claude", null, true), ["time limit"]);
+  assert.deepEqual(limitsOf("codex", [{ type: "item.completed", item: { type: "context_compaction" } }], false), ["compaction"]);
+  assert.deepEqual(limitsOf("codex", [{ type: "turn.completed" }], false), []);
+});
+
+test("C8: usageFromCodex counts the cached tokens inside the input and refuses a price it cannot make", () => {
+  const events = [{ type: "item.completed", item: { type: "command_execution" } }, { type: "item.completed", item: { type: "agent_message" } }, { type: "turn.completed", usage: { input_tokens: 1000000, cached_input_tokens: 600000, output_tokens: 100000, reasoning_output_tokens: 50000 } }];
+  const table = { families: { f: { models: { m: { class: "sonnet", input: 2, output: 10, cache_read: 0.5, cache_write: 2.5 }, bare: { class: "sonnet", input: 2, output: 10 } } } } };
+  const u = usageFromCodex(events, table, { requested: "m", wallMs: 5000, effort: "high", level: "high" });
+  // 400,000 uncached x 2 + 600,000 cached x 0.5 + 100,000 output x 10, per million: 0.8 + 0.3 + 1.0.
+  assert.deepEqual([u.total_tokens, u.input_tokens, u.cache_read_input_tokens, u.reasoning_output_tokens, u.usd_priced, u.tool_uses, u.duration_ms], [1100000, 400000, 600000, 50000, 2.1, 1, 5000]);
+  assert.equal(usageFromCodex(events, table, { requested: "bare" }).usd_priced, null);
+  assert.equal(usageFromCodex(events, table, { requested: "unknown" }).usd_priced, null);
+  assert.equal(usageFromCodex([{ type: "turn.failed" }], table, { requested: "m", exitCode: 1 }).is_error, true);
+  assert.equal(usageFromCodex(events, table, { requested: "m", exitCode: 1 }).is_error, true);
+});
+
+test("C8: a day that holds two cells is refused by score until N2e groups by cell", () => {
+  const work = tmpDir("eval-n2b-cells");
+  try {
+    const a = prep(work, { efforts: ["low"] }), b = prep(work, { efforts: ["high"] });
+    for (const r of [...a.runs, ...b.runs]) fs.writeFileSync(path.join(work, "runs", DATE, r.run, "record.txt"), "Session dispatch not run: fixture.\n");
+    assert.throws(() => score({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, resultsFile: path.join(work, "r.md") }), /2 cells.*until Stage N2e/);
+  } finally { rm(work); }
+});
+
+test("C8: the dry run prints one complete command for each harness and starts no model", () => {
+  const work = tmpDir("eval-n2b-dry");
+  try {
+    // A copy of what the runner reads, so the runs it prepares land in the temp folder, not in eval/runs.
+    for (const e of ["scripts", "pricing", "templates", "examples", "models", "SKILL.md"]) fs.cpSync(path.join(ROOT, e), path.join(work, e), { recursive: true });
+    fs.cpSync(path.join(ROOT, "eval"), path.join(work, "eval"), { recursive: true, filter: (s) => !/eval[\\/]runs[\\/]/.test(s) });
+    const go = (...a) => run(path.join(work, "eval", "run.mjs"), a, { cwd: work });
+    const p1 = go("prepare", "--date", "2026-12-12", "--only", "03", "--subjects", "fable", "--arms", "calculator", "--efforts", "xhigh");
+    const p2 = go("prepare", "--date", "2026-12-13", "--only", "03", "--subjects", "sonnet", "--arms", "calculator", "--efforts", "medium", "--harness", "codex");
+    assert.equal(p1.status, 0, p1.out); assert.equal(p2.status, 0, p2.out);
+    // Neither run starts a model: the first names a program that does not exist, and the dry run still succeeds.
+    const d1 = go("run", "--date", "2026-12-12", "--runner", "cli", "--dry-run", "--command", "claude=C:/none/claude.exe");
+    const d2 = go("run", "--date", "2026-12-13", "--runner", "cli", "--dry-run");
+    assert.equal(d1.status, 0, d1.out); assert.equal(d2.status, 0, d2.out);
+    assert.match(d1.stdout, /03-break-even-continue\.fable-xhigh\.calculator\tclaude\tmodel claude-fable-5-2\teffort xhigh\ttimeout 40 min/);
+    assert.match(d1.stdout, /C:\/none\/claude\.exe -p --model claude-fable-5-2 --output-format json --max-turns 40 .*--effort xhigh/);
+    assert.match(d2.stdout, /03-break-even-continue\.sonnet-openai-medium\.calculator\tcodex\tmodel gpt-6\.1-terra\teffort medium/);
+    assert.match(d2.stdout, /\n {2}codex exec --json --ephemeral .* -m gpt-6\.1-terra -c 'model_reasoning_effort="medium"' -s workspace-write -c 'approval_policy="never"' -o \S+codex-last-message\.txt -\n/);
+    assert.match(d2.stdout, /dry run: 1 command\(s\) planned, none started/);
+    assert.equal(fs.existsSync(path.join(work, "eval", "runs", "2026-12-12", "03-break-even-continue.fable-xhigh.calculator", "usage.json")), false);
+    assert.equal(shellText(["-c", 'a="b c"', "x"]), `-c 'a="b c"' x`);
+  } finally { rm(work); }
 });

@@ -10,8 +10,10 @@
 //   node eval/run.mjs score   --date YYYY-MM-DD
 //
 // Two ways to run the subjects. `run --runner cli` (H3 onwards) drives
-// `claude -p` from each sandbox and writes usage.json from the figures the CLI
-// measures. The `Agent` path (H1 and H2, kept for their comparability) cannot
+// a harness command line (`claude -p` or `codex exec`, one adapter each) from each
+// sandbox and writes usage.json from the figures the harness measures. A subject gets
+// its model only through that command line, with the operator's own login: the runner
+// reads no API key and passes none to the child (childEnv). The `Agent` path (H1 and H2, kept for their comparability) cannot
 // be scripted: the orchestrating session reads each prompt.txt, runs it on a
 // sub-agent of the subject's class and writes usage.json with `usage` between
 // `prepare` and `collect`. Either way the subject writes record.md in its
@@ -33,7 +35,15 @@ import { scoreRun, renderReport } from "./score.mjs";
 import { findModel, modelForClass, roundTo } from "../scripts/dispatch-core.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SUBJECT_CLASSES = ["haiku", "sonnet"];
+// The four classes of the skill (N2b, change C8). The default pair stays haiku and sonnet: a bare `prepare` still makes the H3 set.
+const SUBJECT_CLASSES = ["haiku", "sonnet", "opus", "fable"];
+const DEFAULT_SUBJECTS = ["haiku", "sonnet"];
+// The five steps of the skill's effort scale. The level a harness is given is the row's effort.map for the step, else the step as written.
+export const EFFORT_STEPS = ["low", "medium", "high", "xhigh", "max"];
+// Above this step a run's time limit is doubled (design C3: no model-note factor is data yet, so 2).
+const SLOW_STEPS = ["xhigh", "max"];
+// Each harness runs one family of models with the operator's login; --family names another for a harness that offers it.
+const HARNESS_FAMILY = { claude: "anthropic", codex: "openai" };
 const ARMS = ["calculator", "hand"];
 // dispatch.mjs and every script it imports: a file missing here stops the sandbox's calculator at
 // its first line (F8-1; scripts/eval-score.test.mjs runs the sandbox's own copy).
@@ -99,7 +109,12 @@ const newestTable = (dir) => fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{
  * the call refuses when the skill text or the prompt differs from the manifest's, since
  * one manifest records one text under test. The result's `runs` are this call's own.
  */
-export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot = REPO, runsRoot = path.join(REPO, "eval", "runs"), sandboxRoot = path.join(os.tmpdir(), "sd-eval"), force = false, repeat = 1 }) {
+export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot = REPO, runsRoot = path.join(REPO, "eval", "runs"), sandboxRoot = path.join(os.tmpdir(), "sd-eval"), force = false, repeat = 1, harness = "claude", family = HARNESS_FAMILY[harness], efforts = [null] }) {
+  if (!HARNESSES[harness]) throw new Error(`--harness must be one of ${Object.keys(HARNESSES).join(", ")}, found ${JSON.stringify(harness)}; the agy adapter waits for decision D28`);
+  if (typeof family !== "string" || !/^[a-z0-9]+$/.test(family)) throw new Error(`--family must be a lower-case family name of the price table, found ${JSON.stringify(family)}`);
+  if (!Array.isArray(efforts) || !efforts.length) throw new Error("--efforts must name at least one step");
+  for (const e of efforts) if (e !== null && !EFFORT_STEPS.includes(e)) throw new Error(`effort ${JSON.stringify(e)} must be one of ${EFFORT_STEPS.join(", ")}`);
+  if (new Set(efforts).size !== efforts.length) throw new Error(`--efforts names a step twice: ${efforts.join(", ")}`);
   if (!Number.isInteger(repeat) || repeat < 1) throw new Error(`--repeat must be a whole number of 1 or more, found ${JSON.stringify(repeat)}`);
   if (!isDate(date)) throw new Error(`--date must be YYYY-MM-DD, found ${JSON.stringify(date)}`);
   for (const s of subjects) if (!SUBJECT_CLASSES.includes(s)) throw new Error(`subject ${JSON.stringify(s)} must be one of ${SUBJECT_CLASSES.join(", ")}`);
@@ -119,8 +134,11 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
     const shift = Math.round((Date.parse(date) - Date.parse(sc.today)) / DAY_MS);
     const families = Object.fromEntries(Object.entries(table.families ?? {}).map(([name, f]) => [name, isDate(f?.fetched) ? { ...f, fetched: shiftDays(f.fetched, shift) } : f]));
     const redated = { ...table, table_date: shiftDays(date, -age), families };
-    for (const subject of subjects) for (const arm of arms) for (let rep = 1; rep <= repeat; rep++) {
-      const id = `${sc.id}.${subject}.${arm}${rep > 1 ? `.${rep}` : ""}`;
+    for (const subject of subjects) for (const effort of efforts) for (const arm of arms) for (let rep = 1; rep <= repeat; rep++) {
+      // The cell of a run is its class, its family where that is not anthropic and its effort where one is named, so a run made
+      // before N2b keeps its id: `<scenario>.<subject>.<arm>`, and the nth repeat takes `.n`.
+      const cell = `${subject}${family === "anthropic" ? "" : `-${family}`}${effort ? `-${effort}` : ""}`;
+      const id = `${sc.id}.${cell}.${arm}${rep > 1 ? `.${rep}` : ""}`;
       const runDir = path.join(dayDir, id), sandbox = path.join(sandboxRoot, date, id), skillDir = path.join(sandbox, "skill");
       if (!force && fs.existsSync(path.join(runDir, "record.txt"))) throw new Error(`${runDir} already holds a record; pass --force to prepare it again`);
       fs.rmSync(sandbox, { recursive: true, force: true });
@@ -139,7 +157,7 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
       const prompt = fill(template, { SKILL_DIR: skillDir, RECORD_PATH: recordPath, TODAY: date, BRIEF: brief });
       fs.mkdirSync(runDir, { recursive: true });
       fs.writeFileSync(path.join(runDir, "prompt.txt"), `${prompt}\n`);
-      runs.push({ run: id, scenario: sc.id, subject, arm, sandbox, record: recordPath, prompt: path.join(runDir, "prompt.txt") });
+      runs.push({ run: id, scenario: sc.id, subject, family, harness, effort, arm, sandbox, record: recordPath, prompt: path.join(runDir, "prompt.txt") });
     }
   }
   let commit = "unknown";
@@ -156,10 +174,20 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
     const fresh = new Map(runs.map((r) => [r.run, r]));
     all = [...old.runs.map((r) => fresh.get(r.run) ?? r), ...runs.filter((r) => !old.runs.some((o) => o.run === r.run))];
   }
-  // One line per run, so a diff of two manifests reads run by run.
-  const body = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join("\n");
-  fs.writeFileSync(manifestFile, `{\n${body}\n  "runs": [\n${all.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`);
+  writeManifest(manifestFile, head, all);
   return { runs, manifestFile };
+}
+
+/** One line per run, so a diff of two manifests reads run by run. */
+function writeManifest(file, head, runs) {
+  const body = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join("\n");
+  fs.writeFileSync(file, `{\n${body}\n  "runs": [\n${runs.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`);
+}
+
+/** Merges `patch` into one run's entry of a manifest on disk (the mark "harness_limited" goes there, nowhere else). */
+function patchManifestRun(file, run, patch) {
+  const { runs, ...head } = readJson(file);
+  writeManifest(file, head, runs.map((r) => (r.run === run ? { ...r, ...patch } : r)));
 }
 
 function loadManifest(runsRoot, date) {
@@ -189,9 +217,18 @@ export function recordUsage({ date, entries, models, runsRoot = path.join(REPO, 
   return { written: entries.length };
 }
 
-// ---- The CLI runner ----
+// ---- The harness runner ----
 
-// What every CLI subject runs with. The probe of Stage S4 (eval/README.md, "The CLI runner") found
+// Nothing here reads, builds or forwards an API key (operator, 2026-12-12: no direct transport). A subject gets its model only
+// through a harness command line, and that harness uses the login the operator already has. childEnv gives the child the parent's
+// environment without any variable that could carry a key or point the harness at another route, so a key that sits in the
+// operator's shell reaches no subject; the login files stay where the harness keeps them (CODEX_HOME, CLAUDE_CONFIG_DIR and the
+// home folder pass through).
+const WITHHELD_NAME = /(API_?KEY|AUTH_TOKEN|ACCESS_TOKEN|OAUTH_TOKEN|REFRESH_TOKEN|SECRET|PASSWORD|BEARER|CREDENTIAL|TOKEN$)|^(ANTHROPIC|OPENAI)_|^CLAUDE_CODE_USE_/i;
+export const withheldNames = (env = process.env) => Object.keys(env).filter((k) => WITHHELD_NAME.test(k)).sort();
+export const childEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !WITHHELD_NAME.test(k)));
+
+// What every claude subject runs with. The probe of Stage S4 (eval/README.md, "The CLI runner") found
 // that a default `claude -p` loads the user's installed skills, the installed copy of this skill
 // among them, and the user's hooks. --disable-slash-commands drops the skills and
 // --setting-sources project the user-level settings and hooks; the sandbox sits outside any
@@ -204,6 +241,14 @@ const CLI_ISOLATION = ["--disable-slash-commands", "--setting-sources", "project
 const CALCULATOR_GRANT = ["Bash(node *dispatch.mjs*)", 'Bash(node "*dispatch.mjs"*)', "Bash(cd *)", "Bash(cd * && node *dispatch.mjs*)"];
 export const CLI_TOOLS = { hand: { tools: "Read,Write", allowed: "Read,Write" }, calculator: { tools: "Read,Write,Bash", allowed: ["Read,Write", ...CALCULATOR_GRANT].join(",") } };
 
+// The codex subject. Flags are from `codex exec --help` (codex-cli 0.154.0, read 2026-12-12) and from the live runs of the
+// harness-dispatch skill (H3 of that skill, 2026-11-20) for the --disable names. The user's config, rules and session files stay out
+// (--ignore-user-config, --ignore-rules, --ephemeral); the plugin, app, browser and hook features that add tools outside the sandbox
+// are off. Nothing here is verified against a model call: Stage N3's first codex run is the probe (eval/README.md says what to ask).
+const CODEX_OFF_FEATURES = ["plugins", "apps", "computer_use", "browser_use", "browser_use_external", "in_app_browser", "hooks"];
+const CODEX_ISOLATION = ["--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", ...CODEX_OFF_FEATURES.flatMap((f) => ["--disable", f])];
+const levelOk = (level) => level === null || (typeof level === "string" && /^[a-z0-9_-]+$/.test(level));
+
 /** --autocompact for one subject: "auto" or a whole number of tokens from 100,000 to 1,000,000 (the CLI's range); null leaves the CLI's own choice. */
 function checkAutocompact(value, subject) {
   if (value === undefined || value === null || value === "auto") return value ?? null;
@@ -212,26 +257,36 @@ function checkAutocompact(value, subject) {
   return n;
 }
 
-/** The subject's model id per class: the table in force's row for the class, unless `models` overrides it. */
-function subjectModelIds(pricing, subjects, models = {}) {
-  const ids = {};
-  for (const s of subjects) {
-    ids[s] = models[s] ?? modelForClass(pricing, "anthropic", s)?.id;
-    if (!ids[s]) throw new Error(`no model id for subject class ${s}: the table in force has no ${s} row; pass --models ${s}=<id>`);
-  }
-  return ids;
-}
-
-/** The `claude -p` arguments for one run. The prompt goes in on stdin, so a variadic flag cannot swallow it. */
-export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autocompact = null }) {
+/** The `claude -p` arguments for one run. The prompt goes in on stdin, so a variadic flag cannot swallow it. `effort` is the level the model takes (null: the CLI's default). */
+export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autocompact = null, effort = null }) {
   const grant = CLI_TOOLS[arm];
   if (!grant) throw new Error(`arm ${JSON.stringify(arm)} must be one of ${ARMS.join(", ")}`);
+  if (!levelOk(effort)) throw new Error(`effort ${JSON.stringify(effort)} is not a level name`);
   const args = ["-p", "--model", model, "--output-format", "json", "--max-turns", String(maxTurns), ...CLI_ISOLATION,
     "--tools", grant.tools, "--allowedTools", grant.allowed, "--permission-mode", "dontAsk"];
+  if (effort !== null) args.push("--effort", effort);
   if (maxBudgetUsd !== null) args.push("--max-budget-usd", String(maxBudgetUsd));
   // F5: the CLI gave claude-haiku-5-5 a 200,000-token window behind a baseline of about 150,000, so its session was summarised mid-run.
   // The window is a vendor fact, so no default lives here: the operator names it per subject (--autocompact haiku=<tokens>).
   if (autocompact !== null) args.push("--autocompact", String(checkAutocompact(autocompact, model)));
+  return args;
+}
+
+/**
+ * The `codex exec` arguments for one run: the prompt on stdin (`-`), the sandbox as the working root, and the sandbox mode
+ * `workspace-write`. That mode lets the subject write record.md inside its sandbox and run `node scripts/dispatch.mjs` from it
+ * (the sandbox is the writable root); `approval_policy="never"` because nobody answers a prompt in a headless run. Codex has no
+ * tool grant by name, so the arms differ only in that the calculator arm's sandbox holds scripts/ (prepare copies them for it): the
+ * hand arm's subject still has a shell, which the arm's prompt tells it not to use for the arithmetic. That is a harness limit,
+ * and eval/README.md says so. `effort` is the level the model takes (null: the harness's default). No turn limit, no budget and
+ * no auto-compact window is passed: `codex exec` has no turn limit flag, and its compact setting is not verified.
+ */
+export function codexArgs({ model, arm, effort = null, sandbox, lastMessageFile }) {
+  if (!CLI_TOOLS[arm]) throw new Error(`arm ${JSON.stringify(arm)} must be one of ${ARMS.join(", ")}`);
+  if (!levelOk(effort)) throw new Error(`effort ${JSON.stringify(effort)} is not a level name`);
+  const args = ["exec", "--json", ...CODEX_ISOLATION, "-C", sandbox, "-m", model];
+  if (effort !== null) args.push("-c", `model_reasoning_effort="${effort}"`);
+  args.push("-s", "workspace-write", "-c", 'approval_policy="never"', "-o", lastMessageFile, "-");
   return args;
 }
 
@@ -243,7 +298,7 @@ export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autoco
  * is not applied (the CLI reports per run, not per request); `long_context_possible`
  * flags a run whose average request could have crossed it.
  */
-export function usageFromCli(result, pricing, { requested = null, wallMs = null } = {}) {
+export function usageFromCli(result, pricing, { requested = null, wallMs = null, effort = null, level = null } = {}) {
   const u = result?.usage ?? {};
   const n = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const input = n(u.input_tokens), written = n(u.cache_creation_input_tokens), read = n(u.cache_read_input_tokens), output = n(u.output_tokens);
@@ -260,6 +315,7 @@ export function usageFromCli(result, pricing, { requested = null, wallMs = null 
   const turns = Math.max(1, n(result?.num_turns));
   const threshold = row?.long_context?.threshold_tokens ?? null;
   return {
+    harness: "claude", effort, effort_level: level,
     model, model_source: modelIds.length === 1 ? "reported by claude -p (modelUsage)" : `requested with --model; claude -p reported ${modelIds.length} models`,
     total_tokens: input + written + read + output, tool_uses: null, num_turns: n(result?.num_turns) || null,
     duration_ms: n(result?.duration_ms) || wallMs,
@@ -272,59 +328,205 @@ export function usageFromCli(result, pricing, { requested = null, wallMs = null 
   };
 }
 
-/** Runs one prepared run through the CLI. Resolves { run, ok, usage, error }. `command` is [binary, ...leading args]. */
-function runOneCli({ r, runDir, model, command, args, timeoutMs, pricing }) {
+// The tool-like items of a codex run (item.completed events that are not the model's own words or an error).
+const CODEX_TOOL_ITEMS = new Set(["command_execution", "file_change", "mcp_tool_call", "web_search"]);
+
+/**
+ * usage.json from the JSON Lines `codex exec --json` prints. `turn.completed` carries `usage` { input_tokens, cached_input_tokens,
+ * output_tokens, reasoning_output_tokens } (confirmed in live runs by the harness-dispatch skill's H3, 2026-11-20). Codex counts the
+ * cached tokens inside input_tokens (its own blended total is the uncached input plus the output), so the uncached input is the
+ * difference. A model call is the only proof of that reading: the first codex run of Stage N3 must check it against the run's own
+ * total before any figure is quoted. Codex names no model id and prints no cost, so the model is the one requested and `usd_cli` is
+ * null. The last `turn.completed` is taken (one turn in `exec`); a cache write is not reported, so none is priced.
+ */
+export function usageFromCodex(events, pricing, { requested = null, wallMs = null, effort = null, level = null, exitCode = 0 } = {}) {
+  const n = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const done = events.filter((e) => e?.type === "turn.completed");
+  const u = done.at(-1)?.usage ?? {};
+  const failed = events.find((e) => e?.type === "turn.failed" || e?.type === "error");
+  const input = n(u.input_tokens), cached = Math.min(n(u.cached_input_tokens), input), output = n(u.output_tokens), uncached = input - cached;
+  const row = requested ? findModel(pricing, requested) : null;
+  const rate = (k) => (typeof row?.[k] === "number" ? row[k] : null);
+  const priced = row && ["input", "output", "cache_read"].every((k) => rate(k) !== null) && done.length ? roundTo((uncached * rate("input") + cached * rate("cache_read") + output * rate("output")) * 1e-6, 4) : null;
+  const threshold = row?.long_context?.threshold_tokens ?? null;
+  const error = exitCode !== 0 || failed || !done.length;
+  return {
+    harness: "codex", effort, effort_level: level,
+    model: requested, model_source: "requested with -m; codex exec reports no model id",
+    total_tokens: input + output, tool_uses: events.filter((e) => e?.type === "item.completed" && CODEX_TOOL_ITEMS.has(e.item?.type)).length, num_turns: done.length || null,
+    duration_ms: wallMs,
+    input_tokens: uncached, output_tokens: output, reasoning_output_tokens: n(u.reasoning_output_tokens), cache_creation_input_tokens: 0, cache_creation_1h_input_tokens: 0, cache_creation_5m_input_tokens: 0, cache_read_input_tokens: cached, uncached_input_tokens: uncached,
+    usd_cli: null, cost_basis: null,
+    usd_priced: priced, price_basis: !row ? "model not in the table in force" : priced === null ? "the row lacks input, output or cache_read, or the run has no turn.completed; no figure is guessed" : "table in force, standard rates on the aggregate usage; cached tokens at cache_read, no cache writes reported",
+    long_context_possible: threshold !== null && input > threshold,
+    is_error: error, stop_reason: null, terminal_reason: error ? (failed ? "turn_failed" : "no_turn_completed") : "completed",
+  };
+}
+
+/**
+ * Why a run was cut short by the harness, not by the subject (the mark "harness-limited"; the scorer and the rubric are Stage N2e's):
+ * the turn limit, the time limit, or a compaction of the subject's own session. A claude result says the first in `subtype` or
+ * `terminal_reason`; the compaction rule reads `usage.iterations`, the per-request list the API gives, for an entry of type
+ * "compaction": that shape is the API's, and no run of this repository has had one printed yet (the three Haiku runs of 2026-11-01 had
+ * only `message` entries in the final request), so a compaction may go unmarked until one is seen. A codex stream says a compaction
+ * by an event or item whose type holds "compact" (the same caveat). A timeout is the runner's own.
+ */
+export function limitsOf(harness, parsed, timedOut) {
+  const out = [];
+  if (timedOut) out.push("time limit");
+  if (harness === "claude" && parsed) {
+    if (/max.?turns/i.test(`${parsed.subtype ?? ""} ${parsed.terminal_reason ?? ""}`)) out.push("turn limit");
+    if (Array.isArray(parsed.usage?.iterations) && parsed.usage.iterations.some((i) => i?.type === "compaction")) out.push("compaction");
+  }
+  if (harness === "codex" && Array.isArray(parsed) && parsed.some((e) => /compact/i.test(`${e?.type ?? ""} ${e?.item?.type ?? ""}`))) out.push("compaction");
+  return out;
+}
+
+/** The last line of a claude run's stdout as the result object, or null. */
+function parseClaude({ stdout, code, timedOut, timeoutMs, pricing, requested, wallMs, effort, level }) {
+  const line = stdout.trim().split(/\r?\n/).pop() ?? "";
+  let result = null;
+  try { result = JSON.parse(line); } catch { /* reported below */ }
+  const limits = limitsOf("claude", result, timedOut);
+  if (!result) return { raw: null, usage: null, limits, error: timedOut ? `timed out after ${Math.round(timeoutMs / 60000)} minutes` : `exit ${code}, no JSON result on stdout (see cli-stderr.txt)` };
+  const usage = usageFromCli(result, pricing, { requested, wallMs, effort, level });
+  return { raw: result, usage, limits, error: usage.is_error ? `the CLI reported an error (${usage.terminal_reason ?? usage.stop_reason})` : null };
+}
+
+/** The JSON Lines of a codex run's stdout as usage.json and the events. */
+function parseCodex({ stdout, code, timedOut, timeoutMs, pricing, requested, wallMs, effort, level }) {
+  const events = [];
+  for (const raw of stdout.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith("{")) continue;
+    try { const e = JSON.parse(line); if (e && typeof e === "object") events.push(e); } catch { /* a banner or a cut line */ }
+  }
+  const limits = limitsOf("codex", events, timedOut);
+  if (!events.length) return { raw: null, usage: null, limits, error: timedOut ? `timed out after ${Math.round(timeoutMs / 60000)} minutes` : `exit ${code}, no JSON events on stdout (see cli-stderr.txt)` };
+  const usage = usageFromCodex(events, pricing, { requested, wallMs, effort, level, exitCode: timedOut ? 1 : code });
+  const failed = events.find((e) => e?.type === "turn.failed" || e?.type === "error");
+  const why = failed?.error?.message ?? failed?.message ?? usage.terminal_reason;
+  return { raw: { harness: "codex", exit_code: code, events }, usage, limits, error: usage.is_error ? (timedOut ? `timed out after ${Math.round(timeoutMs / 60000)} minutes` : `codex reported an error (${String(why).slice(0, 200)})`) : null };
+}
+
+/**
+ * One adapter for each harness: the command it starts, the arguments for a run (the isolation flags, the tool grant or sandbox,
+ * the model, the level) and the parser of what it prints. The agy adapter waits for decision D28 (its login).
+ */
+export const HARNESSES = {
+  claude: { binary: "claude", args: (o) => cliArgs(o), parse: parseClaude },
+  codex: { binary: "codex", args: (o) => codexArgs(o), parse: parseCodex },
+};
+
+/** The arguments as one line a person can paste: bare where safe, else in single quotes (PowerShell and POSIX shells read both). */
+export const shellText = (words) => words.map((w) => (/^[A-Za-z0-9_./:=@%+,\\-]+$/.test(w) ? w : `'${w.replace(/'/g, "''")}'`)).join(" ");
+
+/** The limits of a second attempt: the turn limit, the time limit and the budget doubled, and a numbered auto-compact window doubled up to the CLI's top. */
+const doubled = (l) => ({ ...l, maxTurns: l.maxTurns * 2, timeoutMin: l.timeoutMin * 2, maxBudgetUsd: l.maxBudgetUsd === null ? null : l.maxBudgetUsd * 2, autocompact: typeof l.autocompact === "number" ? Math.min(l.autocompact * 2, 1000000) : l.autocompact });
+
+/**
+ * What one run needs to start: its harness, family, model id, the level the model takes for the run's effort step (the row's
+ * effort.map, else the step as written), and its limits. A model id comes from `--models` for the class, else from the price table in
+ * force: the family's row for the class, refused when it is a row of another class (the table's fallback to the next class up would
+ * label a run with the wrong class).
+ */
+function planRun(r, { pricing, models, autocompact, maxTurns, maxBudgetUsd, timeoutMin }) {
+  const harness = r.harness ?? "claude", family = r.family ?? HARNESS_FAMILY[harness] ?? "anthropic", effort = r.effort ?? null;
+  if (!HARNESSES[harness]) throw new Error(`${r.run}: harness ${JSON.stringify(harness)} has no adapter; use ${Object.keys(HARNESSES).join(" or ")}`);
+  let model = models[r.subject];
+  if (!model) {
+    const row = modelForClass(pricing, family, r.subject);
+    if (!row) throw new Error(`no model id for subject class ${r.subject} in family ${family}: the table in force has no ${r.subject} row; pass --models ${r.subject}=<id>`);
+    if (row.class !== r.subject) throw new Error(`family ${family} has no ${r.subject} row in the table in force (the next class up is ${row.id}); pass --models ${r.subject}=<id> to run that one as ${r.subject}`);
+    model = row.id;
+  }
+  const level = effort === null ? null : (findModel(pricing, model)?.effort?.map?.[effort] ?? effort);
+  const ac = autocompact[r.subject] ?? null;
+  if (ac !== null && harness !== "claude") throw new Error(`--autocompact names ${r.subject}, a ${harness} subject; only the claude adapter sets a window`);
+  const limits = { maxTurns, maxBudgetUsd, timeoutMin: timeoutMin * (SLOW_STEPS.includes(effort) ? 2 : 1), autocompact: ac };
+  return { r, harness, family, effort, model, level, limits };
+}
+
+/** Runs one prepared run through its harness. Resolves { run, ok, usage, error, limits }. `command` is [binary, ...leading args]. */
+function runOneCli({ plan, runDir, command, limits, pricing }) {
+  const { r, harness, model, effort, level } = plan;
   const prompt = fs.readFileSync(r.prompt, "utf8");
   const started = Date.now();
+  const timeoutMs = limits.timeoutMin * 60000;
+  const args = HARNESSES[harness].args({ model, arm: r.arm, effort: level, maxTurns: limits.maxTurns, maxBudgetUsd: limits.maxBudgetUsd, autocompact: limits.autocompact, sandbox: r.sandbox, lastMessageFile: path.join(runDir, "codex-last-message.txt") });
   return new Promise((resolve) => {
-    const child = spawn(command[0], [...command.slice(1), ...args], { cwd: r.sandbox, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(command[0], [...command.slice(1), ...args], { cwd: r.sandbox, env: childEnv(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let out = "", err = "", timedOut = false;
     const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
     child.stdout.on("data", (d) => { out += d; });
     child.stderr.on("data", (d) => { err += d; });
-    child.on("error", (e) => { clearTimeout(timer); resolve({ run: r.run, ok: false, error: `could not start ${command[0]}: ${e.message}` }); });
+    child.on("error", (e) => { clearTimeout(timer); resolve({ run: r.run, ok: false, error: `could not start ${command[0]}: ${e.message}`, limits: [] }); });
     child.on("close", (code) => {
       clearTimeout(timer);
       fs.writeFileSync(path.join(runDir, "cli-stderr.txt"), err);
-      const line = out.trim().split(/\r?\n/).pop() ?? "";
-      let result = null;
-      try { result = JSON.parse(line); } catch { /* reported below */ }
-      if (result) fs.writeFileSync(path.join(runDir, "cli-result.json"), `${JSON.stringify(result, null, 2)}\n`);
-      if (!result) return resolve({ run: r.run, ok: false, error: timedOut ? `timed out after ${Math.round(timeoutMs / 60000)} minutes` : `exit ${code}, no JSON result on stdout (see cli-stderr.txt)` });
-      const usage = usageFromCli(result, pricing, { requested: model, wallMs: Date.now() - started });
-      fs.writeFileSync(path.join(runDir, "usage.json"), `${JSON.stringify(usage, null, 2)}\n`);
-      resolve({ run: r.run, ok: !usage.is_error, usage, error: usage.is_error ? `the CLI reported an error (${usage.terminal_reason ?? usage.stop_reason})` : null });
+      const p = HARNESSES[harness].parse({ stdout: out, code, timedOut, timeoutMs, pricing, requested: model, wallMs: Date.now() - started, effort, level });
+      if (p.raw) fs.writeFileSync(path.join(runDir, "cli-result.json"), `${JSON.stringify(p.raw, null, 2)}\n`);
+      if (p.usage) fs.writeFileSync(path.join(runDir, "usage.json"), `${JSON.stringify(p.usage, null, 2)}\n`);
+      resolve({ run: r.run, ok: p.usage ? !p.error : false, usage: p.usage ?? undefined, error: p.error, limits: p.limits });
     });
+    child.stdin.on("error", () => { /* the child ended before it read the prompt; its exit is reported above */ });
     child.stdin.end(prompt);
   });
 }
 
+/** Keeps the files of a first attempt beside the second's, named `.attempt1`. */
+function keepFirstAttempt(runDir) {
+  for (const [from, to] of [["cli-result.json", "cli-result.attempt1.json"], ["cli-stderr.txt", "cli-stderr.attempt1.txt"], ["usage.json", "usage.attempt1.json"]]) {
+    if (fs.existsSync(path.join(runDir, from))) fs.renameSync(path.join(runDir, from), path.join(runDir, to));
+  }
+}
+
 /**
- * Runs the prepared runs of `date` through `claude -p` from each run's sandbox, `concurrency` at a
- * time, and writes usage.json (measured tokens and cost) and cli-result.json beside each prompt.
- * A run whose usage.json exists is skipped unless `force`. Returns { ran, skipped, failed }.
+ * Runs the prepared runs of `date` through each run's harness from its sandbox, `concurrency` at a time, and writes usage.json
+ * (measured tokens and cost) and cli-result.json beside each prompt. A run whose usage.json exists is skipped unless `force`.
+ * A run cut short by the harness (limitsOf) is marked "harness-limited" in its manifest entry and run once more with the limits
+ * doubled; its first attempt's files stay as `.attempt1`. `dryRun` plans every command and starts nothing.
+ * Returns { ran, skipped, failed, limited }, and { plan } with the commands for a dry run.
  */
-export async function runCli({ date, only, force = false, concurrency = 2, maxTurns = 40, maxBudgetUsd = null, timeoutMin = 20, models = {}, autocompact = {}, command = ["claude"], runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, onRun = () => {} }) {
+export async function runCli({ date, only, force = false, concurrency = 2, maxTurns = 40, maxBudgetUsd = null, timeoutMin = 20, models = {}, autocompact = {}, command = null, dryRun = false, runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, onRun = () => {} }) {
   const m = loadManifest(runsRoot, date);
   const pricing = readJson(path.join(repoRoot, "pricing", newestTable(path.join(repoRoot, "pricing"))));
-  const ids = subjectModelIds(pricing, [...new Set(m.runs.map((r) => r.subject))], models);
-  for (const [subject, v] of Object.entries(autocompact)) if (!SUBJECT_CLASSES.includes(subject)) throw new Error(`--autocompact names subject ${JSON.stringify(subject)}; use ${SUBJECT_CLASSES.join(" or ")}`); else checkAutocompact(v, subject);
+  for (const [subject, v] of Object.entries(autocompact)) if (!SUBJECT_CLASSES.includes(subject)) throw new Error(`--autocompact names subject ${JSON.stringify(subject)}; use ${SUBJECT_CLASSES.join(", ")}`); else checkAutocompact(v, subject);
+  const commandFor = (harness) => (Array.isArray(command) ? command : command?.[harness] ?? [HARNESSES[harness].binary]);
   const chosen = m.runs.filter((r) => !only?.length || only.some((o) => r.run === o || r.scenario === o || r.scenario.startsWith(`${o}-`)));
   if (only?.length && !chosen.length) throw new Error(`--only names no prepared run in ${date}: ${only.join(", ")}`);
   const todo = chosen.filter((r) => force || !fs.existsSync(path.join(runsRoot, date, r.run, "usage.json")));
-  const skipped = chosen.length - todo.length, failed = [];
+  const skipped = chosen.length - todo.length, failed = [], limited = [];
+  const plans = todo.map((r) => planRun(r, { pricing, models, autocompact, maxTurns, maxBudgetUsd, timeoutMin }));
+  if (dryRun) {
+    const lines = plans.map((p) => {
+      const runDir = path.join(runsRoot, date, p.r.run);
+      const args = HARNESSES[p.harness].args({ model: p.model, arm: p.r.arm, effort: p.level, maxTurns: p.limits.maxTurns, maxBudgetUsd: p.limits.maxBudgetUsd, autocompact: p.limits.autocompact, sandbox: p.r.sandbox, lastMessageFile: path.join(runDir, "codex-last-message.txt") });
+      return { run: p.r.run, harness: p.harness, family: p.family, model: p.model, effort: p.effort, level: p.level, cwd: p.r.sandbox, stdin: p.r.prompt, timeoutMin: p.limits.timeoutMin, command: [...commandFor(p.harness), ...args] };
+    });
+    return { ran: 0, skipped, failed, limited, plan: lines, withheld: withheldNames() };
+  }
   let next = 0, ran = 0;
   const worker = async () => {
-    while (next < todo.length) {
-      const r = todo[next++];
-      const res = await runOneCli({ r, runDir: path.join(runsRoot, date, r.run), model: ids[r.subject], command, args: cliArgs({ model: ids[r.subject], arm: r.arm, maxTurns, maxBudgetUsd, autocompact: autocompact[r.subject] ?? null }), timeoutMs: timeoutMin * 60000, pricing });
+    while (next < plans.length) {
+      const plan = plans[next++];
+      const runDir = path.join(runsRoot, date, plan.r.run), cmd = commandFor(plan.harness);
+      let res = await runOneCli({ plan, runDir, command: cmd, limits: plan.limits, pricing });
+      if (res.limits?.length) {
+        const retryLimits = doubled(plan.limits);
+        keepFirstAttempt(runDir);
+        const second = await runOneCli({ plan, runDir, command: cmd, limits: retryLimits, pricing });
+        patchManifestRun(path.join(runsRoot, date, "manifest.json"), plan.r.run, { harness_limited: { reasons: res.limits, first_limits: plan.limits, retry_limits: retryLimits, retry_reasons: second.limits ?? [] } });
+        limited.push(plan.r.run);
+        res = { ...second, limited: res.limits };
+      }
       ran += 1;
       if (!res.ok) failed.push({ run: res.run, error: res.error });
       onRun(res);
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, todo.length)) }, worker));
-  return { ran, skipped, failed };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, plans.length)) }, worker));
+  return { ran, skipped, failed, limited };
 }
 
 /** Copies each sandbox's record.md to record.txt. Returns the runs with no record. */
@@ -343,6 +545,10 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
   const pricingName = newestTable(path.join(repoRoot, "pricing"));
   const pricing = readJson(path.join(repoRoot, "pricing", pricingName));
   const scores = [], subjectModels = {}, skipped = [];
+  // The scorer groups by class and arm. A day that holds two harnesses, families or efforts would merge their rows into one, so it is
+  // refused until Stage N2e groups by cell; each cell is prepared under its own --date.
+  const cells = [...new Set(m.runs.filter((r) => fs.existsSync(path.join(runsRoot, date, r.run, "record.txt"))).map((r) => `${r.harness ?? "claude"}/${r.family ?? "anthropic"}/${r.effort ?? "unset"}`))];
+  if (cells.length > 1) throw new Error(`${date} holds runs of ${cells.length} cells (harness/family/effort: ${cells.join(", ")}); the scorer groups by class and arm and would merge them. Prepare each cell under its own --date until Stage N2e groups by cell`);
   for (const r of m.runs) {
     const dir = path.join(runsRoot, date, r.run);
     if (!fs.existsSync(path.join(dir, "record.txt"))) { skipped.push(r.run); continue; }
@@ -359,7 +565,8 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
   const earlier = fs.readdirSync(path.join(repoRoot, "eval")).filter((n) => /^results-\d{4}-\d{2}-\d{2}\.md$/.test(n) && n !== path.basename(resultsFile)).sort().pop();
   const earlierSha = earlier ? fs.readFileSync(path.join(repoRoot, "eval", earlier), "utf8").match(/Subject prompt SHA-256: ([0-9a-f]{64})/)?.[1] : null;
   const promptNote = `Subject prompt SHA-256: ${m.prompt_sha256}; ${earlier ? (earlierSha === m.prompt_sha256 ? `unchanged since ${earlier}` : `changed since ${earlier}`) : "no earlier results file"}. Skill source: ${m.skill_source}, SKILL.md SHA-256 ${m.skill_sha256}`;
-  const text = renderReport({ header: { date, commit: m.commit, tableName: `pricing/${pricingName}`, subjectModels, promptNote }, scores });
+  const [harness, family, effort] = (cells[0] ?? "claude/anthropic/unset").split("/");
+  const text = renderReport({ header: { date, commit: m.commit, tableName: `pricing/${pricingName}`, subjectModels, promptNote, harness, family, effort: effort === "unset" ? null : effort }, scores });
   fs.writeFileSync(resultsFile, text);
   return { scored: scores.length, skipped, resultsFile };
 }
@@ -368,13 +575,13 @@ function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   let v;
   try {
-    v = parseArgs({ args: rest, strict: true, options: { date: { type: "string" }, subjects: { type: "string" }, arms: { type: "string" }, only: { type: "string" }, skill: { type: "string" }, force: { type: "boolean" }, file: { type: "string" }, models: { type: "string" }, repeat: { type: "string" }, runner: { type: "string" }, concurrency: { type: "string" }, "max-turns": { type: "string" }, "max-budget-usd": { type: "string" }, "timeout-min": { type: "string" }, autocompact: { type: "string" } } }).values;
-  } catch (e) { die(`${e.message}; usage: prepare|run|usage|collect|score --date YYYY-MM-DD [--subjects haiku,sonnet] [--arms calculator,hand] [--only 03,04] [--skill <dir>] [--repeat <n>] [--force]`); }
+    v = parseArgs({ args: rest, strict: true, options: { date: { type: "string" }, subjects: { type: "string" }, arms: { type: "string" }, only: { type: "string" }, skill: { type: "string" }, force: { type: "boolean" }, file: { type: "string" }, models: { type: "string" }, repeat: { type: "string" }, runner: { type: "string" }, concurrency: { type: "string" }, "max-turns": { type: "string" }, "max-budget-usd": { type: "string" }, "timeout-min": { type: "string" }, autocompact: { type: "string" }, harness: { type: "string" }, family: { type: "string" }, efforts: { type: "string" }, command: { type: "string" }, "dry-run": { type: "boolean" } } }).values;
+  } catch (e) { die(`${e.message}; usage: prepare|run|usage|collect|score --date YYYY-MM-DD [--subjects haiku,sonnet] [--arms calculator,hand] [--only 03,04] [--skill <dir>] [--repeat <n>] [--harness claude|codex] [--family <name>] [--efforts low,high] [--force] [--dry-run]`); }
   const date = v.date ?? die("--date YYYY-MM-DD is required");
   const list = (s) => (s ? s.split(",").map((x) => x.trim()).filter(Boolean) : undefined);
   try {
     if (cmd === "prepare") {
-      const { runs, manifestFile } = prepare({ date, subjects: list(v.subjects) ?? SUBJECT_CLASSES, arms: list(v.arms) ?? ARMS, only: list(v.only), skillRoot: v.skill ? path.resolve(v.skill) : REPO, force: v.force, repeat: v.repeat === undefined ? 1 : Number(v.repeat) });
+      const { runs, manifestFile } = prepare({ date, subjects: list(v.subjects) ?? DEFAULT_SUBJECTS, arms: list(v.arms) ?? ARMS, only: list(v.only), skillRoot: v.skill ? path.resolve(v.skill) : REPO, force: v.force, repeat: v.repeat === undefined ? 1 : Number(v.repeat), harness: v.harness ?? "claude", family: v.family, efforts: list(v.efforts) ?? [null] });
       for (const r of runs) console.log(`${r.run}\t${r.subject}\t${r.prompt}`);
       console.log(`prepared ${runs.length} run(s); manifest ${manifestFile} now lists ${readJson(manifestFile).runs.length}`);
     } else if (cmd === "run") {
@@ -382,9 +589,20 @@ function main() {
       const num = (x, d) => (x === undefined ? d : Number(x));
       const models = v.models ? Object.fromEntries(list(v.models).map((p) => p.split("="))) : {};
       const autocompact = v.autocompact ? Object.fromEntries(list(v.autocompact).map((p) => p.split("="))) : {};
-      runCli({ date, only: list(v.only), force: v.force, concurrency: num(v.concurrency, 2), maxTurns: num(v["max-turns"], 40), maxBudgetUsd: v["max-budget-usd"] === undefined ? null : Number(v["max-budget-usd"]), timeoutMin: num(v["timeout-min"], 20), models, autocompact,
-        onRun: (res) => console.log(res.ok ? `${res.run}	ok	${res.usage.total_tokens} tokens	${res.usage.usd_priced ?? "n/a"} USD priced	${res.usage.usd_cli ?? "n/a"} USD by the CLI (${res.usage.cost_basis ?? "n/a"})` : `${res.run}	FAILED	${res.error}`) })
-        .then(({ ran, skipped, failed }) => { console.log(`ran ${ran} run(s), skipped ${skipped} with a usage.json; ${failed.length} failed`); if (failed.length) process.exit(1); }).catch((e) => die(e.message));
+      // --command claude=<path>,codex=<path>: the program to start for a harness (the codex program of the Desktop app, say). Give an .exe on Windows.
+      const command = v.command ? Object.fromEntries(list(v.command).map((p) => { const [h, ...rest] = p.split("="); if (!HARNESSES[h] || !rest.length) die(`--command takes harness=<path> with a harness of ${Object.keys(HARNESSES).join(", ")}, found ${JSON.stringify(p)}`); return [h, [rest.join("=")]]; })) : null;
+      const tag = (res) => (res.limited?.length ? `	harness-limited (${res.limited.join(", ")}); run again with the limits doubled` : "");
+      runCli({ date, only: list(v.only), force: v.force, concurrency: num(v.concurrency, 2), maxTurns: num(v["max-turns"], 40), maxBudgetUsd: v["max-budget-usd"] === undefined ? null : Number(v["max-budget-usd"]), timeoutMin: num(v["timeout-min"], 20), models, autocompact, command, dryRun: v["dry-run"],
+        onRun: (res) => console.log(res.ok ? `${res.run}	ok	${res.usage.total_tokens} tokens	${res.usage.usd_priced ?? "n/a"} USD priced	${res.usage.usd_cli ?? "n/a"} USD by the CLI (${res.usage.cost_basis ?? "n/a"})${tag(res)}` : `${res.run}	FAILED	${res.error}${tag(res)}`) })
+        .then(({ ran, skipped, failed, limited, plan, withheld }) => {
+          if (plan) {
+            console.log(`dry run: ${plan.length} command(s) planned, none started, ${skipped} skipped with a usage.json. Each runs from its cwd with the prompt file on stdin.`);
+            for (const p of plan) console.log(`${p.run}\t${p.harness}\tmodel ${p.model}\teffort ${p.effort ?? "default"}${p.level && p.level !== p.effort ? ` as ${p.level}` : ""}\ttimeout ${p.timeoutMin} min\n  cwd   ${p.cwd}\n  stdin ${p.stdin}\n  ${shellText(p.command)}`);
+            console.log(`environment: the child gets this shell's environment without ${withheld.length ? withheld.join(", ") : "any key variable (none is set here)"}; names only, no value is read out`);
+            return;
+          }
+          console.log(`ran ${ran} run(s), skipped ${skipped} with a usage.json; ${failed.length} failed; ${limited.length} harness-limited and run again`); if (failed.length) process.exit(1);
+        }).catch((e) => die(e.message));
     } else if (cmd === "usage") {
       if (!v.file || !v.models) die("usage needs --file <json array> and --models haiku=<id>,sonnet=<id>");
       const models = Object.fromEntries(list(v.models).map((p) => p.split("=")));

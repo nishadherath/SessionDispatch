@@ -228,8 +228,8 @@ subject of the right class, and the scorer writes `eval/results-<date>.md` by
 `rubric.md`. There are two ways to run the subjects.
 
 ```
-node eval/run.mjs prepare --date YYYY-MM-DD --subjects haiku,sonnet --arms calculator,hand [--only 03,04] [--skill <dir>] [--repeat <n>]
-node eval/run.mjs run     --date YYYY-MM-DD --runner cli [--only 03,04] [--force] [--concurrency <n>] [--max-turns <n>] [--max-budget-usd <x>] [--timeout-min <n>] [--models haiku=<id>,sonnet=<id>] [--autocompact haiku=<tokens>,sonnet=<tokens>]
+node eval/run.mjs prepare --date YYYY-MM-DD --subjects haiku,sonnet --arms calculator,hand [--only 03,04] [--skill <dir>] [--repeat <n>] [--harness claude|codex] [--family <name>] [--efforts low,medium,high,xhigh,max]
+node eval/run.mjs run     --date YYYY-MM-DD --runner cli [--only 03,04] [--force] [--dry-run] [--concurrency <n>] [--max-turns <n>] [--max-budget-usd <x>] [--timeout-min <n>] [--models haiku=<id>,sonnet=<id>] [--autocompact haiku=<tokens>,sonnet=<tokens>] [--command claude=<path>,codex=<path>]
 node eval/run.mjs usage   --date YYYY-MM-DD --file <usage.json> --models haiku=<id>,sonnet=<id>
 node eval/run.mjs collect --date YYYY-MM-DD
 node eval/run.mjs score   --date YYYY-MM-DD
@@ -259,7 +259,7 @@ sandbox (outside the repository), with the prompt on stdin, and writes beside
 `cli-stderr.txt` and `usage.json`. A run that already has a `usage.json` is
 skipped unless `--force`; a run whose CLI prints no JSON, times out (20
 minutes by default) or reports an error is listed as failed and exits 1. Model
-ids come from the price table in force (the `haiku` and `sonnet` class rows),
+ids come from the price table in force (the family's row of the subject's class),
 or `--models`. The subject's tools are `Read,Write` in the hand arm and
 `Read,Write,Bash` in the calculator arm, where Bash is limited to `node *dispatch.mjs*`, the quoted-path form `node "*dispatch.mjs"*` and `cd` (alone or before the node command), with
 `--permission-mode dontAsk`. `--autocompact haiku=<tokens>` sets the subject's auto-compact window (100,000 to 1,000,000, or `auto`); it is passed only where named, because the window is a vendor fact and the CLI gave `claude-haiku-5-5` 200,000 behind a baseline of about 150,000 (H3). `usage.json` carries the measured figures:
@@ -274,6 +274,36 @@ or `--models`. The subject's tools are `Read,Write` in the hand arm and
 | `usd_priced` | The same tokens priced from the table in force (input, cache write at the 5-minute or 1-hour figure by the split above, cache read, output); null where 1-hour tokens meet a row with no `cache_write_1h`. **This is the dollar figure to read** |
 | `usd_cli`, `cost_basis` | The CLI's own cost and the basis it states. Not used for budgets or comparison, see below |
 | `long_context_possible` | True when the average request could have crossed the model's long-context threshold (the tier is not applied) |
+
+### Four classes, an effort and a second harness (N2b, change C8 of the capability design)
+
+`prepare` and `run` take the four classes (`haiku`, `sonnet`, `opus`, `fable`; a bare `prepare` still makes the `haiku` and `sonnet` set), one of two harnesses and one effort step for each run. A run's cell is its class, its family and its effort.
+
+| Option | Holds |
+|---|---|
+| `--harness claude\|codex` | The command line that starts the subject. Default `claude`. The `agy` adapter waits for decision D28 (the Antigravity login) and is refused with that message |
+| `--family <name>` | The price-table family the class is read from. Default `anthropic` for `claude`, `openai` for `codex`. The id is the family's row of that class in the table in force; a family with no row of the class is refused (the table's fall-back to the class above would label a run with the wrong class), and `--models <class>=<id>` names one |
+| `--efforts low,medium,high,xhigh,max` | One or more of the five steps of the skill, each once. Each step is prepared as its own run |
+| `--command claude=<path>,codex=<path>` | The program to start for a harness, for a machine with more than one copy (give an `.exe` on Windows; Node does not start a `.cmd`) |
+| `--dry-run` | Prints each command and starts nothing |
+
+- **Names.** A run's id is `<scenario>.<class>[-<family>][-<effort>].<arm>` (and `.n` for the nth repeat). The family shows only when it is not `anthropic` and the effort only when one is named, so a run prepared without these options has the id it had before. The manifest entry holds `family`, `harness` and `effort`; `usage.json` holds `harness`, `effort` (the step) and `effort_level` (what the harness was given).
+- **Level.** The level passed is `effort.map[<step>]` of the model's row in the price table in force (the field comes from Stage N2a); a row without the field gets the step as written, and the harness refuses a name it does not know. A run whose step is above `high` gets twice the time limit (design C3 gives the factor 2 where no model note has one).
+- **One cell for each date.** The scorer groups by class and arm, so `score` refuses a manifest with more than one harness, family or effort until Stage N2e groups by cell. Prepare each cell under its own `--date`.
+- **No key, no login here.** A subject gets its model only through a harness command line with the login the operator already has. The runner reads no API key; it starts each child with the shell's environment minus every variable whose name holds `API_KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `BEARER` or `CREDENTIAL`, or that starts `ANTHROPIC_`, `OPENAI_` or `CLAUDE_CODE_USE_`. The dry run prints the names it withholds, never a value. `scripts/eval-run.test.mjs` pins this.
+
+| Harness | Command | Isolation and grant | Parser |
+|---|---|---|---|
+| `claude` | `claude -p --model <id> --output-format json --max-turns <n> --effort <level> ...` | The flags above (`--disable-slash-commands`, `--setting-sources project`, `--no-session-persistence`), `--tools` and `--allowedTools` by arm, `--permission-mode dontAsk` | The last line of stdout, one JSON object |
+| `codex` | `codex exec --json -m <id> -c model_reasoning_effort="<level>" -s workspace-write ... -` | `--ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules`, the plugin, app, browser and hook features off, `-C <sandbox>`, `approval_policy="never"`. `workspace-write` lets the subject write `record.md` in its sandbox and run `node scripts/dispatch.mjs` from it | JSON Lines: `turn.completed` carries the usage, `item.completed` the tool items |
+
+Two limits of `codex`: it has no tool grant by name, so the hand arm's subject still has a shell (its sandbox holds no `scripts/`, and the prompt says to work by hand), and it has no turn limit, budget or window flag, so only the time limit and a compaction can mark a run (and `--autocompact` for a `codex` subject is refused).
+
+**Harness-limited runs.** A run that stops at the turn limit, hits the time limit or has a compaction is cut short by the harness and not by the procedure. The runner marks its manifest entry (`harness_limited`: the reasons, the limits of the first attempt, the doubled limits of the second and the reasons the second attempt had) and runs it once more with the turn limit, the time limit, the budget and a numbered `--autocompact` window doubled (the window up to 1,000,000). The files of the first attempt stay beside the second's as `cli-result.attempt1.json`, `cli-stderr.attempt1.txt` and `usage.attempt1.json`. The mark is in the manifest only; the scorer and the rubric do not read it yet (Stage N2e). A claude compaction is read from a `compaction` entry in `usage.iterations`, a codex one from an event or item whose type holds `compact`: both are the shapes the vendors document, and no recorded run here has one (the three Haiku runs of H3 print only `message` entries), so a first real compaction may go unmarked.
+
+**Dry run.** `node eval/run.mjs run --date <d> --runner cli --dry-run` plans every run that has no `usage.json` and prints, for each, the run, the harness, the model, the effort (and the level where it differs), the time limit, the working directory, the prompt file that goes on stdin, and the whole command on one line, then the names withheld from the environment. It starts no program and writes no file.
+
+**Not yet checked against a model call** (the first `codex` run of Stage N3 is the probe; decisions D27 and D28 cover the runs and the logins): that the Windows `workspace-write` sandbox lets a subject run `node scripts/dispatch.mjs` and write its record; whether `$CODEX_HOME` skills or an `AGENTS.md` still reach the subject past `--ignore-user-config` (ask the subject which instruction files and skills it loaded, as Stage S4 did for `claude`); that `input_tokens` of a `turn.completed` holds the cached tokens, which `usd_priced` assumes; which model ids the login permits and which `codex` program (the npm copy, `~/.local/bin`, or the Desktop app's) the service accepts for them; and the compaction marks above.
 
 What the dry run and the probe of Stage S4 found (CLI 2.1.289, 2026-10-30):
 

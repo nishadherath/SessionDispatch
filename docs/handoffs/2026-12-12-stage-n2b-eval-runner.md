@@ -2,7 +2,7 @@
 stage: "Stage N2b: the evaluation runner takes four classes, an effort and a second harness (change C8)"
 model: claude-sonnet-5-5
 effort: high
-status: ready
+status: done
 created: 2026-12-12
 from: "Stage N1 (claude-fable-5-2, high)"
 ---
@@ -67,11 +67,13 @@ work is committed by path.
 
 ## Work completed
 - The design, in the commit that holds this file.
+- Stage N2b built, on branch `claude/stage-n2b-eval-runner-9997a9` (not merged, not pushed): `eval/run.mjs` takes the four classes, `--harness claude|codex`, `--family`, `--efforts` (the five steps), `--command` and `--dry-run`; one adapter for each harness (arguments, isolation, grant, parser); the level is the row's `effort.map` for the step, else the step; the time limit doubles above `high`; a run cut short by the harness gets `harness_limited` in its manifest entry and one rerun with the limits doubled; the child environment drops every key variable. `eval/README.md` and `scripts/eval-run.test.mjs` follow; two stand-ins in `scripts/fixtures/` (`fake-claude.mjs` gained the fault modes, `fake-codex.mjs` is new). No existing result file changed.
+- `score` refuses a day with more than one harness, family or effort (the scorer groups by class and arm): Stage N2e removes that guard when it groups by cell.
 
 ## Unresolved questions
 - Which sandbox setting of `codex exec` lets a subject run `node scripts/dispatch.mjs` and write
-  its record in the sandbox copy? You, from `codex exec --help`. If the help does not answer,
-  report it; do not test with a model call.
+  its record in the sandbox copy? The help gives `-s workspace-write` with `-C <sandbox>`; the runner passes both. Whether the Windows
+  sandbox lets `node` run needs a model call: Stage N3's first codex run is the probe (`eval/README.md` lists the five open checks).
 - D28 (operator): the Antigravity login.
 
 ## Exact next action
