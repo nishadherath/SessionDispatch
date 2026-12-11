@@ -400,7 +400,7 @@ function checkModels() {
   try { table = tableFile === null ? null : JSON.parse(fs.readFileSync(tableFile, "utf8")); } catch { /* checkPricing reports it */ }
   for (const n of names) {
     const file = path.join(dir, n);
-    const text = read(file).replace(/\r\n/g, "\n");
+    const text = read(file).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"); // a byte order mark is not content (F10-5)
     const m = text.match(/^---\n([\s\S]*?)\n---/);
     if (!m) { fail(file, "missing YAML front matter (--- model / fetched / sources / effort_start / effort_switch ---)"); continue; }
     const field = (k) => m[1].match(new RegExp(`^${k}:[ \\t]*(\\S.*?)[ \\t]*$`, "m"))?.[1];
@@ -413,13 +413,18 @@ function checkModels() {
     const fetched = field("fetched");
     if (!validDate(fetched)) fail(file, `fetched must be a valid YYYY-MM-DD date, found ${JSON.stringify(fetched ?? null)}; set it to the day the vendor pages were read`);
     else if (fetched > todayIso()) fail(file, `fetched ${fetched} is in the future (today is ${todayIso()}); set it to the day the pages were read`);
-    const sources = [...m[1].matchAll(/^[ \t]+-[ \t]+(\S+)[ \t]*$/gm)].map((x) => x[1]);
+    // The list under "sources:", indented or not (YAML allows both); an item is the first word after the dash.
+    const lines = m[1].split("\n"), at = lines.findIndex((l) => /^sources:[ \t]*$/.test(l));
+    const sources = [];
+    for (let i = at + 1; at >= 0 && i < lines.length && /^[ \t]*-/.test(lines[i]); i++) sources.push(lines[i].replace(/^[ \t]*-[ \t]*/, "").split(/\s/)[0]);
     if (sources.length === 0 || !sources.every((s) => /^https:\/\//.test(s))) fail(file, `sources must list one or more https:// addresses, found ${JSON.stringify(sources)}; name the vendor pages the facts came from`);
     const start = field("effort_start");
-    if (!EFFORTS.has(start)) fail(file, `effort_start must be one of ${[...EFFORTS].join(", ")}, found ${JSON.stringify(start ?? null)}`);
+    if (!EFFORTS.has(start)) fail(file, `effort_start must be one of ${[...EFFORTS].join(", ")}, found ${JSON.stringify(start ?? null)}; set the effort at which a piece on this model starts`);
     const sw = field("effort_switch");
     if (!EFFORT_SWITCHES.has(sw)) fail(file, `effort_switch must be one of ${[...EFFORT_SWITCHES].join(", ")}, found ${JSON.stringify(sw ?? null)}; unmeasured when no probe was run`);
-    for (const h of MODEL_NOTE_HEADINGS) if (!hasLine(text, h)) fail(file, `missing required heading "${h}"`);
+    // A heading counts only outside a code fence (F10-5): an example block that quotes it is not the section.
+    const outsideFences = text.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, "");
+    for (const h of MODEL_NOTE_HEADINGS) if (!hasLine(outsideFences, h)) fail(file, `missing required heading "${h}"; add a line with exactly that text outside any code block`);
     if (text.length > MODEL_NOTE_MAX_CHARS) fail(file, `${text.length} characters, over the limit of ${MODEL_NOTE_MAX_CHARS}; cut ${text.length - MODEL_NOTE_MAX_CHARS} characters, because a note loads on every session that runs on its model`);
   }
 }

@@ -186,3 +186,10 @@ test("under 1h the compaction penalty is priced at the 1-hour write, for the con
     assert.ok(Math.abs(coord.penaltyCompaction - want) < 1e-9, `coordinator at ${ttl}: ${coord.penaltyCompaction}`);
   }
 });
+
+// Stage M6, F10-5: an id that is a property of every object is not a model.
+test("findModel finds a row by its own key only", () => {
+  const table = { families: { fam: { models: { "real-model": { class: "haiku" } } } } };
+  assert.equal(findModel(table, "real-model")?.family, "fam");
+  for (const id of ["constructor", "toString", "__proto__", "hasOwnProperty"]) assert.equal(findModel(table, id), null, id);
+});

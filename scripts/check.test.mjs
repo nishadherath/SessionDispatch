@@ -270,3 +270,46 @@ test("F10-7: an adapter that lists the installed folder without models/ or scrip
     assert.match(r.stdout, /1 finding\(s\)/);
   });
 });
+
+// Stage M6, F10-5: five edge cases of checkModels, each seeded in a tree copy. The shipped note is valid in every one
+// except where the case says so; the first four must leave no finding that names the note, or must name the right rule.
+const NOTE = /claude-fable-5-2\.md/;
+
+test("F10-5: a model id that is a property of every object is not a row of the table", () => {
+  withTree("gate-note-constructor", (tree) => {
+    mutateNote(tree, "model: claude-fable-5-2", "model: constructor");
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /model constructor is not in pricing\/\d{4}-\d{2}-\d{2}\.json/);
+  });
+});
+
+test("F10-5: a sources list with no indent, and a note with a byte order mark, pass", () => {
+  withTree("gate-note-yaml", (tree) => {
+    const file = path.join(tree, "models", "claude-fable-5-2.md");
+    const text = fs.readFileSync(file, "utf8");
+    const flat = text.replace(/^[ \t]+- /gm, "- ");
+    assert.notEqual(flat, text, "the fixture note must have an indented list to flatten");
+    fs.writeFileSync(file, flat);
+    assert.doesNotMatch(runGate(tree, FIXED_DAY).stdout, NOTE, "an unindented sources list is valid YAML");
+    fs.writeFileSync(file, `﻿${flat}`);
+    assert.doesNotMatch(runGate(tree, FIXED_DAY).stdout, NOTE, "a byte order mark is not content");
+  });
+});
+
+test("F10-5: a heading that stands only inside a code fence does not count, and the finding says how to fix it", () => {
+  withTree("gate-note-fence", (tree) => {
+    mutateNote(tree, "## 1. Effort\n", "```\n## 1. Effort\n```\n");
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /claude-fable-5-2\.md: missing required heading "## 1\. Effort"; add a line with exactly that text outside any code block/);
+    assert.match(r.stdout, /1 finding\(s\)/);
+  });
+});
+
+test("F10-5: the effort_start finding says how to fix it", () => {
+  withTree("gate-note-effort-fix", (tree) => {
+    mutateNote(tree, "effort_start: high", "effort_start: ultra");
+    assert.match(runGate(tree, FIXED_DAY).stdout, /found "ultra"; set the effort at which a piece on this model starts/);
+  });
+});
