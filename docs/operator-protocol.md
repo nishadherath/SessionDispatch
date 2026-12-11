@@ -200,6 +200,25 @@ for that session only. The answer is `docs/assessment-2026-12-06.md`.
 >
 > Explain to me using ASD-STE100. Save your analysis in the project for posterity. Link to it from README.md and supersede any previous analysis of the same topics, done in the past. Don't start any of the improvement work yet.
 
+### 1.5 The capability instruction of 2026-12-12, verbatim
+
+Given on 2026-12-12 with a run of the skill. Two parts stand for every
+later session. First, no direct transport: a stage gets a model only
+through a harness (a sub-agent, a session, or a harness command line
+with the operator's own login), and no stage reads or uses an API key
+from the environment, the project or the skill. Second, the skill must
+not limit the model that runs it, for each class, each vendor family and
+each reasoning level. The order of the stages that answers it is
+`docs/assessment-2026-12-12.md`.
+
+> /session-dispatch no direct transport. Ignore any API keys in the environment in the project and in the skill itself.
+>
+> Explain the planned improvements to me using ASD-STE100 prioritized from the biggest bang for the buck to the least and explain your reasoning for the prioritization.
+>
+> I want you to make this the best engineered skill in the world and for each model class (and alternative provider equivalent) and the reasoning level, make sure the skill does not limit the capabilities of the underlying model.
+>
+> You are the best AI engineer in the world. Go do what you do best!
+
 ## 2. Model tiering on this project
 
 The persona's section 3 applies. Prices live in `pricing/<date>.json`,

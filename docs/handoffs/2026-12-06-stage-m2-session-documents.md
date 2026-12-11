@@ -16,6 +16,10 @@ Do not start this stage without the operator's word.
 
 ## Decisions already made
 - The scope is `docs/assessment-2026-12-06.md` section 5, stage M2. Do not widen it.
+- The operator started this stage on 2026-12-12 (protocol section 1.5). No direct transport: use no API key from the environment, the project or the skill.
+- Stage N1 (`claude-fable-5-2`) works in this folder at the same time. It writes only new files: `docs/design-2026-12-12-capability.md` and new files in `docs/handoffs/`. Do not change them. Commit only your own files, by path. Switch no branch.
+- Keep protocol section 1.5 and the fifty-sixth update of `docs/status.md` as they are; the current update stays in `docs/status.md`.
+- The stage order in force is `docs/assessment-2026-12-12.md`. Section 5 of `docs/assessment-2026-12-06.md` still names the false lines.
 - The price table `pricing/2026-12-06.json` is in force. It is stale for all three families from 2026-12-21, so finish before then or expect a refresh first.
 
 ## Files and links that matter
@@ -37,11 +41,11 @@ Do not start this stage without the operator's word.
 Read section 5 of `docs/assessment-2026-12-06.md` and list the false lines it names in the protocol and the README. Then move the old updates of `docs/status.md` to an archive file.
 
 ## Cost projection
-`claude-sonnet-5-5`, medium. Estimate from the ledger (M1 0.934 USD on 20 calls; S6 2.34 USD on 72 calls): 1 to 3 USD, T 40 (estimate, not from the calculator).
+`claude-sonnet-5-5`, medium. Calculator on 2026-12-12 (`node scripts/dispatch.mjs`, table 2026-12-06): T 40 (estimate), F 3,000, O 1,500, B 88,413, R 55,000: 2.83 USD.
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| M2 | 1 to 3 (estimate) | 40 (estimate) | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| M2 | 2.83 | 40 (estimate) | pending | pending | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 20 to 45 minutes of wall clock, of which the tests take about 8. Operator review: about 10 minutes.

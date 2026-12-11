@@ -7,7 +7,14 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-06, fifty-fifth update, by the Stage M1 session (claude-sonnet-5-5, medium).
+Last updated: 2026-12-12, fifty-sixth update, by the coordinating session (claude-fable-5-2, high).
+The operator gave a new instruction (protocol section 1.5): no direct transport, no API key, and the skill must not limit the model for each class, each vendor family and each reasoning level. The operator said: "Go do what you do best!"
+The order of the stages changed. It is now by value for cost: `docs/assessment-2026-12-12.md`. Three stages are new: N1 (the capability design), N2 (build it) and N3 (the proof by evaluation, the old M8).
+Session dispatch ran. Continuing costs 7.82 USD and a fresh session costs 13.44 USD. Guardrail 2 decides: the design is design-heavy and this session was compacted, so the design goes to a fresh session. The record is in `docs/handoffs/2026-12-12-stage-n1-capability-design.md`.
+Two stages start today, in parallel, in the same folder with different files: N1 (claude-fable-5-2, high, 10.23 USD projected) and M2 (claude-sonnet-5-5, medium, 2.83 USD projected). This session coordinates them (6.30 USD projected).
+Gate: `node scripts/check.mjs` exits 0. Copies: 4 copies, 0 files behind. The price table is good until 2026-12-20.
+Decisions D21 to D25 still wait for the operator. M3 waits for D21 and M7 waits for D24.
+The fifty-fifth update, of 2026-12-06, by the Stage M1 session (claude-sonnet-5-5, medium), follows.
 Stage M1 is done. The price table `pricing/2026-12-06.json` holds Anthropic, OpenAI and Google figures read live on 2026-12-06, one sub-agent for each page. Anthropic and OpenAI figures are unchanged. Google changed: `gemini-4-carbon` and `gemini-4-argon` are now 4 / 20 / 0.20 (the introductory prices ended 2026-11-30), and `gemini-4-argon` is deprecated. `gemini-2.5-pro` and `gemini-2.5-flash` are removed because the page no longer lists them. The Anthropic figures equal the installed-only table of 2026-11-27.
 Four tests now run the gate with `--today 2026-12-06`, so a stale table cannot fail them.
 The table is stale for all three families from 2026-12-21. `gemini-3.8-flash` and `gemini-3.6-flash` double on 2027-01-01. The next refresh is due by 2026-12-20.
@@ -134,7 +141,8 @@ The operator asked for status updates in ASD-STE100. This update and later updat
 - `docs/status.md` (this file): work done, work in progress, work to do, decisions.
 - `docs/dispatch/calibration.md`: the cost ledger. It shows the projected cost and the measured cost of each stage.
 - `docs/handoffs/`: one file for each stage. The file of the active stage has the status `ready` or `in-progress`.
-- `docs/assessment-2026-12-06.md`: the analysis in force: deliverables, how it works, assessment, status, the stages M1 to M8 and decisions D21 to D25.
+- `docs/assessment-2026-12-12.md`: the order of the stages in force, by value for cost: M2 to M7 and N1 to N3.
+- `docs/assessment-2026-12-06.md`: the analysis in force for the other questions: deliverables, how it works, assessment, status and decisions D21 to D25.
 - `docs/assessment-2026-11-12.md`: the plan for the Fable 5.2 model note, its stages and decision D17.
 - `models/claude-fable-5-2.md`: the model note. The skill reads it only when a session, a piece or a coordinator runs on `claude-fable-5-2`.
 - `docs/acceptance-2026-11-10-f8.md`: the F8 acceptance of Stage O6, its findings, and the rerun against its thresholds.
@@ -183,7 +191,8 @@ The operator asked for status updates in ASD-STE100. This update and later updat
 
 | Stage | Session | Class, effort | Where | Estimate |
 |---|---|---|---|---|
-| No stage is in progress | | | | |
+| N1: the capability design | started by the coordinating session on 2026-12-12 | fable, high | `docs/handoffs/2026-12-12-stage-n1-capability-design.md` | 10.23 USD, 60 to 90 min |
+| M2: small and true session documents | started by the coordinating session on 2026-12-12 | sonnet, medium | `docs/handoffs/2026-12-06-stage-m2-session-documents.md` | 2.83 USD, 20 to 45 min |
 
 The four installed copies (claude, codex, zcode, opencode) and the Cline rule file were written with
 `node scripts/install.mjs --harness all` on 2026-11-12 in F10, from `main` at `e01c4da`;
@@ -197,17 +206,17 @@ On 2026-11-22 the operator decided the removal. The three files went from the Co
 
 ## To do
 
-From `docs/assessment-2026-12-06.md` section 5. Each cost is an estimate from the ledger, because the calculator refuses the stale table. No stage starts without the operator's word.
+From `docs/assessment-2026-12-12.md` section 2. The order is value for cost, highest first. N1 and M2 are in progress. Costs are estimates; N1 gives the figures for N2 and N3.
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 2 | M2: small and true session documents | sonnet, medium | 1 to 3 USD, 20 to 45 min | M1 |
-| 3 | M3: a refresh that needs no person | sonnet, high; acceptance by opus, high | 5 to 10 USD, 1 to 2 h | D21; complete within 14 days of M1 |
-| 4 | M4: the value report | sonnet, medium; one reading by fable | 3 to 5 USD, about 1 h | M1 |
-| 5 | M5: the public repository | sonnet, medium | 2 to 4 USD, 30 to 60 min | D22, D23 |
-| 6 | M6: the open defects | sonnet, medium | 2 to 3 USD, 30 to 45 min | M5 |
-| 7 | M7: the old history leaves this computer | this session or the operator | less than 0.50 USD, 5 min | D24 |
-| 8 | M8: a wider evaluation | sonnet to run, fable to read | 25 to 40 USD, 2 to 3 h | the result of M4 |
+| 4 | M3: a refresh that needs no person | sonnet, high; acceptance by opus, high | 5 to 10 USD, 1 to 2 h | D21; complete within 14 days of M1 |
+| 5 | N2: build the design of N1 | N1 gives the classes | 8 to 15 USD | N1 |
+| 6 | M4: the value report | sonnet, medium; one reading by fable | 3 to 5 USD, about 1 h | nothing |
+| 7 | M5: the public repository | sonnet, medium | 2 to 4 USD, 30 to 60 min | D22, D23 |
+| 8 | M6: the open defects | sonnet, medium | 2 to 3 USD, 30 to 45 min | M5 |
+| 1 | M7: the old history leaves this computer | this session or the operator | less than 0.50 USD, 5 min | D24 |
+| 9 | N3: the proof by evaluation (the old M8) | N1 gives the classes | 25 to 60 USD | N2 |
 
 The text below is the history of the earlier chains. From `docs/assessment-2026-10-30-f5.md` sections 2 and 6. Costs at API
 list price from `pricing/2026-10-29.json` by one calculator run

@@ -171,6 +171,9 @@ were stale for 12 days before a session saw it.
 
 ## 5. The improvements, in order
 
+**Superseded on 2026-12-12** by `docs/assessment-2026-12-12.md`. This section stays as the record
+of its date.
+
 The table is stale, so the calculator gives no projection. Each cost below is an estimate from
 the measured rows of the ledger for the same class. The first stage makes arithmetic possible
 again.

@@ -15,9 +15,11 @@ the model's confidence.
 
 **Current analysis of the project:**
 [`docs/assessment-2026-12-06.md`](docs/assessment-2026-12-06.md). It
-describes the deliverables, how the parts work, the assessment, the
-status and the improvements in order. It supersedes the earlier
-assessments.
+describes the deliverables, how the parts work, the assessment and the
+status. It supersedes the earlier assessments. The improvements and
+their order are in
+[`docs/assessment-2026-12-12.md`](docs/assessment-2026-12-12.md), by
+value for cost.
 
 ## Layout
 
@@ -143,6 +145,13 @@ They run each script as a child process against a temporary copy, never
 writing into the working tree.
 
 ## Changelog
+
+- 2026-12-12: The order of the improvements by value for cost,
+  `docs/assessment-2026-12-12.md`, in ASD-STE100. It supersedes section 5
+  of the analysis of 2026-12-06. Three stages are new (N1, N2, N3): they
+  answer the operator's instruction that the skill must not limit the
+  model for each class, vendor family and reasoning level (protocol
+  section 1.5). No stage uses an API key. No change to `SKILL.md`.
 
 - 2026-12-06: Price table refresh (`pricing/2026-12-06.json`), Stage M1.
   Anthropic, OpenAI and Google were read live, one sub-agent for each page
