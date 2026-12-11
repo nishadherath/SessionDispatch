@@ -29,6 +29,12 @@ or before delegating, read
 decision record into the handoff.
 ```
 
+## Model and effort
+
+Not verified for any harness. Read the harness's help text for a model flag and a level flag, then
+record the harness, its version and the date in a new adapter file named after it. Where the
+harness cannot set the level, a piece runs at the model's default.
+
 ## Numbers
 
 If the harness reports no usage, estimate from characters (skill step

@@ -29,6 +29,12 @@ context is past 60 percent of the window, or before delegating, read
 Paste its decision record into the handoff.
 ```
 
+## Model and effort
+
+Not verified. No DeepSeek harness command was installed on this machine on 2026-12-12, so no help
+text was read. Check its help for a model flag and a level flag, and record the version and the
+date here.
+
 ## Numbers
 
 The harness's status line, else estimate from characters. DeepSeek

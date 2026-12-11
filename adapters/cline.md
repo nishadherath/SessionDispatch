@@ -37,6 +37,13 @@ to continue this work, read
 Paste its decision record into the handoff file.
 ```
 
+## Model and effort
+
+Read on 2026-12-12 (help text of the `cline` command line 3.0.65 on this machine):
+
+- Command line: `-m <model-id>` and `--thinking <level>`, with `none`, `low`, `medium`, `high` or
+  `xhigh`. The VS Code extension: not verified.
+
 ## Numbers
 
 The context window bar in the task header shows tokens used against

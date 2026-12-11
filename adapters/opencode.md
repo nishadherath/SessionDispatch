@@ -35,6 +35,11 @@ after a compaction, or before delegating to a sub-agent, load the
 the handoff.
 ```
 
+## Model and effort
+
+Not verified. `opencode` was not installed on this machine on 2026-12-12, so no help text was read.
+Check its help for a model flag and a level flag, and record the version and the date here.
+
 ## Numbers
 
 The session header shows the token count and the model. The operator's

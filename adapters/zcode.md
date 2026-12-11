@@ -29,6 +29,11 @@ effort change, after a compaction, or before delegating, run the
 `session-dispatch` skill and paste its record into the handoff.
 ```
 
+## Model and effort
+
+Not verified. `zcode` was not installed on this machine on 2026-12-12, so no help text was read.
+Check its help for a model flag and a level flag, and record the version and the date here.
+
 ## Numbers
 
 Z-Code's status line, else estimate from characters (skill step 1.1).
