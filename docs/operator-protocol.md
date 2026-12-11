@@ -299,8 +299,9 @@ the app updates and record the date here.
   reads its own configuration with `get_session self` and stops on a
   mismatch, naming the value to pick.
 - **Usage is measured, not guessed.** `get_usage self` reports
-  `tokensUsed`, `contextWindow` (1,000,000 here), `autoCompactsAtPercent`
-  (97) and the categories. The baseline before any message was 85,242
+  `tokensUsed`, `contextWindow` (400,000 on this computer on 2026-12-12; it
+  was recorded as 1,000,000 before), `autoCompactsAtPercent` (92; it was
+  recorded as 97 before) and the categories. The baseline before any message was 85,242
   tokens on 2026-10-27 and 86,450 on 2026-10-29 (total less the Messages
   category).
 - **Therefore:** stages suited to a smaller model run as subagents

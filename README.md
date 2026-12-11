@@ -146,6 +146,13 @@ writing into the working tree.
 
 ## Changelog
 
+- 2026-12-12: Stage M2. `docs/status.md` keeps the current update and the
+  work still to do; the older updates, old Done rows, the history of the
+  earlier chains and decisions D8 to D20 are in `docs/status-archive.md`.
+  Protocol section 5 gives the measured context window (400,000 tokens)
+  and compaction point (92 percent) in place of 1,000,000 and 97. No
+  change to `SKILL.md`.
+
 - 2026-12-12: The order of the improvements by value for cost,
   `docs/assessment-2026-12-12.md`, in ASD-STE100. It supersedes section 5
   of the analysis of 2026-12-06. Three stages are new (N1, N2, N3): they

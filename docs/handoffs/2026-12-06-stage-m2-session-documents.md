@@ -2,7 +2,7 @@
 stage: "Stage M2: make the session documents small and true"
 model: claude-sonnet-5-5
 effort: medium
-status: ready
+status: done
 created: 2026-12-06
 from: "the Stage M1 session of 2026-12-06 (claude-sonnet-5-5, medium)"
 ---
@@ -39,6 +39,9 @@ Do not start this stage without the operator's word.
 
 ## Exact next action
 Read section 5 of `docs/assessment-2026-12-06.md` and list the false lines it names in the protocol and the README. Then move the old updates of `docs/status.md` to an archive file.
+
+## Result (2026-12-12)
+Done. `node scripts/check.mjs`: 146 files read, 0 findings. `npm test`: 128 tests, 128 pass, 0 fail (791 s). `node scripts/install.mjs --harness all --check`: 4 copies, 0 files behind. `docs/status.md` 397 to 109 lines; archive in `docs/status-archive.md`. Protocol section 5: window 400,000, compaction 92 percent. README had no false window line; it gained a changelog line.
 
 ## Cost projection
 `claude-sonnet-5-5`, medium. Calculator on 2026-12-12 (`node scripts/dispatch.mjs`, table 2026-12-06): T 40 (estimate), F 3,000, O 1,500, B 88,413, R 55,000: 2.83 USD.
