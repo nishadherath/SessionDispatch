@@ -4,10 +4,11 @@
 // price tables, because the gate recomputes every worked example from the
 // table that example names; staleness is tested through --today instead.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { addNullPrice, copyTree, FIXTURES, rm, run, tmpDir } from "./fixtures/helpers.mjs";
+import { addNullPrice, copyTree, FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 
 const runGate = (tree, args = []) => run(path.join(tree, "scripts", "check.mjs"), args, { cwd: tree });
 
@@ -312,4 +313,42 @@ test("F10-5: the effort_start finding says how to fix it", () => {
     mutateNote(tree, "effort_start: high", "effort_start: ultra");
     assert.match(runGate(tree, FIXED_DAY).stdout, /found "ultra"; set the effort at which a piece on this model starts/);
   });
+});
+
+// Stage M6: package.json carries the version of the newest release tag. A copy has no history, so the test makes one.
+function tagged(tree, tag) {
+  const git = (...a) => { const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...a], { cwd: tree, encoding: "utf8", env: { ...process.env, TZ: "UTC" } }); assert.equal(r.status, 0, r.stderr); };
+  git("init", "-q"); git("add", "-A"); git("commit", "-q", "-m", "fixture"); git("tag", tag);
+}
+
+test("package.json behind the newest tag exits 1 and names the version to set; equal or ahead passes", () => {
+  withTree("gate-version", (tree) => {
+    const file = path.join(tree, "package.json");
+    const setVersion = (v) => fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/"version": "[^"]*"/, `"version": "${v}"`));
+    setVersion("0.1.0");
+    tagged(tree, "v1.2.1");
+    const behind = runGate(tree, FIXED_DAY);
+    assert.equal(behind.status, 1, behind.out);
+    assert.match(behind.stdout, /package\.json: version 0\.1\.0 is behind the newest tag v1\.2\.1; set it to 1\.2\.1/);
+    assert.match(behind.stdout, /1 finding\(s\)/);
+    setVersion("1.2.1");
+    assert.doesNotMatch(runGate(tree, FIXED_DAY).stdout, /package\.json/, "equal to the newest tag");
+    setVersion("1.3.0");
+    assert.doesNotMatch(runGate(tree, FIXED_DAY).stdout, /package\.json/, "ahead of the newest tag: a release in preparation");
+    setVersion("1.10.0");
+    const extra = spawnSync("git", ["tag", "v1.9.0"], { cwd: tree, encoding: "utf8" });
+    assert.equal(extra.status, 0, extra.stderr);
+    assert.doesNotMatch(runGate(tree, FIXED_DAY).stdout, /package\.json/, "1.10.0 is ahead of v1.9.0: versions compare by number, not by text");
+  });
+});
+
+test("the shipped package.json is not behind the newest tag of this repository", () => {
+  const r = spawnSync("git", ["tag", "--list", "v*"], { cwd: ROOT, encoding: "utf8" });
+  const tags = r.status === 0 ? r.stdout.split(/\r?\n/).filter((t) => /^v\d+\.\d+\.\d+$/.test(t)) : [];
+  if (!tags.length) return; // an exported copy has no tags
+  const n = (v) => v.replace(/^v/, "").split(".").map(Number);
+  const newest = tags.sort((a, b) => { const x = n(a), y = n(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; })[0];
+  const v = n(JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version);
+  const t = n(newest);
+  assert.ok(v[0] > t[0] || (v[0] === t[0] && (v[1] > t[1] || (v[1] === t[1] && v[2] >= t[2]))), `package.json is behind ${newest}`);
 });

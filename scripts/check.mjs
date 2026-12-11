@@ -9,7 +9,7 @@
 // or later. Exit codes: 0 green; 2 the table is stale and nothing else is
 // wrong (an expected state after max_age_days, see pricing/README.md); 1 any
 // other finding. Every finding names the file and the fix.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -445,6 +445,24 @@ function checkAdapters() {
   }
 }
 
+// The version in package.json against the newest release tag. It was left at 0.1.0 through four releases. A package version
+// ahead of the newest tag is a release in preparation (commit, then tag), so only a version behind it, or unreadable, is a
+// finding. A tree with no git history or no v-tag (a copy, an installed folder) has nothing to compare and is skipped.
+const semver = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v)) ?? []).slice(1).map(Number);
+const semverCmp = (a, b) => a.reduce((d, x, i) => d || x - b[i], 0);
+function checkVersion() {
+  const file = path.join(ROOT, "package.json");
+  if (!fs.existsSync(file)) return;
+  let tags = [];
+  try { tags = execFileSync("git", ["tag", "--list", "v*"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split(/\r?\n/).filter((t) => semver(t).length === 3); } catch { return; }
+  if (!tags.length) return;
+  const newest = tags.sort((a, b) => semverCmp(semver(b), semver(a)))[0];
+  let version;
+  try { version = JSON.parse(read(file)).version; } catch (e) { fail(file, `not valid JSON (${e.message})`); return; }
+  if (semver(version).length !== 3) fail(file, `version must be MAJOR.MINOR.PATCH, found ${JSON.stringify(version ?? null)}; set it to ${newest.slice(1)}, the newest tag ${newest}`);
+  else if (semverCmp(semver(version), semver(newest)) < 0) fail(file, `version ${version} is behind the newest tag ${newest}; set it to ${newest.slice(1)}`);
+}
+
 function checkHook() {
   const hook = path.join(ROOT, ".claude", "helpers", "operator-protocol.cjs");
   if (!fs.existsSync(hook)) fail(hook, "missing session-start hook (copy from fork_graft)");
@@ -604,7 +622,7 @@ async function checkEval() {
   await Promise.all(pending);
 }
 
-for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkHook, checkPreferences, checkEval, checkProse]) {
+for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkProse]) {
   try { await step(); } catch (e) { fail(step.name, `threw ${e.message}`); }
 }
 
