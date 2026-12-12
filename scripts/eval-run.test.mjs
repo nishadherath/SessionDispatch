@@ -414,12 +414,45 @@ test("C8: usageFromCodex counts the cached tokens inside the input and refuses a
   assert.equal(usageFromCodex(events, table, { requested: "m", exitCode: 1 }).is_error, true);
 });
 
-test("C8: a day that holds two cells is refused by score until N2e groups by cell", () => {
-  const work = tmpDir("eval-n2b-cells");
+test("C8: a day that holds several cells is scored: one summary row for each, a limited run in no rate, the cap scaled above high", () => {
+  const work = tmpDir("eval-n3-cells");
   try {
-    const a = prep(work, { efforts: ["low"] }), b = prep(work, { efforts: ["high"] });
-    for (const r of [...a.runs, ...b.runs]) fs.writeFileSync(path.join(work, "runs", DATE, r.run, "record.txt"), "Session dispatch not run: fixture.\n");
-    assert.throws(() => score({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, resultsFile: path.join(work, "r.md") }), /2 cells.*until Stage N2e/);
+    // A copy of what score reads, with a model note of this test's own whose xhigh row gives a factor of 3 (the notes of the repository give 2 or none).
+    const repo = path.join(work, "repo");
+    for (const e of ["pricing", "templates", "examples", "models"]) fs.cpSync(path.join(ROOT, e), path.join(repo, e), { recursive: true });
+    fs.cpSync(path.join(ROOT, "eval"), path.join(repo, "eval"), { recursive: true, filter: (s) => !/eval[\\/]runs[\\/]/.test(s) });
+    fs.writeFileSync(path.join(repo, "models", "synthetic-3x.md"), "# Model note: synthetic-3x\n\n| Effort and task | O per turn | T | n | Source |\n|---|---|---|---|---|\n| `xhigh`, build | 1,000 | 3 times the plan estimate | 1 | fixture |\n");
+    const o = { repoRoot: repo };
+    const high = prep(work, { ...o, efforts: ["high"] }).runs[0], xhigh = prep(work, { ...o, efforts: ["xhigh"] }).runs[0];
+    const [cut, gone] = prep(work, { ...o, harness: "codex", efforts: ["medium"], repeat: 2 }).runs;
+    const day = path.join(work, "runs", DATE), manifest = path.join(day, "manifest.json");
+    const m = JSON.parse(fs.readFileSync(manifest, "utf8"));
+    for (const r of m.runs) if ([cut.run, gone.run].includes(r.run)) r.harness_limited = { reasons: ["compaction"], first_limits: {}, retry_limits: {}, retry_reasons: [] };
+    fs.writeFileSync(manifest, JSON.stringify(m));
+    // Each run but `gone` leaves a record (a fixture the scorer calls unscorable, which still gets its decision cost) and a usage.json of its own minutes.
+    const usage = { [high.run]: ["claude-sonnet-5-5", 15], [xhigh.run]: ["synthetic-3x", 25], [cut.run]: ["gpt-fixture", 15] };
+    for (const [run, [model, minutes]] of Object.entries(usage)) {
+      fs.writeFileSync(path.join(day, run, "record.txt"), "Session dispatch not run: fixture.\n");
+      fs.writeFileSync(path.join(day, run, "usage.json"), JSON.stringify({ model, duration_ms: minutes * 60000 }));
+    }
+    const resultsFile = path.join(work, "r.md");
+    const res = score({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: repo, resultsFile });
+    assert.deepEqual([res.scored, res.skipped], [3, [gone.run]]);
+    const md = fs.readFileSync(resultsFile, "utf8").split("\n");
+    // One summary row for each of the three cells; the model id of each is in the header, so two cells of one class show their own.
+    const rowOf = (harness, effort) => md.find((l) => l.startsWith(`| sonnet | hand | ${harness} | ${harness === "codex" ? "openai" : "anthropic"} | ${effort} | `));
+    assert.match(rowOf("claude", "high"), /^\| sonnet \| hand \| claude \| anthropic \| high \| 1 \(1 unscorable\) \| 0 \| /);
+    assert.match(rowOf("claude", "xhigh"), /^\| sonnet \| hand \| claude \| anthropic \| xhigh \| 1 \(1 unscorable\) \| 0 \| /);
+    // The limited run with a record and the one with none are in Runs and Limited, and the cell has no run in any rate.
+    assert.match(rowOf("codex", "medium"), /^\| sonnet \| hand \| codex \| openai \| medium \| 2 \(0 unscorable\) \| 2 \| 0\/0 \|/);
+    const cells = md.find((l) => l.startsWith("- Cells: "));
+    for (const want of ["sonnet/claude/anthropic/high/hand (claude-sonnet-5-5)", "sonnet/claude/anthropic/xhigh/hand (synthetic-3x)", "sonnet/codex/openai/medium/hand (gpt-fixture)"]) assert.ok(cells.includes(want), `${want} in ${cells}`);
+    assert.ok(md.includes("- Runs: 4; unscorable: 3; harness-limited (counted apart, in no rate): 2"), md.find((l) => l.startsWith("- Runs: ")));
+    // The cap: 15 minutes at high is over the cap of 10; 25 minutes at xhigh is under the 30 that the model note's factor of 3 gives (the default 2 would give 20).
+    const decide = (r) => JSON.parse(fs.readFileSync(path.join(day, r.run, "score.json"), "utf8")).decide;
+    assert.deepEqual([decide(high).cap_minutes, decide(high).over_cap], [10, true]);
+    assert.deepEqual([decide(xhigh).cap_minutes, decide(xhigh).over_cap], [30, false]);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(day, cut.run, "score.json"), "utf8")).harness_limited.reasons[0], "compaction");
   } finally { rm(work); }
 });
 
