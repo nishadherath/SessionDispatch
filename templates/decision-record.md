@@ -89,7 +89,7 @@ Split (step 2.1): <an option or not, and why>.
 4. Model chosen from the table, not memory: <>
 5. Each needed family's age from its fetched date, and nulls: <>
 6. Acceptance at matrix row 4's class and effort: <>
-7. Decision budget: <record size in tokens against 4,000; minutes against 10>
+7. Decision budget: <record size in tokens against 4,000; minutes against 10, or 10 times the factor of step 0 above `high`>
 8. Class and effort match the harness: <>
 
 ### Adversarial pass
@@ -117,6 +117,15 @@ cost_fresh    =
 Verdict holds: <yes | yes, fragile: flips at <input> of <n> | no, changed
 because <input>, a value inside its stated range or a measurement the
 draft ignored>.
+
+### Outside the formula
+
+Optional (step 5, part 5): leave this heading out when you see no such
+term. For each term: <the term>, <its value and the source (measured,
+or stated by the operator)>, cost_continue <> USD and cost_fresh <> USD
+with it, verdict <changed, by part 4's rule | holds, because the value
+is not a measurement or not stated by the operator, or it crosses no
+line>.
 
 ### Final verdict
 

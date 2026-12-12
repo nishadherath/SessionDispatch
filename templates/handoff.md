@@ -33,6 +33,8 @@ The first command or edit the new session performs. One item.
 ## Cost projection
 Model, assumed turns and context, the arithmetic, the number. API list price.
 
+The projection is for the operator. It is not a limit for you. When the turns pass 2 times T, write one line with the cause and continue, unless an escalation trigger is true.
+
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
 | (name) | (from the calculator) | (T) | pending | pending | `node scripts/session-cost.mjs <transcript>` |
