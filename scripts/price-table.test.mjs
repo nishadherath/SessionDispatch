@@ -147,6 +147,9 @@ test("the gate agrees on 2026-11-18 (0), 2026-11-19 (2) and 2026-11-30 (2)", () 
     copyTree(tree);
     const pdir = path.join(tree, "pricing");
     for (const n of fs.readdirSync(pdir)) if (/^\d{4}-\d{2}-\d{2}\.json$/.test(n) && n > TABLE_FILE) fs.unlinkSync(path.join(pdir, n));
+    // An evaluation scenario that names a table removed above (scenarios 26 to 29 read the table of 2026-12-06) is dated after the day under test: remove it with its table.
+    const sdir = path.join(tree, "eval", "scenarios");
+    for (const n of fs.readdirSync(sdir)) if (n.endsWith(".json") && !fs.existsSync(path.join(tree, ...JSON.parse(fs.readFileSync(path.join(sdir, n), "utf8")).table.split("/")))) fs.unlinkSync(path.join(sdir, n));
     // A model note read after the day under test would be a future date: leave only the notes fetched by 2026-11-18.
     const mdir = path.join(tree, "models");
     for (const n of fs.existsSync(mdir) ? fs.readdirSync(mdir) : []) if (n.endsWith(".md") && (fs.readFileSync(path.join(mdir, n), "utf8").match(/^fetched:\s*(\S+)/m)?.[1] ?? "") > "2026-11-18") fs.unlinkSync(path.join(mdir, n));
