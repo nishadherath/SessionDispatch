@@ -465,9 +465,11 @@ measured failure or an escalation trigger (the persona's section 3.3).
 5. Time to results is the longest serial chain, not the sum. State the
    chain.
 6. Sub-agents in the same session are started by this session with
-   their model and effort set; a fresh session needs the operator to
-   pick the model, so the handoff states the model id and the effort
-   on its first lines.
+   their model and effort set. A fresh session gets them from whoever
+   starts it: where the harness lets a session start one with both set
+   (step 7), at or below this session's own; otherwise, or above that,
+   the operator picks. Either way the handoff states the model id and
+   the effort on its first lines.
 7. The session that writes the briefs starts or proposes every session
    of the chain in its last turns and then ends; it does not stay alive
    to coordinate when its class is above the coordinator row of step
@@ -614,7 +616,7 @@ are to be checked on first use in that harness and corrected here.
 
 | Harness | Context and usage | Compaction point | Cache lifetime ttl | Delegation |
 |---|---|---|---|---|
-| Claude Code (desktop app) | Session usage tool: `tokensUsed`, `contextWindow`, `autoCompactsAtPercent`, categories (verified 2026-10-27) | From the same tool | `1h`: 1,526,208 of 1,526,208 write tokens in five transcripts, 2026-10-29 to 2026-11-10 (measured); `5m` in usage overage. Sub-agents of the `Agent` tool write `5m`: 0 of 402,343 write tokens in four sub-agents, 2026-11-10 (measured) | `Agent` tool with `model` and `effort`; fresh sessions by the app's session tools, model chosen by the operator |
+| Claude Code (desktop app) | Session usage tool: `tokensUsed`, `contextWindow`, `autoCompactsAtPercent`, categories (verified 2026-10-27) | From the same tool | `1h`: 1,526,208 of 1,526,208 write tokens in five transcripts, 2026-10-29 to 2026-11-10 (measured); `5m` in usage overage. Sub-agents of the `Agent` tool write `5m`: 0 of 402,343 write tokens in four sub-agents, 2026-11-10 (measured) | `Agent` tool with `model` and `effort`; a fresh session by the app's session tools (`start_session`) with its model and effort set, at or below this session's own; a higher class or effort is the operator's pick in the model menu (verified 2026-10-29). A session that another session started cannot start sessions |
 | Claude Code (CLI) | `/context` and the status line | Auto-compact announced in the transcript | Unknown: read the transcript's `cache_creation` split; else `5m` and say so | `Agent` tool; new terminal session |
 | Codex | `/status` shows context used | Documented auto-compaction near the window limit; check `/status` | Unknown: `5m` and say so | Sub-agents where the build offers them; otherwise a new thread with the handoff |
 | OpenCode | Token count in the session header | Documented compaction on overflow; check the session header | Unknown: `5m` and say so | Sub-agents by `@` mention or a new session |
