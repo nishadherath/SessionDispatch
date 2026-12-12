@@ -2,6 +2,14 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-12: Stage M3b (findings A7, A9, A10 and A11 of the M3 acceptance).
+  The table rules refuse a `max_age_days` above 14; a value from 1 to 14 stays
+  valid. The pull follows a redirect only to the same host, refuses a body
+  above 1 MiB before it reads it, and removes its temporary file only when
+  it made it. `node scripts/check-pricing.mjs --age` prints the age in days
+  of the oldest priced family, and step 2 of the refresh task compares that
+  number with 7.
+
 - 2026-12-12: Stage N2e. Evaluation scenarios 26 to 29 and a new result for
   scenario 21 (the proofs of C4, C1, C2, C5 and C3). The scorer groups the
   runs by cell, counts harness-limited runs apart, scales the decision cap
