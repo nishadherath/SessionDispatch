@@ -203,6 +203,31 @@ test("a table that cannot be written is exit 6 with the folder named, and --json
   }, { local: [] });
 });
 
+// A11: the temporary file is <table>.tmp-<pid of the run>. The test starts the run, reads its pid
+// from spawn and writes a file of that name in the same tick, before the child has loaded, so the
+// file is one that the run did not make. Before the fix the `finally` removed it.
+test("a file at the temporary name that the run did not make is left alone: exit 6, content kept, no table (A11)", async () => {
+  const { spawn } = await import("node:child_process");
+  const dir = tmpDir("pull-tmp");
+  try {
+    let s;
+    sandbox((made) => { fs.cpSync(made.dir, path.join(dir, "keep"), { recursive: true }); }, { local: [LOCAL] });
+    s = { dir: path.join(dir, "keep") };
+    const remote = path.join(s.dir, "remote");
+    put(remote, REMOTE);
+    const child = spawn(process.execPath, [path.join(s.dir, "scripts", "pricing-pull.mjs"), "--today", TODAY, "--from", remote], { cwd: s.dir, stdio: ["ignore", "pipe", "pipe"] });
+    const stranger = path.join(s.dir, "pricing", `${REMOTE}.json.tmp-${child.pid}`);
+    fs.writeFileSync(stranger, "someone else's file\n");
+    let stderr = "";
+    child.stderr.on("data", (d) => { stderr += d; });
+    const code = await new Promise((ok) => child.on("close", ok));
+    assert.equal(code, 6, stderr);
+    assert.match(stderr, /cannot write .*2026-12-12\.json/);
+    assert.equal(fs.readFileSync(stranger, "utf8"), "someone else's file\n", "a file the run did not make must not be removed");
+    assert.deepEqual(names(path.join(s.dir, "pricing")), [`${LOCAL}.json`, `${REMOTE}.json.tmp-${child.pid}`].sort());
+  } finally { rm(dir); }
+});
+
 test("a newer table with a stale family is written and the staleness is reported on stderr", () => {
   sandbox((s) => {
     put(s.remote, REMOTE, tableText(REMOTE, "2026-11-01"));

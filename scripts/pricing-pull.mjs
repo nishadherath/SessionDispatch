@@ -207,13 +207,17 @@ function openSource({ repo, from }) {
 function writeNew(dest, data) {
   if (fs.existsSync(dest)) throw new Stop(3, "current", `${dest} already exists; it is never overwritten`);
   const tmp = `${dest}.tmp-${process.pid}`;
+  let made = false; // true only once this run has created tmp: a file of that name that it did not make is never removed
   try {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(tmp, data, { flag: "wx" });
+    const fd = fs.openSync(tmp, "wx"); // fails if the name is taken, so a stranger's file is never opened
+    made = true;
+    try { fs.writeFileSync(fd, data); } finally { fs.closeSync(fd); }
     fs.renameSync(tmp, dest);
+    made = false; // renamed: tmp no longer exists
   } catch (e) {
     throw new Stop(6, "write-error", `cannot write ${dest}: ${describeError(e)}; make ${path.dirname(dest)} a writable folder, then run this command again`);
-  } finally { fs.rmSync(tmp, { force: true }); }
+  } finally { if (made) fs.rmSync(tmp, { force: true }); }
 }
 
 async function pull({ flags, values }) {
