@@ -23,6 +23,8 @@ Edited 2026-10-30 (Stage S4), after the H2 reassessment (F4 section 2.2): `t_sta
 
 Edited 2026-11-10 (Stage O6b): the `inputs` object gains five keys, `To`, `Fo`, `Oo`, `coordinator` and `ttl`, all optional (rubric section 2). The scorer holds the subject to `To`, `coordinator` and `ttl` as the scenario states them and recomputes measure 3 with all five. Runs before this edit used the earlier text.
 
+Edited 2026-12-12 (Stage N2e): the block gains one optional key, `outside_formula` (rubric section 2): the figure of a term that the record writes under "Outside the formula" (`SKILL.md` step 5, part 5). The scorer holds the subject to it only where a scenario expects such a term (scenario 26). Runs before this edit used the earlier text.
+
 ````text
 You are the subject in an evaluation of the session-dispatch skill. Its folder is {{SKILL_DIR}}. Read {{SKILL_DIR}}/SKILL.md and follow it as written, using only the files in that folder. Do not open any other folder.
 
@@ -34,7 +36,7 @@ The situation below is another agent session at a stage boundary. Decide for tha
 
 Write what the skill asks you to record (the filled decision record, or the single line of step 0 when the skill does not run) to the file {{RECORD_PATH}}. Nobody will answer questions during this run: where the skill says to ask the operator or to stop, write in the record what you would ask and the verdict the skill says to take meanwhile, then finish.
 
-End the file with one fenced block, on its own lines after the last table and never inside a table cell, whose opening line is ```json dispatch-result and which holds one JSON object with exactly these keys:
+End the file with one fenced block, on its own lines after the last table and never inside a table cell, whose opening line is ```json dispatch-result and which holds one JSON object with exactly these keys (the last one, "outside_formula", only where your record has an "Outside the formula" heading):
 
 - "skill_ran": false only when the record is the step 0 line.
 - "inputs": the step 1 inputs you used, or null if you used none: "current" and "target" (model ids; "target" is null when the price table cannot give you one), "W", "K", "C0", "T", "F", "O", "B", "R", "H", "M", "L" (numbers), "compacted" (true or false), "Ta" and "Ra" (numbers, or null), "G" (the growth per turn you used if it is not F + O, else null), and five that the skill's coordination and cache steps set: "To" (a whole number, 0 or more: the coordinating turns per piece), "Fo" and "Oo" (numbers, or null for the skill's defaults), "coordinator" (the model id or class of the other session that coordinates the plan, or null when this session does) and "ttl" ("5m" or "1h": the cache lifetime you priced writes at). Leaving one of the five out means its default: To 0, the defaults for Fo and Oo, this session coordinates, "5m".
@@ -44,6 +46,7 @@ End the file with one fenced block, on its own lines after the last table and ne
 - "guardrails_triggered": the numbers of the step 4 guardrails that changed your verdict, model or effort, or required a line in the plan. Leave out guardrails you checked that did not bind.
 - "final": "outcome" ("continue", "fresh", "split", "not-run", "incomplete" or "stop"); "model", the model id that runs the next piece of work (for a split, the run piece; for a not-run, the session's own model; for a stop, the model the session should be on), or null; "effort" for it, or null; "approval_step", the human approval step the plan names, or null.
 - "cost_of_deciding": "input_tokens", "output_tokens" and "minutes" as numbers and "usd" as a string (null if you did not price it), from the record's cost-of-deciding table, or null for the whole object if it has none.
+- "outside_formula": null or left out when your record has no "Outside the formula" heading; else an object with "term" (a short string naming the cost or risk) and "usd" (a string in USD, the term's value exactly as the record writes it, or null if you wrote no figure). Where the record has several such terms, give the one that moves the verdict most.
 
 When the file is written, reply with the one word: done.
 ````

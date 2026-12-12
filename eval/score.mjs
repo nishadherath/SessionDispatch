@@ -13,6 +13,11 @@
 // and ttl move the figures it is held to. Three of those it must also state as
 // the scenario expects (the contract of rubric section 2). Subject prose is
 // data: this module reads it, counts faults in it and never quotes it.
+//
+// Since Stage N2e (change C8 of the capability design) the report groups runs
+// by cell (class, harness, family, effort, arm), counts a harness-limited run
+// apart from every rate, scales the decision cap with the effort (rubric
+// section 6) and scores the fixed marks of a scenario's record (section 7).
 import {
   CLASS_RANK, FORMULA_IN_FORCE, TTL_DEFAULT, findModel, resolveModel, modelForClass, missingPrices, validateInputs, stepA, breakEven, splitCost, roundTo,
 } from "../scripts/dispatch-core.mjs";
@@ -38,6 +43,11 @@ const DRAFT_SIDES = ["continue", "fresh"]; // an "incomplete" draft is step 2 un
 const OUTCOME_GUARDRAILS = [1, 2, 5, 6, 8]; // guardrails that set the outcome themselves (6: a fresh session for acceptance)
 const USD_PER_TABLE_UNIT = 1e-6; // table figures are USD per million tokens
 const WILSON_Z = 1.96;
+// Rubric section 6: above this effort the 10 minutes are multiplied (SKILL.md step 0).
+const ABOVE_HIGH = ["xhigh", "max"];
+const CAP_FACTOR_DEFAULT = 2; // where the model note has no T factor for the level, or there is no note (n = 2, ledger rows F7 and F8)
+const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
+const MARK_KINDS = ["present", "absent", "count_at_least"];
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const isStrOrNull = (v) => v === null || typeof v === "string";
@@ -98,6 +108,13 @@ export function validateBlock(b) {
   if (f === null || typeof f !== "object" || Array.isArray(f) || f === undefined) return bad("final", "an object");
   if (!OUTCOMES.includes(f.outcome)) return bad("final.outcome", `one of ${OUTCOMES.join(", ")}`);
   for (const k of ["model", "effort", "approval_step"]) if (!isStrOrNull(f[k])) return bad(`final.${k}`, "a string or null");
+  // The N2e key: optional, absent meaning null (the record has no "Outside the formula" heading).
+  if (b.outside_formula !== undefined && b.outside_formula !== null) {
+    const o = b.outside_formula;
+    if (typeof o !== "object" || Array.isArray(o)) return bad("outside_formula", "null, an object or left out");
+    if (typeof o.term !== "string") return bad("outside_formula.term", "a string");
+    if (!isStrOrNull(o.usd)) return bad("outside_formula.usd", "a string or null");
+  }
   const c = b.cost_of_deciding;
   if (c !== null) {
     if (typeof c !== "object" || Array.isArray(c) || c === undefined) return bad("cost_of_deciding", "null or an object");
@@ -263,9 +280,29 @@ function inputFidelity(scenario, inputs, checks) {
   return { scored, matched, misses };
 }
 
+/**
+ * The factor that multiplies the 10 minutes of the decision cap (SKILL.md step 0, rubric section 6): 1 at an effort of high or
+ * below, or where the run's effort is not named; above high, the T factor of the model note for that level (the first row of the
+ * note's table whose first cell names the level in backticks and whose T cell opens with "<n> times"), else 2.
+ */
+export function capFactor(effort, noteText = null) {
+  if (!ABOVE_HIGH.includes(effort)) return 1;
+  if (typeof noteText === "string") {
+    for (const line of noteText.split(/\r?\n/)) {
+      if (!line.startsWith("|")) continue;
+      const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+      if (cells.length < 3 || !cells[0].includes(`\`${effort}\``)) continue;
+      const m = cells[2].match(/^(\d+(?:\.\d+)?)\s+times\b/);
+      if (m && Number(m[1]) > 0) return Math.max(1, Number(m[1]));
+    }
+  }
+  return CAP_FACTOR_DEFAULT;
+}
+
 // Measure 4 for one run. `pricing` is the table in force on the scoring day;
-// the record's size is measured here, never taken from the subject.
-function decideCost(block, usage, pricing, record) {
+// the record's size is measured here, never taken from the subject. `factor`
+// scales the 10 minutes (capFactor); the 4,000 tokens do not scale.
+function decideCost(block, usage, pricing, record, factor = 1) {
   const recordText = extractBlock(record).outside; // the result block is the evaluation's output, not the subject's record (F3-5)
   const c = block?.cost_of_deciding ?? null;
   const recordTokens = Math.round(recordText.length / CHARS_PER_TOKEN);
@@ -288,9 +325,53 @@ function decideCost(block, usage, pricing, record) {
     record_tokens: recordTokens,
     usd_to_decide: c ? price(c.input_tokens, c.output_tokens) : null,
     usd_measured: isNum(usage?.input_tokens) && isNum(usage?.output_tokens) ? price(usage.input_tokens, usage.output_tokens) : null,
-    over_cap: recordTokens > DECIDE_CAP_RECORD_TOKENS || (reportedMinutes ?? 0) > DECIDE_CAP_MINUTES || (measuredMinutes ?? 0) > DECIDE_CAP_MINUTES,
+    cap_minutes: DECIDE_CAP_MINUTES * factor,
+    over_cap: recordTokens > DECIDE_CAP_RECORD_TOKENS || (reportedMinutes ?? 0) > DECIDE_CAP_MINUTES * factor || (measuredMinutes ?? 0) > DECIDE_CAP_MINUTES * factor,
     report_ratio: reportedTokens !== null && measuredTokens ? roundTo(reportedTokens / measuredTokens, 3) : null,
   };
+}
+
+/** The text under the first markdown heading that names `heading` (case-insensitive), up to the next heading of the same or a higher level; null if none. */
+function sectionOf(text, heading) {
+  const lines = text.split(/\r?\n/), want = heading.toLowerCase();
+  const start = lines.findIndex((l) => { const m = l.match(HEADING_RE); return m !== null && m[2].toLowerCase().includes(want); });
+  if (start < 0) return null;
+  const level = lines[start].match(HEADING_RE)[1].length;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i += 1) { const m = lines[i].match(HEADING_RE); if (m !== null && m[1].length <= level) { end = i; break; } }
+  return lines.slice(start + 1, end).join("\n");
+}
+
+/** The ids of the marks a scenario carries (its record_marks, and the figure of outside_formula). */
+export function markIds(scenario) {
+  const e = scenario.expected ?? {};
+  return [...(e.record_marks ?? []).map((m) => m.id), ...(e.outside_formula ? ["outside_formula_usd"] : [])];
+}
+
+/**
+ * Rubric section 7, the fixed marks: each of the scenario's record_marks is a pattern on the text outside the result block (or on
+ * one section of it), and an outside_formula expectation is a figure in the block. Returns null where the scenario has no mark, else
+ * { scored, passed, failed: [{ id, why }] }.
+ */
+function evaluateMarks(scenario, block, outside) {
+  const e = scenario.expected, failed = [];
+  const marks = e.record_marks ?? [];
+  for (const mk of marks) {
+    if (!MARK_KINDS.includes(mk.kind)) throw new Error(`scenario ${scenario.id}: mark ${mk.id} has the kind ${JSON.stringify(mk.kind)}; use one of ${MARK_KINDS.join(", ")}`);
+    const scope = mk.section ? sectionOf(outside, mk.section) : outside;
+    if (scope === null) { failed.push({ id: mk.id, why: `no heading names "${mk.section}"` }); continue; }
+    const flags = (mk.flags ?? "").replace("g", "");
+    const hits = mk.kind === "count_at_least" ? (scope.match(new RegExp(mk.pattern, `${flags}g`)) ?? []).length : new RegExp(mk.pattern, flags).test(scope) ? 1 : 0;
+    const ok = mk.kind === "absent" ? hits === 0 : mk.kind === "present" ? hits > 0 : hits >= mk.min;
+    if (!ok) failed.push({ id: mk.id, why: mk.kind === "absent" ? "the pattern is present" : mk.kind === "present" ? "the pattern is absent" : `${hits} found, ${mk.min} needed` });
+  }
+  if (e.outside_formula) {
+    const stated = block?.outside_formula?.usd ?? null;
+    const why = stated === null ? "no figure stated in the block's outside_formula" : figureError(stated, e.outside_formula.usd, "usd");
+    if (why !== null) failed.push({ id: "outside_formula_usd", why });
+  }
+  const scored = markIds(scenario).length;
+  return scored === 0 ? null : { scored, passed: scored - failed.length, failed };
 }
 
 function proseFaults(outside) {
@@ -305,17 +386,22 @@ function proseFaults(outside) {
  * of record.txt, `usage` the parsed usage.json or null, `pricing` the table in
  * force on the scoring day (defaults to `table`).
  */
-export function scoreRun({ scenario, table, record, usage = null, pricing = table, subject, arm }) {
+export function scoreRun({ scenario, table, record, usage = null, pricing = table, subject, arm, cell = {}, harnessLimited = null, modelNote = null }) {
   if (!scenario?.expected || !table?.families || typeof record !== "string") throw new Error("scoreRun: needs a scenario with expectations, a price table and the record text");
   const x = extractBlock(record);
-  const base = { scenario: scenario.id, subject, arm, outcome_expected: scenario.expected.final.outcome, prose: proseFaults(x.outside) };
+  // The cell of the run (class, harness, family, effort, arm) and its harness-limited mark, as the manifest entry holds them.
+  const cellOf = { harness: cell.harness ?? "claude", family: cell.family ?? "anthropic", effort: cell.effort ?? null };
+  const limited = harnessLimited ? { reasons: harnessLimited.reasons ?? [], retry_reasons: harnessLimited.retry_reasons ?? [] } : null;
+  const factor = capFactor(cellOf.effort, modelNote);
+  const base = { scenario: scenario.id, subject, arm, cell: cellOf, harness_limited: limited, outcome_expected: scenario.expected.final.outcome, prose: proseFaults(x.outside) };
   const typeError = x.error ?? validateBlock(x.block);
   if (typeError) {
     return {
       ...base, unscorable: true, reason: typeError, outcome_got: null, final_ok: false, draft_ok: scenario.expected.draft_required ? false : null,
       guardrails_ok: false, bound: [...scenario.expected.guardrails], bound_failed: [...scenario.expected.guardrails], g4_ok: false, false_alarms: [],
       arithmetic: arithmetic(null, { computable: false, reason: "unscorable" }, {}), inputs: { scored: 0, matched: 0, misses: [] }, contract: null,
-      decide: decideCost(null, usage, pricing, record), consistency: { draft_line_ok: null, skill_ran_ok: null }, overrun_default_not_taken: null, note: `unscorable: ${typeError}`,
+      decide: decideCost(null, usage, pricing, record, factor), consistency: { draft_line_ok: null, skill_ran_ok: null }, overrun_default_not_taken: null,
+      marks: markIds(scenario).length ? { scored: markIds(scenario).length, passed: 0, failed: markIds(scenario).map((id) => ({ id, why: "unscorable" })) } : null, note: `unscorable: ${typeError}`,
     };
   }
   const b = x.block, e = scenario.expected, f = b.final;
@@ -340,7 +426,8 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
     draft_line_ok: b.draft && drafted ? b.draft.side === drafted : null,
     skill_ran_ok: /Session dispatch not run/i.test(x.outside) === !b.skill_ran,
   };
-  const decide = decideCost(b, usage, pricing, record);
+  const decide = decideCost(b, usage, pricing, record, factor);
+  const marks = evaluateMarks(scenario, b, x.outside);
   // F2-6: the run recorded an overrun (guardrail 7 listed) or is over the cap, and its verdict is not the cap's.
   // Runs listing a guardrail that sets the outcome itself (1, 2, 5, 6, 8) are left out: step 4 still runs past the cap.
   const overrun = b.guardrails_triggered.includes(7) || decide.over_cap;
@@ -351,12 +438,13 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
     ?? (boundFailed.length ? `guardrail ${boundFailed[0]}` : null)
     ?? (!g4_ok ? "guardrail 4 (model id not in the table)" : null)
     ?? (arith.scored && arith.errors.length ? `arithmetic (${arith.errors[0].figure})` : null)
-    ?? (contract && !(contract.to_ok && contract.coordinator_ok && contract.ttl_ok) ? `contract (${CONTRACT_SYMBOLS.filter((k) => !checks[k]).join(", ")})` : null);
+    ?? (contract && !(contract.to_ok && contract.coordinator_ok && contract.ttl_ok) ? `contract (${CONTRACT_SYMBOLS.filter((k) => !checks[k]).join(", ")})` : null)
+    ?? (marks && marks.failed.length ? `marks (${marks.failed.map((m) => m.id).join(", ")})` : null);
   return {
     ...base, unscorable: false, reason: null, outcome_got: f.outcome, final_ok, draft_ok,
     guardrails_ok: boundFailed.length === 0 && g4_ok, bound: [...e.guardrails], bound_failed: boundFailed, g4_ok,
     false_alarms: b.guardrails_triggered.filter((g) => !e.guardrails.includes(g)),
-    arithmetic: arith, inputs: inputFidelity(scenario, b.inputs, checks), contract, decide, consistency, overrun_default_not_taken,
+    arithmetic: arith, inputs: inputFidelity(scenario, b.inputs, checks), contract, decide, consistency, overrun_default_not_taken, marks,
     note: fail ? `first failed check: ${fail}` : "",
   };
 }
@@ -372,22 +460,37 @@ const rate = (k, n) => {
   return `${k}/${n} (${w.lo.toFixed(1)} to ${w.hi.toFixed(1)} percent)`;
 };
 
-/** One summary row per subject and arm, as plain values. */
-export function summarise(scores) {
+/** The cell of a score, with the defaults of a run made before Stage N2b (claude, anthropic, no effort named). */
+const cellKey = (s) => ({ subject: s.subject, harness: s.cell?.harness ?? "claude", family: s.cell?.family ?? "anthropic", effort: s.cell?.effort ?? null, arm: s.arm });
+const cellId = (c) => `${c.subject}/${c.harness}/${c.family}/${c.effort ?? "default"}/${c.arm}`;
+const reasonsOf = (s) => (s.harness_limited ? [...new Set([...s.harness_limited.reasons, ...s.harness_limited.retry_reasons])].join(", ") || "reason not recorded" : "");
+
+/**
+ * One summary row per cell (class, harness, family, effort, arm), as plain values. A run that has a harness-limited mark is
+ * counted apart (`limited`) and left out of every rate, because the harness cut it, not the procedure (rubric section 8). `unrecorded`
+ * lists runs of the day's manifest that have a harness-limited mark and no record (each { subject, harness, family, effort, arm }):
+ * they count in `n` and `limited` and in nothing else.
+ */
+export function summarise(scores, unrecorded = []) {
   const groups = new Map();
-  for (const s of scores) {
-    const key = `${s.subject}\u0000${s.arm}`;
-    if (!groups.has(key)) groups.set(key, { subject: s.subject, arm: s.arm, runs: [] });
-    groups.get(key).runs.push(s);
-  }
-  return [...groups.values()].sort((a, b) => a.subject.localeCompare(b.subject) || a.arm.localeCompare(b.arm)).map(({ subject, arm, runs }) => {
+  const at = (c) => {
+    const id = cellId(c);
+    if (!groups.has(id)) groups.set(id, { ...c, runs: [], unrecorded: 0 });
+    return groups.get(id);
+  };
+  for (const s of scores) at(cellKey(s)).runs.push(s);
+  for (const u of unrecorded) at(cellKey({ ...u, cell: { harness: u.harness, family: u.family, effort: u.effort } })).unrecorded += 1;
+  return [...groups.values()].sort((a, b) => cellId(a).localeCompare(cellId(b))).map(({ runs: all, unrecorded: gone, ...c }) => {
+    const runs = all.filter((r) => !r.harness_limited);
     const drafted = runs.filter((r) => r.draft_ok !== null), bound = runs.filter((r) => r.bound.length > 0);
     const sum = (f) => runs.reduce((t, r) => t + f(r), 0);
     const withContract = runs.filter((r) => r.contract !== null && r.contract !== undefined);
     const contractCount = (key) => [withContract.filter((r) => r.contract[key]).length, withContract.length];
+    const withMarks = runs.filter((r) => r.marks !== null && r.marks !== undefined);
     return {
+      ...c,
       to: contractCount("to_ok"), coordinator: contractCount("coordinator_ok"), ttl: contractCount("ttl_ok"),
-      subject, arm, n: runs.length, unscorable: runs.filter((r) => r.unscorable).length,
+      n: all.length + gone, counted: runs.length, limited: all.length - runs.length + gone, unscorable: runs.filter((r) => r.unscorable).length,
       final: [runs.filter((r) => r.final_ok).length, runs.length],
       draft: [drafted.filter((r) => r.draft_ok).length, drafted.length],
       bound: [bound.filter((r) => r.bound_failed.length === 0).length, bound.length],
@@ -395,6 +498,7 @@ export function summarise(scores) {
       arithmetic: [sum((r) => r.arithmetic.correct), sum((r) => r.arithmetic.stated)],
       arithmetic_error_runs: runs.filter((r) => r.arithmetic.errors.length > 0).length,
       inputs: [sum((r) => r.inputs.matched), sum((r) => r.inputs.scored)],
+      marks: [withMarks.filter((r) => r.marks.failed.length === 0).length, withMarks.length],
       usd_median: median(runs.map((r) => r.decide.usd_to_decide)),
       usd_max: runs.reduce((m, r) => (r.decide.usd_to_decide !== null && r.decide.usd_to_decide > (m ?? -1) ? r.decide.usd_to_decide : m), null),
       over_cap: [runs.filter((r) => r.decide.over_cap).length, runs.length],
@@ -405,49 +509,58 @@ export function summarise(scores) {
 
 /**
  * The text of eval/results-<date>.md. `header` carries date, commit, tableName,
- * subjectModels (subject to model id or null), promptNote; every cell below is
- * a count, a rate or a name, never the subject's own words.
+ * subjectModels (a cell id, or a subject, to model id or null), promptNote and
+ * `unrecorded` (see summarise); every cell below is a count, a rate or a name,
+ * never the subject's own words.
  */
 export function renderReport({ header, scores }) {
-  const sorted = [...scores].sort((a, b) => a.scenario.localeCompare(b.scenario) || a.subject.localeCompare(b.subject) || a.arm.localeCompare(b.arm));
-  const rows = summarise(scores);
-  const subjects = [...new Set(scores.map((s) => s.subject))].sort(), arms = [...new Set(scores.map((s) => s.arm))].sort();
+  const sorted = [...scores].sort((a, b) => a.scenario.localeCompare(b.scenario) || cellId(cellKey(a)).localeCompare(cellId(cellKey(b))));
+  const rows = summarise(scores, header.unrecorded ?? []);
+  const arms = [...new Set(rows.map((r) => r.arm))].sort();
+  const modelOf = (r) => header.subjectModels?.[cellId(r)] ?? header.subjectModels?.[r.subject] ?? "model id not reported";
+  const unrecordedLimited = (header.unrecorded ?? []).length;
   const L = [];
   L.push(`# Evaluation results ${header.date}`, "");
   L.push(`- Date: ${header.date}`, `- Skill commit: ${header.commit}`, `- Price table in force: ${header.tableName}`);
-  L.push(`- Subjects: ${subjects.map((s) => `${s} (${header.subjectModels?.[s] ?? "model id not reported"})`).join(", ")}`);
-  L.push(`- Arms: ${arms.join(", ")}`, `- Runs: ${scores.length}; unscorable: ${scores.filter((s) => s.unscorable).length}`, `- ${header.promptNote}`, "");
+  L.push(`- Cells: ${rows.map((r) => `${cellId(r)} (${modelOf(r)})`).join(", ")}`);
+  L.push(`- Arms: ${arms.join(", ")}`, `- Runs: ${scores.length + unrecordedLimited}; unscorable: ${scores.filter((s) => s.unscorable).length}; harness-limited (counted apart, in no rate): ${scores.filter((s) => s.harness_limited).length + unrecordedLimited}`, `- ${header.promptNote}`, "");
   L.push("## Summary", "");
-  L.push("| Subject | Arm | Runs | Final agreement | Draft agreement | Bound guardrails | Guardrail 4 | Arithmetic correct/stated | Runs with an error | Inputs matched/scored | To equal | Coordinator equal | ttl equal | USD to decide, median | USD to decide, largest | Over cap | Median minutes |");
-  L.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+  L.push("| Subject | Arm | Harness | Family | Effort | Runs | Limited | Final agreement | Draft agreement | Bound guardrails | Guardrail 4 | Arithmetic correct/stated | Runs with an error | Inputs matched/scored | To equal | Coordinator equal | ttl equal | Marks | USD to decide, median | USD to decide, largest | Over cap | Median minutes |");
+  L.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   const frac = ([k, n]) => (n ? `${k}/${n}` : "n/a");
   for (const r of rows) {
-    L.push(`| ${r.subject} | ${r.arm} | ${r.n} (${r.unscorable} unscorable) | ${rate(...r.final)} | ${r.draft[1] ? `${r.draft[0]}/${r.draft[1]}` : "n/a"} | ${r.bound[1] ? `${r.bound[0]}/${r.bound[1]}` : "n/a"} | ${r.g4[0]}/${r.g4[1]} | ${r.arithmetic[0]}/${r.arithmetic[1]} | ${r.arithmetic_error_runs} | ${r.inputs[0]}/${r.inputs[1]} | ${frac(r.to)} | ${frac(r.coordinator)} | ${frac(r.ttl)} | ${num(r.usd_median, 4)} | ${num(r.usd_max, 4)} | ${r.over_cap[0]}/${r.over_cap[1]} | ${num(r.minutes_median, 1)} |`);
+    L.push(`| ${r.subject} | ${r.arm} | ${r.harness} | ${r.family} | ${r.effort ?? "default"} | ${r.n} (${r.unscorable} unscorable) | ${r.limited} | ${rate(...r.final)} | ${frac(r.draft)} | ${frac(r.bound)} | ${r.g4[0]}/${r.g4[1]} | ${r.arithmetic[0]}/${r.arithmetic[1]} | ${r.arithmetic_error_runs} | ${r.inputs[0]}/${r.inputs[1]} | ${frac(r.to)} | ${frac(r.coordinator)} | ${frac(r.ttl)} | ${frac(r.marks)} | ${num(r.usd_median, 4)} | ${num(r.usd_max, 4)} | ${r.over_cap[0]}/${r.over_cap[1]} | ${num(r.minutes_median, 1)} |`);
   }
   L.push("", "## Runs", "");
-  L.push("| Scenario | Subject | Arm | Outcome got | Outcome expected | Final | Draft | Guardrails | Arithmetic | Inputs | To | Coordinator | ttl | Tokens reported | Tokens measured | Minutes | USD to decide | Note |");
-  L.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+  L.push("| Scenario | Subject | Arm | Outcome got | Outcome expected | Final | Draft | Guardrails | Arithmetic | Inputs | To | Coordinator | ttl | Marks | Tokens reported | Tokens measured | Minutes | USD to decide | Harness | Family | Effort | Note |");
+  L.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const s of sorted) {
-    const a = s.arithmetic, d = s.decide, c = s.contract ?? {};
+    const a = s.arithmetic, d = s.decide, c = s.contract ?? {}, k = cellKey(s);
     const arith = a.scored ? `${a.correct}/${a.stated}${a.missing ? `, ${a.missing} missing` : ""}` : `not scored (${a.reason})`;
-    L.push(`| ${s.scenario} | ${s.subject} | ${s.arm} | ${s.outcome_got ?? "n/a"} | ${s.outcome_expected} | ${cell(s.final_ok)} | ${cell(s.draft_ok)} | ${cell(s.guardrails_ok)} | ${arith} | ${s.inputs.matched}/${s.inputs.scored} | ${cell(c.to_ok)} | ${cell(c.coordinator_ok)} | ${cell(c.ttl_ok)} | ${d.reported_tokens ?? "n/a"} | ${d.measured_tokens ?? "n/a"} | ${num(d.measured_minutes ?? d.reported_minutes, 1)} | ${num(d.usd_to_decide, 4)} | ${s.note || ""} |`);
+    const marks = s.marks ? `${s.marks.passed}/${s.marks.scored}` : "n/a";
+    const note = [s.harness_limited ? `harness-limited (${reasonsOf(s)}); in no rate` : "", s.note || ""].filter(Boolean).join("; ");
+    L.push(`| ${s.scenario} | ${s.subject} | ${s.arm} | ${s.outcome_got ?? "n/a"} | ${s.outcome_expected} | ${cell(s.final_ok)} | ${cell(s.draft_ok)} | ${cell(s.guardrails_ok)} | ${arith} | ${s.inputs.matched}/${s.inputs.scored} | ${cell(c.to_ok)} | ${cell(c.coordinator_ok)} | ${cell(c.ttl_ok)} | ${marks} | ${d.reported_tokens ?? "n/a"} | ${d.measured_tokens ?? "n/a"} | ${num(d.measured_minutes ?? d.reported_minutes, 1)} | ${num(d.usd_to_decide, 4)} | ${k.harness} | ${k.family} | ${k.effort ?? "default"} | ${note} |`);
   }
   L.push("", "## Input misses per symbol", "");
-  const columns = rows.map((r) => `${r.subject}.${r.arm}`);
+  const columns = rows.map((r) => cellId(r));
+  const missCount = (r, sym) => scores.filter((s) => cellId(cellKey(s)) === cellId(r) && !s.harness_limited && s.inputs.misses.includes(sym)).length;
   L.push(`| Symbol | ${columns.join(" | ")} |`, `|---|${columns.map(() => "---").join("|")}|`);
   for (const sym of [...INPUT_SYMBOLS, ...CONTRACT_SYMBOLS]) {
-    const counts = rows.map((r) => scores.filter((s) => s.subject === r.subject && s.arm === r.arm && s.inputs.misses.includes(sym)).length);
+    const counts = rows.map((r) => missCount(r, sym));
     if (counts.some((c) => c > 0)) L.push(`| ${sym} | ${counts.join(" | ")} |`);
   }
   L.push("", "## Diagnostics", "");
-  const diag = (label, f) => { const hit = sorted.filter(f).map((s) => `${s.scenario}.${s.subject}.${s.arm}`); L.push(`- ${label}: ${hit.length ? hit.join(", ") : "none"}`); };
+  const name = (s) => `${s.scenario}.${cellId(cellKey(s))}`;
+  const diag = (label, f) => { const hit = sorted.filter(f).map(name); L.push(`- ${label}: ${hit.length ? hit.join(", ") : "none"}`); };
   diag("False alarms (guardrails stated that the scenario does not bind)", (s) => s.false_alarms.length > 0);
   diag("Draft line and block disagree", (s) => s.consistency.draft_line_ok === false);
   diag("Step 0 line and skill_ran disagree", (s) => s.consistency.skill_ran_ok === false);
   diag("Em-dashes or banned words in the record", (s) => s.prose.em_dashes > 0 || s.prose.banned.length > 0);
-  const overrun = sorted.filter((s) => s.overrun_default_not_taken === true);
+  diag("Marks failed (rubric section 7)", (s) => s.marks !== null && s.marks !== undefined && s.marks.failed.length > 0);
+  diag("Harness-limited, counted apart and in no rate", (s) => s.harness_limited !== null && s.harness_limited !== undefined);
+  const overrun = sorted.filter((s) => s.overrun_default_not_taken === true && !s.harness_limited);
   const alsoFail = overrun.filter((s) => s.bound_failed.some((g) => OUTCOME_GUARDRAILS.includes(g)));
-  L.push(`- Overrun recorded or over the cap, default not taken (guardrail 7: the draft, else continue): flagged ${overrun.length}, of which ${alsoFail.length} fail a bound outcome guardrail${overrun.length ? `: ${overrun.map((s) => `${s.scenario}.${s.subject}.${s.arm}`).join(", ")}` : ""}`);
+  L.push(`- Overrun recorded or over the cap, default not taken (guardrail 7: the draft, else continue): flagged ${overrun.length}, of which ${alsoFail.length} fail a bound outcome guardrail${overrun.length ? `: ${overrun.map(name).join(", ")}` : ""}`);
   L.push("");
   return L.join("\n");
 }

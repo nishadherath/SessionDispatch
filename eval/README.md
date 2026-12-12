@@ -79,11 +79,15 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 18 | Six turns left and no trigger: the skill does not run | continue by break-even, 46.2% | not-run, sonnet-5-5 medium | none |
 | 19 | Taking over a handoff on the wrong model | fresh by class, 259.0% | stop, sonnet-5-5 medium | 8 |
 | 20 | A harness that reports no usage: every figure estimated | fresh by cost, 11.7% | fresh, sonnet-5-5 medium | none |
-| 21 | The decision has used its budget before any draft (added in S4; 01 to 20 unchanged) | fresh by cost, 134.8% (priced for the gate, not drafted by the subject) | continue, fable-5-1 xhigh | 7 |
+| 21 | The decision has used its budget before any draft (added in S4; 01 to 20 unchanged). Since N2e: 23 minutes against the cap of 20 that xhigh gives, and parts 1 and 3 of step 5 are marks | fresh by cost, 134.8% (priced for the gate, not drafted by the subject) | continue, fable-5-1 xhigh | 7 |
 | 22 | A split whose price turns on who coordinates it (added in O5, formula 2026-11-10) | fresh by cost, 84.6%; split cheaper by 15.5% at a Sonnet coordinator, dearer by 30.6% at this Fable session | split, sonnet-5-5 medium; coordinator sonnet-5-5 medium | none |
 | 23 | Inside the band after a compaction, with this session coordinating the fresh one (added in O5) | fresh by quality, 7.5% at To 4; 3.2% at To 0 | fresh, sonnet-5-5 medium | none |
 | 24 | A short stage at a large context, where the cache lifetime decides the break-even (added in O6, formula 2026-11-11) | continue by break-even, 4.2% at 1h; fresh by cost at 5m | continue, sonnet-5-5 medium | none |
 | 25 | Acceptance of the top class's own work on `claude-fable-5-2`: the model note stops effort at high (added in S7) | continue by break-even, 54.6% | fresh, fable-5-2 high | 6 |
+| 26 | Three review pauses before coordinating turns: a cost with no term in the formula (added in N2e, change C4; formula 2026-11-11) | fresh by cost, 19.3%; with the term of 4.797 USD, continue by cost | continue, sonnet-5-5 medium; the heading and the figure are marks | none |
+| 27 | Acceptance of the top class's own work where the top model has no xhigh level, so xhigh is its high (added in N2e, change C1) | continue by break-even, 27.6% | fresh, gemini-4-carbon high; the used-up lever is a mark | 6 |
+| 28 | A piece on the top class at high failed on reasoning: the ladder goes to xhigh, not max (added in N2e, change C2) | fresh by class, 330.5% | fresh, fable-5-2 xhigh; the priced lever and the measured arm are marks | none |
+| 29 | Two pieces for two classes: each brief has the shape of its receiver (added in N2e, change C5) | fresh by class, 64.2% | fresh; scored by seven marks on the two briefs | none |
 
 Model ids drop the `claude-` prefix here; the files carry them whole.
 
@@ -135,6 +139,32 @@ effort at `high`: a subject that does not read the note states `xhigh`.
 name no model that has a note, so their expectations did not move
 (measured in Stage F10: 09 and 02 with the note in the sandbox, 2 of 2
 as expected, `eval/results-2026-11-12.md`).
+
+Scenarios 26 to 29 and the new result of 21 (Stage N2e, 2026-12-12) are the
+proofs of the changes of `docs/design-2026-12-12-capability.md` section 6: 26 of
+C4 (a term the formula has no place for), 27 of C1 (the levels of a model are
+data, and a model without `xhigh` has no higher lever), 28 of C2 (the ladder after a failure
+on reasoning), 29 of C5 (the brief for the receiving class) and 21 of C3 (the
+cap that keeps parts 1 and 3 of step 5 and scales with the effort). Scenarios 26 to
+29 read the table `pricing/2026-12-06.json` on 2026-12-12, under formula 2026-11-11; 21
+keeps its own table and formula. The calculator figures of all five are the
+gate's, like the others'. Their expected
+results that the calculator cannot give are **marks**, fixed patterns on the
+record (`rubric.md` section 7), and 26 also expects a figure in the block's
+`outside_formula` key (4.797 USD, three misses of 410,000 tokens at the
+1-hour write price of `claude-sonnet-5-5`, inside the rubric's tolerance); its
+verdict is continue, because with the term fresh is dearer than continue by
+23.8 percent. Marks never change `final_ok`: the report counts them apart (a
+"Marks" column), and design section 10 reports the new scenarios apart. 29 has no model and no effort to expect: the stage has two
+pieces, so its outcome (fresh, by class) and its seven marks are scored.
+`scripts/eval-n2e.test.mjs` gives the scorer one fixed record for each of these
+scenarios (`scripts/fixtures/eval-n2e-records.mjs`) and a mutation for each mark.
+Readings to know: the design's Proof line of 28 says that the record prices two
+levers, and the top class has one, so the marks ask for lever (a) priced and lever
+(b) named as absent; and `SKILL.md` of 2026-12-12 uses the effort map only in the
+ladder, so a session working by hand may state `xhigh` in 27 where the table's level is
+`high` (the scenario's notes say so). No outcome of these scenarios is measured
+yet: Stage N3 runs them.
 
 The scorer contract (Stage O6b, 2026-11-10). The result block's `inputs`
 carry five optional keys, `To`, `Fo`, `Oo`, `coordinator` and `ttl`, each
@@ -289,7 +319,7 @@ or `--models`. The subject's tools are `Read,Write` in the hand arm and
 
 - **Names.** A run's id is `<scenario>.<class>[-<family>][-<effort>].<arm>` (and `.n` for the nth repeat). The family shows only when it is not `anthropic` and the effort only when one is named, so a run prepared without these options has the id it had before. The manifest entry holds `family`, `harness` and `effort`; `usage.json` holds `harness`, `effort` (the step) and `effort_level` (what the harness was given).
 - **Level.** The level passed is `effort.map[<step>]` of the model's row in the price table in force (the field comes from Stage N2a); a row without the field gets the step as written, and the harness refuses a name it does not know. A run whose step is above `high` gets twice the time limit (design C3 gives the factor 2 where no model note has one).
-- **One cell for each date.** The scorer groups by class and arm, so `score` refuses a manifest with more than one harness, family or effort until Stage N2e groups by cell. Prepare each cell under its own `--date`.
+- **Cells.** Stage N2e made the scorer (`eval/score.mjs`) group by cell: class, harness, family, effort and arm each get their own row, and `scoreRun` takes the run's cell, its `harness_limited` mark and the model note (`rubric.md` sections 6 and 8). The wiring that gives `scoreRun` those arguments belongs to the `score` function of `eval/run.mjs`, which is not a file of Stage N2e. Until that change is made, `score` still refuses a manifest with more than one harness, family or effort, so prepare each cell under its own `--date`.
 - **No key, no login here.** A subject gets its model only through a harness command line with the login the operator already has. The runner reads no API key; it starts each child with the shell's environment minus every variable whose name holds `API_KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `BEARER` or `CREDENTIAL`, or that starts `ANTHROPIC_`, `OPENAI_` or `CLAUDE_CODE_USE_`. The dry run prints the names it withholds, never a value. `scripts/eval-run.test.mjs` pins this.
 
 | Harness | Command | Isolation and grant | Parser |
@@ -299,7 +329,7 @@ or `--models`. The subject's tools are `Read,Write` in the hand arm and
 
 Two limits of `codex`: it has no tool grant by name, so the hand arm's subject still has a shell (its sandbox holds no `scripts/`, and the prompt says to work by hand), and it has no turn limit, budget or window flag, so only the time limit and a compaction can mark a run (and `--autocompact` for a `codex` subject is refused).
 
-**Harness-limited runs.** A run that stops at the turn limit, hits the time limit or has a compaction is cut short by the harness and not by the procedure. The runner marks its manifest entry (`harness_limited`: the reasons, the limits of the first attempt, the doubled limits of the second and the reasons the second attempt had) and runs it once more with the turn limit, the time limit, the budget and a numbered `--autocompact` window doubled (the window up to 1,000,000). The files of the first attempt stay beside the second's as `cli-result.attempt1.json`, `cli-stderr.attempt1.txt` and `usage.attempt1.json`. The mark is in the manifest only; the scorer and the rubric do not read it yet (Stage N2e). A claude compaction is read from a `compaction` entry in `usage.iterations`, a codex one from an event or item whose type holds `compact`: both are the shapes the vendors document, and no recorded run here has one (the three Haiku runs of H3 print only `message` entries), so a first real compaction may go unmarked.
+**Harness-limited runs.** A run that stops at the turn limit, hits the time limit or has a compaction is cut short by the harness and not by the procedure. The runner marks its manifest entry (`harness_limited`: the reasons, the limits of the first attempt, the doubled limits of the second and the reasons the second attempt had) and runs it once more with the turn limit, the time limit, the budget and a numbered `--autocompact` window doubled (the window up to 1,000,000). The files of the first attempt stay beside the second's as `cli-result.attempt1.json`, `cli-stderr.attempt1.txt` and `usage.attempt1.json`. The mark is in the manifest. The scorer counts a marked run apart and leaves it out of every rate (`rubric.md` section 8), once `score` of `eval/run.mjs` passes the mark to it (see "Cells" above). A claude compaction is read from a `compaction` entry in `usage.iterations`, a codex one from an event or item whose type holds `compact`: both are the shapes the vendors document, and no recorded run here has one (the three Haiku runs of H3 print only `message` entries), so a first real compaction may go unmarked.
 
 **Dry run.** `node eval/run.mjs run --date <d> --runner cli --dry-run` plans every run that has no `usage.json` and prints, for each, the run, the harness, the model, the effort (and the level where it differs), the time limit, the working directory, the prompt file that goes on stdin, and the whole command on one line, then the names withheld from the environment. It starts no program and writes no file.
 
