@@ -383,12 +383,12 @@ test("C8: a run cut short by the harness is marked harness-limited in its manife
     const again = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [calc] });
     assert.deepEqual(again.limited, [calc]);
     assert.deepEqual([entry(calc).harness_limited.reasons, entry(calc).harness_limited.retry_reasons], [["compaction"], ["compaction"]]);
-    // The time limit: a fractional limit in minutes, so the test waits a second, not twenty minutes.
+    // The time limit: a fractional limit in minutes, so the test waits 6 seconds, not twenty minutes. The retry gets 12 seconds: 3.6 seconds was too short for a child process to start on a loaded machine (1 failure in 227 tests, 2026-12-12).
     process.env.FAKE_CLAUDE_MODE = "hang-once";
-    const slow = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [hand], force: true, timeoutMin: 0.03 });
+    const slow = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [hand], force: true, timeoutMin: 0.1 });
     assert.deepEqual(slow.limited, [hand]);
     assert.deepEqual(entry(hand).harness_limited.reasons, ["time limit"]);
-    assert.equal(entry(hand).harness_limited.retry_limits.timeoutMin, 0.06);
+    assert.equal(entry(hand).harness_limited.retry_limits.timeoutMin, 0.2);
     assert.equal(slow.failed.length, 0);
   } finally { delete process.env.FAKE_CLAUDE_MODE; rm(work); }
 });
