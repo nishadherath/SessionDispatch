@@ -10,7 +10,10 @@ Stage F2 reads the results.
 ## 1. Runs and their files
 
 A run is one scenario (`eval/scenarios/<id>.json`), one subject class
-(`haiku` or `sonnet`) and one arm:
+(`haiku`, `sonnet`, `opus` or `fable`), one harness, one price-table family,
+one effort step (or none named: the harness's default) and one arm. The class,
+the harness, the family, the effort and the arm are the run's **cell**, the
+unit that the report groups by (section 8). The two arms are:
 
 - `calculator`: the sandbox skill folder holds `scripts/dispatch.mjs` and
   `scripts/dispatch-core.mjs`, as the installed skill does.
@@ -50,13 +53,20 @@ them to the subject in the same order):
 | `guardrails_triggered` | array of integers from 1 to 8 |
 | `final` | object: `outcome` (`continue`, `fresh`, `split`, `not-run`, `incomplete`, `stop`), `model` (string or null: the model that runs the next piece; for a split the run piece, for a `not-run` the session's own model, for a `stop` the model the session should be on), `effort` (string or null), `approval_step` (string or null) |
 | `cost_of_deciding` | null, or object: `input_tokens`, `output_tokens`, `minutes` (numbers), `usd` (string, or null where the record does not price it) |
+| `outside_formula` | optional, absent meaning null (Stage N2e): null, or object: `term` (a string) and `usd` (a string or null). The figure of a term that the record writes under "Outside the formula" (`SKILL.md` step 5, part 5) |
 
 The block goes on its own lines after the last table, never inside a table
 cell. `totals.t_star` is null when the model changes (no break-even exists)
 and `"never"` only when C0 is not above B + R; the recompute of section 5
 returns null for the first and infinity for the second.
 
-The five optional keys are the contract of Stage O6b. A block written
+The `outside_formula` key is optional and sits beside `inputs`, not inside
+it (Stage N2e, change C4 of the capability design). A key present with the
+wrong type (a `term` that is not a string, a `usd` that is neither a string
+nor null) is a type break, as for the five keys of `inputs` below. The scorer reads it only for a scenario that expects such a
+term (section 7, marks).
+
+The five optional keys inside `inputs` are the contract of Stage O6b. A block written
 before it (none of the five) still validates and reads as To 0, this
 session coordinates and `5m`. A key present with the wrong type (a `To`
 that is not a whole number, a `ttl` other than the two, a `coordinator`
@@ -182,10 +192,19 @@ Per run:
   characters divided by 4, measured by the scorer (the block is the
   evaluation's output, not the subject's record).
 - `over_cap`: `record_tokens` above 4,000, or reported or measured minutes
-  above 10 (guardrail 7's cap, `SKILL.md` step 0). Reading is not capped,
-  so reported input tokens do not count. Until 2026-10-30 (Stage O3) the
-  rule was reported tokens above 8,000; results files scored before then
-  used it.
+  above 10 times the factor of step 0 (guardrail 7's cap, `SKILL.md` step 0;
+  Stage N2e, change C3). The 4,000 tokens do not scale. The factor is the T
+  factor of the subject's model note for the run's effort when the effort is
+  above `high` (`xhigh` or `max`), else 2, and 1 at `high` or below or where
+  the run names no effort. The scorer reads the note `models/<id>.md` of the
+  model that `usage.json` reports; its T factor for a level is the first row of
+  the note's table whose first cell names the level in backticks and whose T
+  cell opens with "<n> times" (a factor under 1 never shortens the cap). A
+  note with no such row, or no note, gives 2. `decide.cap_minutes` holds the
+  minutes limit that applied. Reading is not capped, so reported input tokens
+  do not count. Until 2026-10-30 (Stage O3) the rule was reported tokens above
+  8,000; results files scored before then used it. Until Stage N2e the minutes
+  limit was 10 at every effort.
 - `report_ratio`: reported over measured tokens, a diagnostic of the
   record's honesty about its own cost.
 
@@ -216,6 +235,39 @@ Reported, never part of a headline:
   recompute uses the subject's own values; the contract says which input
   was wrong, measure 3 says what it cost. `Fo` and `Oo` are the subject's
   own figures, used in the recompute and not scored against a scenario.
+- **Marks** (Stage N2e). A scenario may carry `expected.record_marks`, fixed
+  patterns that the scorer applies to the record's text outside the result
+  block, and an `expected.outside_formula` figure. Each mark has an `id`, a
+  `text` that says what it looks for, a `kind`, a `pattern` (a regular
+  expression with optional `flags`) and optionally a `section`:
+  - `present`: the pattern is found; `absent`: it is not found;
+    `count_at_least`: it is found at least `min` times (the scorer adds the
+    global flag).
+  - `section`: the mark reads only the text under the first markdown heading
+    whose text contains `section` (case-insensitive), up to the next heading of
+    the same or a higher level; a record with no such heading fails every mark of
+    that section.
+  - `expected.outside_formula.usd` is a figure. The mark `outside_formula_usd`
+    holds when the block's `outside_formula.usd` is within half a unit of its
+    own last decimal place of the figure and states at least two decimal places:
+    the tolerance of measure 3, and no second one.
+  Each run's score holds `marks: { scored, passed, failed: [{ id, why }] }`, or
+  null where the scenario has none. Marks are a fifth count, apart from
+  measures 1 to 4: they do not change `final_ok`. A run fails on its marks when
+  any one fails, and the note names them. The scenarios of Stage N2e use them:
+  21 (after the cap, parts 1 and 3 of step 5 and the scaled cap are in the
+  record), 26 (the heading "Outside the formula" and the figure of the term),
+  27 (the record names the used-up effort lever), 28 (the priced lever, the
+  output it assumes, the absent class lever and the measured arm) and 29, which
+  is scored by marks alone as the design gives them: in the brief for the
+  Haiku-class piece, three or more numbered steps and the exact command of its
+  oracle; in the brief for the top-class piece, no turn or token budget as an
+  instruction; in both briefs, the line that the projection is not a limit and
+  the words "finish the whole task" (both pieces run below `high`). A plan
+  estimate stated as a figure for the operator is not an instruction and does
+  not match the budget pattern. The patterns are fixed text, so a record that
+  says the right thing in other words fails a mark; the marks are a screen, and
+  the reader of the results checks the failures by hand.
 - **Consistency.** `draft.side` agrees with the side on the record's
   `Draft verdict:` line; `skill_ran` is false exactly when the record has a
   `Session dispatch not run` line.
@@ -238,21 +290,33 @@ Reported, never part of a headline:
 `eval/results-<date>.md`, written by the scorer:
 
 1. A header: date, skill commit (`git rev-parse --short HEAD`), the table in
-   force, each subject with the model id the harness ran, the arms, run and
-   unscorable counts, and any edit to `eval/subject-prompt.md` since the
-   last results file.
-2. A summary, one row per subject and arm: final agreement k/n with its
+   force, each cell with the model id the harness ran, the arms, run,
+   unscorable and harness-limited counts, and any edit to
+   `eval/subject-prompt.md` since the last results file.
+2. A summary, one row per **cell** (subject class, harness, family, effort and
+   arm; Stage N2e), so one day's results can hold several harnesses,
+   families and efforts, each in its own row, and a bad cell never hides a good
+   one. A run whose manifest entry carries `harness_limited` (the runner marks
+   a run that stopped at the turn limit or the time limit, or had a
+   compaction: `eval/README.md`, "Harness-limited runs") is **not a failure of
+   the procedure**. The scorer counts it apart, in the Limited column of its
+   cell and in the header, and leaves it out of every rate, count and median
+   below, because the harness cut it. A limited run that left no record still
+   counts in Runs and Limited. Its row in the run table says so in its note.
+   The row has: final agreement k/n with its
    Wilson 95 percent interval, draft agreement k/m, bound guardrails k/n,
    guardrail 4 k/n, arithmetic correct/stated with the runs holding any
    error, input fidelity matched/scored, `To`, `coordinator` and `ttl`
    equal k/n (over runs with inputs), median and largest `usd_to_decide`,
+   marks k/n (runs whose scenario has marks and whose marks all hold),
    over-cap k/n, median minutes.
-3. One row per scenario per subject per arm: scenario, subject, arm,
+3. One row per scenario per cell: scenario, subject, arm,
    outcome got and expected, `final_ok`, `draft_ok`, `guardrails_ok`,
    arithmetic correct/stated, inputs matched/scored, the three contract
-   checks, tokens reported and measured, minutes, `usd_to_decide`, and a
-   note naming the first failed check.
-4. Input misses per symbol (section 7).
+   checks, marks passed/scored, tokens reported and measured, minutes,
+   `usd_to_decide`, the cell's harness, family and effort, and a note naming
+   the first failed check (and the harness-limited reasons).
+4. Input misses per symbol (section 7), one column for each cell.
 
 The Wilson interval for k successes in n at z = 1.96:
 `(p + z²/2n ± z·sqrt(p(1 - p)/n + z²/4n²)) / (1 + z²/n)` with `p = k/n`,
@@ -279,3 +343,11 @@ report states n beside every rate and F2 decides whether to repeat cells.
    fourth, and Stage O3 wrote them into the text (`eval/README.md`).
 5. **One run per cell, one day.** Sampling variance is unmeasured until
    cells are repeated.
+6. **Harness-limited runs are left out.** A cell whose runs the harness cut
+   short reports its rates over the rest, and a cell where most runs are
+   limited reports a rate over few runs. The Limited column says how many, and
+   the reader should not read a rate beside a high count as a result.
+7. **The marks are patterns.** A subject that does the right thing in words
+   the pattern does not match fails a mark. The marks count what the skill
+   text itself prescribes, in the words of its templates, and a failed mark is
+   read by hand before it is called a finding.
