@@ -10,6 +10,9 @@ down as you go, and do not skip a step because the answer looks obvious.
 It is written so that a model one or two classes below the frontier can
 run it and reach the same verdict a frontier model would, because the
 verdict comes from arithmetic on stated inputs, not from judgement.
+A Haiku-class or Sonnet-class model does each step as written and
+escalates when a step does not fit; an Opus-class or Fable-class model
+does the same arithmetic and can add a priced term (step 5, part 5).
 
 Files this skill uses, relative to its own folder:
 
@@ -38,7 +41,7 @@ Prose rules for everything you write under this skill: Australian
 English, no em-dashes, no AI-telltale vocabulary (the engineering
 persona's section 14.1 lists it), numbers with their units and sources.
 
-**Class floor (measured 2026-10-30).** This procedure is written for the Sonnet class and above. On the twenty-scenario evaluation in the SessionDispatch repository (`eval/results-2026-10-31.md`), a Sonnet-class subject reached the expected verdict in 40 of 40 runs with the calculator and 40 of 40 by hand. A Haiku-class subject reached it in 17 of 20 with the calculator and 19 of 20 by hand on the scorer's count; the two further calculator misses were records whose verdict was right and whose machine-readable result block (the evaluation's output contract) was malformed. On the rerun through the command-line harness (`eval/results-2026-11-01.md`, 21 scenarios, one run each, calculator arm), Sonnet reached the expected verdict in 21 of 21 and Haiku in 13 of 21 on the scorer's count: every one of Haiku's 20 written records was right on the verdict, model and effort, 7 of them broke the result block's field types, and one run wrote no record. In that harness the shell refused every Haiku attempt to run the calculator and three Haiku runs report their own session summarised mid-run, so the Haiku figure there is a hand figure taken partly under compaction (Stage F5's reading, `docs/assessment-2026-10-30-f5.md`). A Haiku-class model therefore follows the procedure but is not relied on for the machine-readable record: where one runs it, keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. Those figures were measured under the formula of 2026-10-29. Under the formula of 2026-11-11, which adds the coordinator term To and the cache lifetime ttl (step 2), the 24-scenario rerun through the command-line harness (`eval/results-2026-11-10.md`, measured 2026-11-10, calculator arm, one run each) gave a Sonnet-class subject the expected verdict, model and effort in 24 of 24. On the three scenarios that turn on To, the coordinator or ttl it stated all three as expected (3 of 3); on the other 21 it stated To and ttl as expected in each of the 20 runs that gather inputs, and the remaining record is the one line of step 0. One run per scenario bounds the rate at 86 percent or more (Wilson, 95 percent), not at 100. No Haiku-class subject has been scored under this formula.
+**Class floor (as measured on 2026-12-12).** This procedure is written for the Sonnet class and above; the history of the runs is in `eval/README.md` of the SessionDispatch repository. Sonnet class: on 2026-11-10, under the formula in force, 24 of 24 runs gave the expected verdict, model and effort (`eval/results-2026-11-10.md`, calculator arm, one run a scenario, effort not recorded), which bounds the rate at 86 percent or more (Wilson, 95 percent). Haiku class: no score under the formula in force; on 2026-11-01, under the formula of 2026-10-29, 13 of 21 on the scorer's count (`eval/results-2026-11-01.md`), with each of its 20 written records right on the verdict, model and effort and 7 of them with a malformed result block, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. Opus class and Fable class: no score as a subject.
 
 ## 0. Should this skill run at all
 
@@ -59,11 +62,18 @@ line is the whole record.
 
 Budget for the decision: the record you write stays under 4,000 tokens
 (about 16,000 characters), and the decision takes at most 10 minutes of
-wall clock from the first line of step 1. Reading is not capped: the
+wall clock from the first line of step 1. When the session that
+decides runs at an effort above `high`, multiply the 10 minutes by the
+T factor that its model note gives for that level; where the note has
+no such row, or there is no note, multiply by 2 and say so in the
+record (n = 2, ledger rows F7 and F8: 2.45 and 1.72 times T at
+`xhigh`). The 4,000 tokens do not scale. Reading is not capped: the
 skill, the table and the templates cost what they cost, and step 6
 records that cost so the operator can judge the skill's size from it.
-If you pass the cap, steps 4 and 6 still run and step 5 is cut. The
-verdict is then step 2's draft where you have written it, else the
+If you pass the cap, steps 4 and 6 still run, step 5 keeps its parts 1
+and 3 (the opposite verdict, and one calculator run with the input that
+moves the result most), and its parts 2, 4 and 5 are cut. Part 3's
+result is recorded and does not change the verdict. The verdict is then step 2's draft where you have written it, else the
 default (continue the current session, keep the current model and
 effort), and you record the overrun. The reason: the default exists to
 be the reversible choice, and a draft that says "fresh by class"
@@ -138,8 +148,11 @@ unmeasured, use 25,000 and say so.
    `max_age_days` (14) days past its `fetched` is stale; `table_date`
    only names the file. If a model you need is in a stale family, stop.
    Do not compute from it. Tell the operator the figures are stale,
-   name `node scripts/pricing-new.mjs` as the refresh step, and take the
-   default (continue, same model, same effort) with the staleness
+   name the refresh steps (first `node scripts/pricing-pull.mjs`, which
+   copies the newest table from the public repository, where exit 3
+   means that no newer table exists; then `node
+   scripts/pricing-new.mjs`), and take the default (continue, same
+   model, same effort) with the staleness
    recorded. The reason: a verdict from a stale price is a guess
    dressed as arithmetic.
 3. Find the rows for the model you are on and the models you are
@@ -375,8 +388,28 @@ model in the needed class, use the next class up, never down.
 
 Raise effort one step when any of these holds: the stage contains an
 irreversible or outward-facing step; the change touches security,
-credentials or money; the stage is a merge or a release; the previous
-attempt at this stage failed on reasoning rather than on a typo.
+credentials or money; the stage is a merge or a release.
+
+When the oracle or the acceptance says that a stage failed on
+reasoning rather than on a typo, use the levers in this order for the
+next attempt, and record each one:
+
+1. Price two levers with the calculator: (a) the same model one step
+   up, at the level that its row's `effort.map` gives for that step,
+   with O and T from its model note's row for that level, or O times
+   1.6 where the note has no such row (n = 1, ledger row F10); (b) the
+   next class up at the same step. Take the cheaper lever first; the
+   other is the second lever. Lever (a) stops at `xhigh`, and it is not
+   a lever where the map gives the same level as before.
+2. At the top class: `max`, after a failure at `xhigh` or at the
+   highest level below `max` that the map gives.
+3. The operator, with the five-line escalation (the persona's section
+   3.4).
+
+Each run above `high` is a measured arm: the record gives the cost and
+the oracle's result at both levels, and the measured row goes into the
+handoff (in the SessionDispatch repository, into the ledger too, step
+1.2).
 
 Lower effort one step when all of these hold: the work is repeatable;
 a test or a check script covers it; a failure is cheap to detect and
@@ -401,7 +434,22 @@ measured failure or an escalation trigger (the persona's section 3.3).
    of done, the prose rules, and what to do when blocked (the five-line
    escalation of the persona's section 3.4). The receiving model reads
    nothing else, so if the brief would mostly retell this session, the
-   work is not ready to delegate.
+   work is not ready to delegate. Give the brief the shape for the class
+   that receives it:
+   - Haiku class: numbered steps, one action in each step, the exact
+     commands, and the output format with an example. No choice stays
+     open.
+   - Sonnet class: the scope, the checklist, and the test that is the
+     oracle.
+   - Opus class and above: the goal, the constraints, the oracle and
+     the definition of done. The method stays open. No token budget
+     and no turn budget as an instruction.
+   - Each brief says: "The projection is for the operator. It is not a
+     limit for you." When the turns pass 2 times T, the receiving
+     session writes one line with the cause and continues, unless an
+     escalation trigger is true. A brief for a piece below `high` also
+     says: finish the whole task, work through usual errors, and stop
+     only for a deliberate blocker.
 5. Time to results is the longest serial chain, not the sum. State the
    chain.
 6. Sub-agents in the same session are started by this session with
@@ -459,9 +507,10 @@ arithmetic says.
    (step 1.4).
 6. Acceptance runs at the class and effort of matrix row 4 (step 3.1),
    in a fresh session.
-7. The record is capped at 4,000 tokens and the decision at 10 minutes
-   (step 0); reading is measured in step 6, never capped. Past the cap,
-   steps 4 and 6 still run, step 5 is cut, and the verdict is step 2's
+7. The record is capped at 4,000 tokens and the decision at 10 minutes,
+   scaled for an effort above `high` (step 0); reading is measured in
+   step 6, never capped. Past the cap, steps 4 and 6 still run, step 5
+   keeps parts 1 and 3 and cuts the rest, and the verdict is step 2's
    draft where it was written, else the default. Record the overrun.
 8. A model never changes its own class or effort mid-session and never
    assesses its own class. The harness states it; a session that finds
@@ -480,7 +529,9 @@ number of turns recovers.
 
 After the draft verdict and the draft plan, argue the other side in
 writing, in the record, under the heading "Adversarial pass". The pass
-has four parts and takes no more than a third of the decision budget.
+has five parts and takes no more than a third of the decision budget.
+Past the cap (step 0), parts 1 and 3 still run and parts 2, 4 and 5
+are cut.
 
 1. **The opposite verdict, argued.** Two to five sentences making the
    best case for the choice you did not make.
@@ -505,6 +556,17 @@ has four parts and takes no more than a third of the decision budget.
    Preference, confidence or tidiness never change the verdict, and
    neither does an input nobody claims is true. Both passes stay in the
    record.
+5. **A term the formula does not have.** If you see a cost or a risk
+   that no input of step 1 carries, write it in the record under
+   "Outside the formula": the term, its value with the source, and the
+   two sides computed again with it. The term changes the verdict only
+   under part 4's rule: its value is a measurement or the operator
+   states it, and the recomputation crosses the 10 percent line or a
+   guardrail. If not, the verdict stays and the line stays. In the
+   SessionDispatch repository the line also goes to the ledger, as a
+   candidate for a formula stage. A Haiku-class or Sonnet-class model
+   that cannot price the term writes the five-line escalation (the
+   persona's section 3.4) and keeps the draft.
 
 ## 6. Step E: record the decision and its cost
 

@@ -19,12 +19,14 @@ changes the effort cell of step 3.1 and three inputs of step 1.2 for that model 
 
 1. Start every piece on this model at `high`. The vendor's default is `high`, and most of the
    capability gain is present there.
-2. Go above `high` only when a measurement on the same task type shows a gain. Name the
-   measurement in the record. Without one, stay at `high` and write "xhigh not measured". The
-   raise rule of step 3.1 and matrix row 4 stop at `high` on this model. Do not use `max` in a
-   dispatched stage.
-3. A piece with an oracle can run at `medium` or `low`. Its brief then says: finish the whole
-   task, work through ordinary errors, and stop only for a deliberate blocker. Run the piece at
+2. Go above `high` in two cases: a measurement on the same task type shows a gain, or the ladder
+   of step 3.1 gives the raise after a failure on reasoning. Name the measurement or the failure
+   in the record. Without either, stay at `high` and write "xhigh not measured". The raise rule
+   of step 3.1 and matrix row 4 stop at `high` on this model: in ledger row F10 the arms at
+   `high` and `xhigh` each found 6 of 6 seeded faults, and `xhigh` cost 1.63 times `high`
+   (n = 1). Use `max` only as the last lever of the ladder.
+3. A piece with an oracle can run at `medium` or `low`. Its brief then has the finish line of
+   step 3.2 rule 4. Run the piece at
    the low level first and run the failures again at `high`. This pays while the failure rate is
    under 1 - cost_low / cost_high.
 4. Set the effort when the session or sub-agent starts. `effort_switch` above is the result for
@@ -50,14 +52,13 @@ chose and at one level below it.
 
 ## 3. Briefs for a piece on this model
 
-1. State the goal, the constraints, the oracle and the definition of done. Leave the method open.
-2. Do not write "think less" or "answer directly". Lower the effort level.
-3. Do not give a token budget or a turn budget as an instruction. Say that the projection is for
-   the operator.
-4. Name the exact action that an approval covers. Write "ask before X", not "never X", where an
+Step 3.2 rule 4 gives the shape (the Opus class and above). On this model also:
+
+1. Do not write "think less" or "answer directly". Lower the effort level.
+2. Name the exact action that an approval covers. Write "ask before X", not "never X", where an
    approved X must be possible.
-5. Ask for inputs, formulas and numbers. Do not ask the model to write out its reasoning.
-6. Give every sub-agent a model and an effort. A sub-agent with neither runs at this model's
+3. Ask for inputs, formulas and numbers. Do not ask the model to write out its reasoning.
+4. Give every sub-agent a model and an effort. A sub-agent with neither runs at this model's
    price. At `xhigh` the model can start reviewers of its own work: count them in T.
 
 ## 4. A coordinator on this model
