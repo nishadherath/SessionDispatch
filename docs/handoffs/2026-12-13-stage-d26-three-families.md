@@ -2,7 +2,7 @@
 stage: "Stage D26: a live read of the three families without prices (deepseek, kimi, glm)"
 model: claude-sonnet-5-5
 effort: medium
-status: ready
+status: done
 created: 2026-12-13
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -60,7 +60,7 @@ The projection is for the operator. It is not a limit for you. When the turns pa
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| D26 read | 1.71 | 30 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| D26 read | 1.71 | 30 | 60 | 1.409 | `node scripts/session-cost.mjs 6e4112c4-62de-4f4d-b165-e249b7f8a8fa`, the sub-agent's rows |
 
 ## Time projection
 30 to 70 minutes of wall clock, with one full test run. Operator review: about 10 minutes (the classes).
