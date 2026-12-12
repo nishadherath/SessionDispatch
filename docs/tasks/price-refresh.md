@@ -40,12 +40,17 @@ while the main checkout holds `main`.
    tree is not clean, the pull is not a fast-forward, or the count is not
    0, stop and report: the push in step 7 would publish commits that this
    run did not make.
-2. **Check the need.** Open the newest `pricing/<date>.json`. If every
-   family that holds a figure has a `fetched` date less than 7 days
-   before today, there is nothing to do. Report "no refresh needed", with
-   the table date, and end the run. (The pull in step 1 already brings in
-   a table that another machine pushed; `node scripts/pricing-pull.mjs`
-   is for a copy of the skill outside this repository.)
+2. **Check the need.** Run `node scripts/check-pricing.mjs --age`. It
+   prints one line that starts with a number: the age in days of the
+   oldest family that holds a figure, for example `6 days: the oldest
+   priced family is anthropic, fetched 2026-12-06 (today 2026-12-12,
+   max_age_days 14)`. Do not count days yourself. If the number is less
+   than 7, there is nothing to do: report "no refresh needed", with the
+   number and the table date, and end the run. If the number is 7 or
+   more, or the line starts with `none`, go to step 3. If the command
+   fails, stop and report. (The pull in step 1 already brings in a table
+   that another machine pushed; `node scripts/pricing-pull.mjs` is for a
+   copy of the skill outside this repository.)
 3. **Make the new table.** Run `node scripts/pricing-new.mjs`. It copies the
    newest table to today's date with every figure unchanged and lists the
    nulls. If it says today's file exists, do not start again: edit that
@@ -125,3 +130,5 @@ a small part of that (estimate, not measured).
 - `scripts/pricing-pull.mjs`: the pull command and its exit codes (0 written, 3 nothing to write
   now, 4 source unreadable, 5 invalid table, 6 cannot write, 1 usage).
 - `scripts/price-table.mjs`: the one owner of the table rules.
+- `scripts/check-pricing.mjs`: the validator; `--age` prints the age that
+  step 2 compares with 7.

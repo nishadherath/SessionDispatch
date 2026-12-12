@@ -8,7 +8,7 @@ import test from "node:test";
 import { copyTree, rm, ROOT, run, tmpDir } from "./fixtures/helpers.mjs";
 import { modelForClass } from "./dispatch-core.mjs";
 import {
-  EFFORT_STEPS, MAX_AGE_DAYS_LIMIT, PRICE_KEYS, effortLevel, familyAgeDays, localToday, modelStaleness, newestTableFile, staleFamilies, validateTable,
+  EFFORT_STEPS, MAX_AGE_DAYS_LIMIT, PRICE_KEYS, effortLevel, familyAgeDays, localToday, modelStaleness, newestTableFile, oldestPricedFamily, staleFamilies, validateTable,
 } from "./price-table.mjs";
 
 const TABLE_FILE = "2026-11-10.json";
@@ -297,4 +297,19 @@ test("a level list that includes a name outside the five steps (none, minimal) i
   terra.effort.map.medium = "none";
   terra.effort.map.low = "medium"; // low above medium: down as the steps go up
   assert.ok(curCheck(t).errors.some((e) => /terra\.effort\.map goes down: medium is "none", below low "medium"/.test(e)));
+});
+
+test("oldestPricedFamily names the family with the greatest age; unpriced families and a null fetched are skipped (A9)", () => {
+  assert.deepEqual(oldestPricedFamily(real, "2026-11-10"), { family: "openai", fetched: "2026-11-04", ageDays: 6 });
+  assert.deepEqual(oldestPricedFamily(real, "2026-11-30"), { family: "openai", fetched: "2026-11-04", ageDays: 26 }); // past the limit: still reported
+  const t = clone();
+  t.families.anthropic.fetched = "2026-10-01"; // now the older of the two
+  assert.deepEqual(oldestPricedFamily(t, "2026-11-10"), { family: "anthropic", fetched: "2026-10-01", ageDays: 40 });
+  t.families.kimi.fetched = "2026-01-01"; // every figure null: nothing to age
+  assert.equal(oldestPricedFamily(t, "2026-11-10").family, "anthropic");
+  t.families.anthropic.fetched = null; // a numeric figure beside a null fetched is an error elsewhere, and has no age
+  assert.equal(oldestPricedFamily(t, "2026-11-10").family, "openai");
+  assert.equal(oldestPricedFamily(real, "not a date"), null);
+  for (const info of Object.values(t.families)) info.models = {};
+  assert.equal(oldestPricedFamily(t, "2026-11-10"), null);
 });

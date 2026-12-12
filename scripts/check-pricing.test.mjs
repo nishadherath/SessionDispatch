@@ -36,3 +36,48 @@ test('portable checker validates tables and rejects invalid, future and stale fi
     assert.equal(run(stale).status, 2);
   } finally { fs.rmSync(temp, { recursive:true, force:true }); }
 });
+
+// A9 (acceptance 2026-12-12): step 2 of docs/tasks/price-refresh.md asked a model to count days.
+// `--age` prints the number, so the task compares two numbers.
+test('--age prints the age in days of the oldest priced family first, and exits 0 whatever the table says', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-price-age-'));
+  try {
+    const scripts = path.join(temp, 'scripts'), pricing = path.join(temp, 'pricing');
+    fs.mkdirSync(scripts); fs.mkdirSync(pricing);
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    for (const n of ['check-pricing.mjs', 'price-table.mjs']) fs.copyFileSync(path.join(here, n), path.join(scripts, n));
+    const file = path.join(pricing, '2026-12-06.json');
+    const model = { class:'opus', input:2, output:10, cache_read:0.1, cache_write:2.5 };
+    const nulls = { class:null, input:null, output:null, cache_read:null, cache_write:null };
+    const table = { table_date:'2026-12-06', max_age_days:14, currency:'USD', unit:'per million tokens', families:{
+      newer:{ source:'https://example.com/a', fetched:'2026-12-06', models:{ a:model } },
+      older:{ source:'https://example.com/b', fetched:'2026-12-02', models:{ b:model } },
+      unpriced:{ source:'https://example.com/c', fetched:'2026-01-01', models:{ c:nulls } },
+    } };
+    const age = (today, extra = []) => { fs.writeFileSync(file, JSON.stringify(table)); return spawnSync(process.execPath, [path.join(scripts, 'check-pricing.mjs'), '--age', '--today', today, ...extra], { encoding:'utf8' }); };
+    // 2026-12-02 to 2026-12-12 is 10 days; the unpriced family (fetched in January) has nothing to age.
+    let r = age('2026-12-12');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim().split('\n').length, 1);
+    assert.match(r.stdout, /^10 days: the oldest priced family is older, fetched 2026-12-02 \(today 2026-12-12, max_age_days 14\)$/m);
+    assert.equal(age('2026-12-08').stdout.split(' ')[0], '6'); // under 7: the task ends with no refresh needed
+    assert.equal(age('2026-12-09').stdout.split(' ')[0], '7'); // 7: the task goes on
+    assert.match(age('2026-12-13').stdout, /^11 days: /);
+    // A table past its limit is still reported with its age (the gate and the validator judge it, not --age).
+    assert.equal(age('2027-01-30').status, 0);
+    // No family holds a figure: no age, and the task goes on to step 3.
+    for (const f of Object.values(table.families)) f.models = { x:nulls };
+    r = age('2026-12-12');
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /^none: no family holds a figure/);
+    // An unreadable table is a fault.
+    fs.writeFileSync(file, '{ not json');
+    r = spawnSync(process.execPath, [path.join(scripts, 'check-pricing.mjs'), '--age', '--today', '2026-12-12'], { encoding:'utf8' });
+    assert.equal(r.status, 1);
+    // Without --age the output is unchanged: the validator, not the report.
+    fs.writeFileSync(file, JSON.stringify({ ...table, families:{ newer:{ source:'https://example.com/a', fetched:'2026-12-06', models:{ a:model } } } }));
+    r = spawnSync(process.execPath, [path.join(scripts, 'check-pricing.mjs'), '--today', '2026-12-12'], { encoding:'utf8' });
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /Price table valid/);
+  } finally { fs.rmSync(temp, { recursive:true, force:true }); }
+});

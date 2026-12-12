@@ -105,6 +105,22 @@ export function staleFamilies(table, today) {
 }
 
 /**
+ * The priced family with the greatest age on `today`: { family, fetched, ageDays }, or null when
+ * no priced family has a valid fetched date (or `today` is not a date). Past the limit or not, it
+ * is reported; a tie goes to the family listed first. The refresh task (docs/tasks/price-refresh.md,
+ * step 2) reads it through `check-pricing.mjs --age`, so a model compares two numbers and counts none.
+ */
+export function oldestPricedFamily(table, today) {
+  let oldest = null;
+  for (const [family, info] of Object.entries(table?.families ?? {})) {
+    if (!familyIsPriced(info)) continue;
+    const ageDays = familyAgeDays(table, family, today);
+    if (ageDays !== null && (oldest === null || ageDays > oldest.ageDays)) oldest = { family, fetched: info.fetched, ageDays };
+  }
+  return oldest;
+}
+
+/**
  * The level of the model that a step of the skill means: { level, usedUp }, or null when the row
  * has no effort data (a table from before the field, or effort null: levels unknown) or the step
  * is not one of EFFORT_STEPS. usedUp is true when the step below it maps to the same level, so a
