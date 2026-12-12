@@ -7,7 +7,11 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-12, sixty-second update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-13, sixty-third update, by the coordinating session (claude-fable-5-2, high).
+The operator decided D26, D27 and D28 on 2026-12-13: "Yes, all three" (A, C, A). D26 A: a live read of the three vendor pages, and a class for each model for the operator's yes. D27 C: tiers A, B and C of Stage N3, in that order, with a stop when a cell is below the bar. D28 A: the Codex login and the Antigravity login, after the doctor command shows a login; if not, Codex only.
+Two stages start, in parallel, each in its own worktree: Stage N3 (a session on claude-fable-5-2 at `high`) and Stage D26 (a Sonnet sub-agent at `medium`). The coordinating session merges, records and pushes.
+Still open for the operator: the one-cell guard in `eval/run.mjs`. Until the answer, N3 prepares and scores each cell under its own `--date`.
+The sixty-second update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 `main` with N2f is on `origin` at `c33d9c6`: 267 of 267 tests pass, the gate exits 0 in local time and in UTC (180 files), and the four copies are current.
 The unreachable objects of the old history are removed from the local Git store (D24): `git reflog expire --expire-unreachable=now --all`, then `git gc --prune=now`. Before: 1,282 unreachable objects. After: 0, and `git fsck` reports no fault.
 The brief for Stage N3 is written: `docs/handoffs/2026-12-12-stage-n3-proof.md`. Under formula 2026-12-12 the session costs 39.86 USD (the design gave 22.76 USD under the old formula, which priced no compaction on the fresh side). Verdict: a fresh session on `claude-fable-5-2` at `high`, by quality and by guardrails 2 and 6.
@@ -102,7 +106,8 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 
 | Stage | Session | Class, effort | Where | Estimate |
 |---|---|---|---|---|
-| No stage is in progress | | | | |
+| N3: the proof by evaluation | started 2026-12-13 | fable, high, a session | `docs/handoffs/2026-12-12-stage-n3-proof.md`, own worktree | 39.86 USD and about 110 USD of runs (estimate), 6 to 12 hours |
+| D26: the three families without prices | started 2026-12-13 | sonnet, medium, a sub-agent | `docs/handoffs/2026-12-13-stage-d26-three-families.md`, own worktree | 1.71 USD, 30 to 70 min |
 
 The four installed copies (claude, codex, zcode, opencode) and the Cline rule file were written with
 `node scripts/install.mjs --harness all` on 2026-11-12 in F10, from `main` at `e01c4da`;
@@ -121,7 +126,7 @@ From `docs/design-2026-12-12-capability.md` section 10 and from the reports of t
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
 | 1 | The one-cell guard in `eval/run.mjs` and its test | the coordinating session, or sonnet | less than 1 USD | the operator's word |
-| 2 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, a fresh session; `docs/handoffs/2026-12-12-stage-n3-proof.md` | 39.86 USD and about 110 USD of runs (estimate) | D27, D28 |
+| 2 | The classes of the models of deepseek, kimi and glm | the operator, from the report of Stage D26 | 10 min of review | Stage D26 |
 | 3 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
 | 4 | The scorer takes S from the record; the calculator gives exit 3, not a stack trace, for a table with no 1-hour price (both low) | sonnet, medium | less than 2 USD | none |
 
@@ -159,9 +164,9 @@ assessment; D8 and D9 are repeated below.
 - D23 Continuous integration on GitHub (2026-12-06): A, decided by the operator on 2026-12-12. Stage M5 does it.
 - D24 The old history leaves this computer (2026-12-06): A, decided by the operator on 2026-12-12. Done on 2026-12-12 (Stage M7).
 - D25 ASD-STE100 for all new documents that the operator reads (2026-12-06): A, decided by the operator on 2026-12-12. `docs/operator-preferences.json` has the answer and its scope.
-- D26 The three families without prices (N1, 2026-12-12): open. Recommended A: a live read of the three vendor pages, and a class for each model for the operator's yes. Five parts: `docs/design-2026-12-12-capability.md` section 11.
-- D27 How much of Stage N3 runs (N1, 2026-12-12): open. Recommended C: tiers A, B and C in that order, about 110 USD of runs (estimate), with a stop when a cell is below the bar. The same section.
-- D28 Which logins N3 can use without a person (N1, 2026-12-12): open. Recommended A: Codex and Antigravity, after the operator checks the Antigravity login. The same section.
+- D26 The three families without prices (N1, 2026-12-12): decided 2026-12-13, A: a live read of the three vendor pages, and a class for each model for the operator's yes. Stage D26 does the read.
+- D27 How much of Stage N3 runs (N1, 2026-12-12): decided 2026-12-13, C: tiers A, B and C in that order, about 110 USD of runs (estimate), with a stop when a cell is below the bar.
+- D28 Which logins N3 can use without a person (N1, 2026-12-12): decided 2026-12-13, A: Codex and Antigravity, after the doctor command shows a login; if it shows none, Codex only.
 - F3-7 H2's runner (the coordinating session's, not the operator's): A, the `Agent` runner as H1 used it, decided 2026-10-30 so that H1 and H2 share one harness and F4 can attribute any change to the text; S4's CLI runner follows H2.
 - Carried from Stage 0: whether to paste the printed pointer blocks into `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`: answered yes by the operator on 2026-10-30 (S3); the blocks were already there and stay.
 

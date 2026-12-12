@@ -2,7 +2,7 @@
 stage: "Stage N3: the proof by evaluation (acceptance of Stage N2, then the cells)"
 model: claude-fable-5-2
 effort: high
-status: "waiting for the operator: D27 and D28"
+status: ready
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -16,15 +16,17 @@ Done when: the acceptance record is committed; each cell that the operator's dec
 
 ## Constraints (decisions already made)
 - The specification is `docs/design-2026-12-12-capability.md`, section 10 (the cells, the tiers, the bar) and section 11 (D26 to D28). The bar is set before the runs. The design wrote it for 28 and 10 scenarios; `eval/scenarios/` now holds 31. Before the first run, write the bar for the real counts by the same rule (a cell with all scenarios may miss 2; a core cell may miss 1) and commit that line. Do not change the bar after a run.
-- **Do not start a cell before the operator has decided D27 (how many tiers) and D28 (which logins).** If your kickoff message does not give the two answers, do the acceptance, then stop and ask in the five-part form of the protocol.
+- **The operator decided on 2026-12-13: "Yes, all three" to the recommendations D26 A, D27 C and D28 A.** D27 C: tiers A, B and C run, in that order, with a stop when a cell is below the bar. D28 A: the runs can use the Codex login and the Antigravity login, after `node C:\Users\Bob\.claude\skills\harness-dispatch\scripts\hd.mjs doctor --to antigravity` shows a login. Run that command yourself before tier C (it reads, it changes nothing). If it shows no login, tier C runs with Codex only (option B), and your report says so. D26 A (a live read of three vendor pages) is a different stage, in its own worktree: `docs/handoffs/2026-12-13-stage-d26-three-families.md`.
+- The acceptance comes first. Start the cells only after the acceptance record is committed and each finding of high or medium severity that touches the formula, the scenarios or the scorer is fixed or has an owner.
 - No direct transport (protocol section 1.5): a subject gets a model only through a harness command line with the operator's own login. No stage reads or uses an API key from the environment, the project or the skill. The runner passes no key to a subject, and a test pins that.
 - The runs spend the operator's plan usage. That spend has the operator's yes only inside the tiers of D27. A cell below the bar stops its tier: report the cause before you buy more runs.
 - The runner refuses to score a day that holds more than one cell (`eval/run.mjs`, function `score`). Stage N2e built the scorer by cell but did not remove that guard: its brief fenced the file by an error, the permission check refused the sub-agent's edit, and the coordinating session did not make the edit without the operator's word. If your kickoff message says that the operator permits it, removing the guard and changing its test is your first fix (the N2e report in `docs/status.md`, sixtieth update, lists the lines). If not, ask.
 - The acceptance is yours and it is adversarial: you are one class above the authors (Sonnet and Opus). Probe, do not read only. The pieces to probe hardest: the formula of 2026-12-12 (N2f), the ladder and the cap in `SKILL.md` (N2d), the scorer by cell and the fixed marks (N2e), the redirect and size rules of the pull command (M3b).
 - A fix that you make in the acceptance has a test, its own commit, and a line in the record. A finding that changes the procedure's meaning goes to the operator in the five-part form.
 - Run `session-dispatch` at your own start, as the skill requires for a stage of more than 10 turns. The run of the cells is mostly commands with the scorer as the oracle; the skill may give that part to a lower class. That decision is yours, with its arithmetic.
-- Records: you keep `docs/status.md`, `CHANGELOG.md` and the ledger (`docs/dispatch/calibration.md`) for this stage. Each N3 cell gives the ledger a measured row for its class and effort.
-- Outward steps: a push of `main` to `origin` after a green gate and a clean commit has the standing yes (`approvals.push_origin`). Nothing else outward.
+- You work in your own worktree and branch. Commit there by path with `TZ=UTC`. Do not push and do not merge. Do not change `README.md`, `CHANGELOG.md`, `docs/status.md` or `docs/dispatch/calibration.md`: the coordinating session keeps them, merges your branch and pushes. End each turn with a report that has your changelog lines, the measured row of each cell for the ledger (class, effort, runs, cost from the `usage.json` files), and what is not done.
+- The run files of the cells are evidence: commit what `eval/README.md` says to commit, and nothing that holds a credential.
+- No outward step is yours. The runs through the operator's logins are inside the yes of D27 and D28.
 
 ## Files and links that matter
 - `docs/design-2026-12-12-capability.md`: sections 6 (the ten changes and their proofs), 10, 11 and 12.
@@ -46,7 +48,7 @@ Done when: the acceptance record is committed; each cell that the operator's dec
 - None for this stage.
 
 ## Unresolved questions
-- D26, D27 and D28, for the operator (the design, section 11, in the five-part form). D26 does not block this stage.
+- The one-cell guard in `eval/run.mjs`: the operator has not answered yet. Until the answer, prepare and score each cell under its own `--date`, as the guard's message says, and say in the results file that the scorer's cell arguments were not passed by the runner.
 
 ## Exact next action
 Check your model and effort against the front matter. Run the gate and `node scripts/install.mjs --harness all --check`. Then run `session-dispatch` for this stage, and start the acceptance with the formula: read `SKILL.md` steps 1.3 and 2 against `scripts/dispatch-core.mjs` and try to find an input where the two disagree.
