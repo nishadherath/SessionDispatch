@@ -23,10 +23,11 @@ Done when: the gate exits 0 and checks the new example; `npm test` has 0 failure
 - Each sentence of `SKILL.md` that says "the formula in force" stays true after the change. The class floor paragraph gives results that were measured under the formula of 2026-11-11: it must say so, and it must say that no class has a score under the new formula (Stage N3 measures that).
 - The scenarios: each expected result under the formula in force comes from the calculator. Where the new formula moves the figures of scenarios 01 to 29, compute them again. Where the verdict, the model or the effort of an existing scenario changes, do not hide it: list the scenario in your final message with the two results and the cause.
 - The short path (the break-even T*) is valid only where it is exact. Say in the text when it is not.
+- Two more parts of the design are yours, because the brief of Stage N2d left them out (an error of the coordinating session): (1) the rule of change C1 in `SKILL.md` step 3.1, about six lines, as the design gives it under "The rule in step 3.1"; (2) the correction of `SKILL.md` step 7 that change C9 names (in the desktop app a session starts a fresh session with the model and the effort set, at or below its own; protocol section 5). Scenario 27 (Stage N2e) expects the level of the model from the row's `effort.map`, and the text has no sentence that tells a session to write that level: the rule of C1 closes that gap. These two parts need no new formula date and no new example. Give each its own commit.
 - The record cap of 4,000 tokens and the 10 minutes do not change. The procedure stays one text for each class: a Haiku-class or Sonnet-class model with the calculator must still be able to follow step 2. By hand, the text may give a simpler rule for the usual case (no crossing) and send the other case to the calculator; say which.
 - Prices stay in `pricing/<date>.json`. Standard library only, Node 20 or later. Windows is the primary platform.
 - No direct transport (protocol section 1.5): use no API key, and start no model. This stage runs no evaluation subject.
-- You work in your own worktree and branch. Commit there by path with `TZ=UTC`. Do not push and do not merge. Do not change `README.md`, `CHANGELOG.md`, `docs/status.md`, `docs/dispatch/calibration.md`, `scripts/price-table.mjs`, `scripts/pricing-pull.mjs` or `docs/tasks/`. Write your changelog line in your final message.
+- You work in your own worktree and branch. Commit there by path with `TZ=UTC`. Do not push and do not merge. Do not change `README.md`, `CHANGELOG.md`, `docs/status.md`, `docs/dispatch/calibration.md`, `scripts/price-table.mjs`, `scripts/pricing-pull.mjs`, `docs/tasks/` or `eval/run.mjs` (the guard in its `score` function waits for a decision of the operator). Write your changelog line in your final message.
 
 ## Files and links that matter
 - `docs/design-2026-12-12-capability.md`: C10 (line 346), section 7 finding 5, section 10 ("All" is 30 scenarios with this stage; the design numbers your scenarios 30 and 31).
@@ -35,7 +36,8 @@ Done when: the gate exits 0 and checks the new example; `npm test` has 0 failure
 - `examples/` (four files; the new one is the fifth) and `eval/` (the scenarios, the rubric, the scorer, `eval/README.md`).
 
 ## Verified facts
-- This stage starts after Stage N2e is merged into `main`. The kickoff message gives the base commit and the state of the gate and the tests on it.
+- Stage N2e is merged into `main` on 2026-12-12: scenarios 26 to 29, the new result of scenario 21, the scorer by cell. On that merge the gate exits 0 (175 files, 0 findings) and the scorer tests pass (42 of 42); the full test run on it was not complete when this stage started. The kickoff message gives the base commit.
+- Stage M3b runs at the same time as this stage, in its own worktree, on `scripts/price-table.mjs`, `scripts/pricing-pull.mjs` and `docs/tasks/`.
 - The probe of the design: `node scripts/dispatch.mjs` with W 400,000, C0 157,349, T 80, F 6,500, O 4,000 gives `C_end` 997,349 and `C_cont` 577,349. A run of 2026-12-12 with C0 212,233, T 70 and G 6,000 gives `C_end` 632,233.
 - The long-context tier is already priced turn by turn (step 1.4.5), so the calculator has a turn loop for one case.
 - The full test run takes 10 to 50 minutes when other test runs are in progress. The tests that run the gate copy the live tree; a seeded fault goes into a temporary copy, never into your tree.

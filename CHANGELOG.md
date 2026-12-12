@@ -2,6 +2,12 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-12: Stage N2e. Evaluation scenarios 26 to 29 and a new result for
+  scenario 21 (the proofs of C4, C1, C2, C5 and C3). The scorer groups the
+  runs by cell, counts harness-limited runs apart, scales the decision cap
+  with the effort and scores fixed marks in the record. The runner still
+  refuses to score a day that holds more than one cell.
+
 - 2026-12-12: Stage N2d (design changes C2 to C6). `SKILL.md` gets one ladder
   after a failure on reasoning (effort up or class up, whichever is cheaper,
   then `max`, then the operator). Past the cap, the adversarial pass keeps
