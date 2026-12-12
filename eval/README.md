@@ -161,10 +161,11 @@ pieces, so its outcome (fresh, by class) and its seven marks are scored.
 scenarios (`scripts/fixtures/eval-n2e-records.mjs`) and a mutation for each mark.
 Readings to know: the design's Proof line of 28 says that the record prices two
 levers, and the top class has one, so the marks ask for lever (a) priced and lever
-(b) named as absent; and `SKILL.md` of 2026-12-12 uses the effort map only in the
-ladder, so a session working by hand may state `xhigh` in 27 where the table's level is
-`high` (the scenario's notes say so). No outcome of these scenarios is measured
-yet: Stage N3 runs them.
+(b) named as absent; and the text that Stage N2e scored against used the effort map
+only in the ladder. Stage N2f added the rule of design change C1 after the matrix of
+step 3.1 (write the level that the row's `effort.map` gives, and a raise that gives the
+same level is a used-up lever), so a session working by hand reaches `high` in 27 from
+the text. No outcome of these scenarios is measured yet: Stage N3 runs them.
 
 The scorer contract (Stage O6b, 2026-11-10). The result block's `inputs`
 carry five optional keys, `To`, `Fo`, `Oo`, `coordinator` and `ttl`, each

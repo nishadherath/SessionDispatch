@@ -386,6 +386,18 @@ model in the needed class, use the next class up, never down.
 | Whole-project assessments, roadmaps, cost models, the tiering decision itself | Fable (the top class available) | high | Mistakes here are copied into every later stage. |
 | Coordinating a dispatched chain whose briefs name their oracles: start, receive, verify, merge, record | Sonnet | medium; high when it merges into the main branch or releases (the raise rule below). Merging a piece's branch into the stage branch after its oracle passes is this row's own work and raises nothing | The oracle is the intelligence; a session that only reads an exit code and merges a branch pays for class it does not use. Below Opus, a coordinator that pushes or releases carries guardrail 3's approval step in its brief. Escalate on a failed verification the oracle cannot explain. |
 
+The Effort column and the rules below give a step of this skill (low,
+medium, high, xhigh, max). The level the model runs at is the one its
+row's `effort.map` in the price table gives for that step: write that
+level in the brief, the handoff's front matter and the plan table (the
+calculator prints it in its Step B table). Where the row's `effort` is
+null, write "levels unknown for <model id>"; the harness default
+applies. When a raise gives the same level as before, the effort lever
+is used up (the calculator prints "lever used up"), and the ladder below
+gives the next lever. When the harness cannot set the level (its adapter
+says so) and its default for the model is below the step, the piece
+goes to the next class up or to a harness that can set the level.
+
 Raise effort one step when any of these holds: the stage contains an
 irreversible or outward-facing step; the change touches security,
 credentials or money; the stage is a merge or a release.
