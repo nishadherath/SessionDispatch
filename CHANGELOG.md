@@ -2,6 +2,13 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-13: Stage D26 (decision D26, option A). The price table of
+  2026-12-13 has figures and reasoning levels for deepseek (2 models), kimi
+  (6) and glm (9), from a live read of the vendor pages with two reads that
+  agree. The class of each of the 17 rows is null until the operator
+  decides it. The Kimi source moved to `platform.kimi.ai`. Four test files
+  use the fixed day 2026-12-13.
+
 - 2026-12-12: Stage N2f (design change C10). Formula 2026-12-12 is in force:
   each session is priced turn by turn, compacts before a turn that would end
   above K, goes back to B + S + R, grows again, and pays the compaction
