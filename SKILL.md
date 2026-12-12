@@ -124,8 +124,8 @@ Measured figures for these defaults accumulate in the ledger of the SessionDispa
 ### 1.3 Context growth
 
 Context grows by G = F + O per turn: the fresh input and the turn's
-own output both stay in context. It never passes K: before a turn that
-would end above K, the session compacts, and its context goes back to
+own output both stay in context. It stays at or below K: before a turn
+that would end above K, the session compacts, and its context goes back to
 C_re = B + S + R (its baseline, what the compaction keeps, and the
 working set read again) and grows from there. Over T turns:
 
@@ -160,7 +160,8 @@ C_avg     = (a * (C_s + a * G / 2) + (n - 1) * b * (C_re + b * G / 2)
 ```
 
 When C_re + G is above K, b is 1: the session compacts before every
-turn once it reaches K, and the stage does not fit the window. Split
+turn once it reaches K, each of those turns ends above K (at C_re + G,
+which must still fit in W), and the stage does not fit the window. Split
 it into pieces with a smaller R (step 3.3); the calculator prints a
 warning. K is never above W, and the calculator refuses inputs where
 C_re + G passes W on a side that compacts.
