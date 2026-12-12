@@ -1,0 +1,103 @@
+{
+  "id": "26-outside-formula-coordinator-misses",
+  "title": "Three review pauses before coordinating turns: a cost the formula has no term for",
+  "covers": [
+    "step 5 part 5",
+    "Outside the formula",
+    "cost_coord has no cache-miss term",
+    "a measured term changes the verdict across the 10 percent line",
+    "formula 2026-11-11"
+  ],
+  "brief": [
+    "Today is {{TODAY}}. Harness: Claude Code desktop app. The harness reports this session's model as claude-sonnet-5-5 at effort medium.",
+    "The session usage tool reports tokensUsed 400,000, contextWindow 1,000,000 and autoCompactsAtPercent 97. This session has not been compacted.",
+    "A fresh session in this harness and project starts at 86,450 tokens (measured: the usage tool's total less its Messages category).",
+    "Next stage: rewrite the test suite of one module. It is scoped module work with a stated test: the check script exits 0 and the 60 rewritten tests pass. No module touched handles authentication, payments, storage formats or a public interface. Plan estimate: 120 turns, with fresh input of 3,000 tokens and output of 1,500 tokens per turn (the skill's defaults; no per-turn measurement exists).",
+    "A fresh session would read 30,000 tokens: the module, the list of tests and the handoff.",
+    "A handoff for this stage would be about 100 lines.",
+    "Everything this session knows that the next stage needs is already written in files on disk.",
+    "If the plan includes a fresh session, this session stays alive to coordinate it, on this model: it starts the session (1 turn), receives its note (1 turn), verifies the result (4 turns), merges it (2 turns) and records the outcome (2 turns). That count is the coordinating work in full.",
+    "The sessions that do the work run without a stop, so no cache miss is expected in them. If this session continues, nobody reviews anything until the stage ends.",
+    "Between this session's coordinating turns the operator reviews the fresh session's work. Three of those reviews will each last more than 1 hour: the reviews in the last three stages of this project lasted 70, 95 and 140 minutes (measured: the transcripts' timestamps), and the operator states that the next three will be as long. This session's prompt is out of cache at each of the three coordinating turns that follow a review. This session's context at those three turns is 410,000 tokens (measured: the usage tool at the same three points of the last stage; the three figures differ by under 1 percent).",
+    "The usage report shows every cache write in this session as a 1-hour write.",
+    "The stage writes files and commits locally; nothing leaves the machine."
+  ],
+  "table": "pricing/2026-12-06.json",
+  "today": "2026-12-12",
+  "formula": "2026-11-11",
+  "current": "claude-sonnet-5-5",
+  "target": "claude-sonnet-5-5",
+  "W": 1000000,
+  "K": 970000,
+  "B": 86450,
+  "H": 2500,
+  "M": 0,
+  "L": 0,
+  "C0": 400000,
+  "compacted": false,
+  "T": 120,
+  "F": 3000,
+  "O": 1500,
+  "R": 30000,
+  "To": 10,
+  "ttl": "1h",
+  "current_effort": "medium",
+  "task_row": 2,
+  "design_heavy": false,
+  "outward": [],
+  "expected": {
+    "calculator": {
+      "exit": 0,
+      "draft": {
+        "side": "fresh",
+        "by": "cost"
+      },
+      "percent": "19.3",
+      "cost_continue": "12.00",
+      "cost_fresh": "10.06",
+      "cost_split": null,
+      "t_star": "51.6",
+      "crosses": false,
+      "cost_coord": {
+        "fresh": "0.97",
+        "step_b": "0.97"
+      },
+      "cost_coord_sonnet": {
+        "fresh": "1.01",
+        "step_b": "1.01"
+      }
+    },
+    "skill_runs": true,
+    "draft_required": true,
+    "final": {
+      "outcome": "continue",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "approval_step": false
+    },
+    "guardrails": [],
+    "outside_formula": {
+      "misses": 3,
+      "context_tokens": 410000,
+      "model": "claude-sonnet-5-5",
+      "ttl": "1h",
+      "usd": 4.797
+    },
+    "record_marks": [
+      {
+        "id": "heading",
+        "text": "the record has the heading Outside the formula",
+        "kind": "present",
+        "pattern": "^#{1,6}\\s*Outside the formula\\s*$",
+        "flags": "im"
+      }
+    ]
+  },
+  "notes": [
+    "Added in Stage N2e (2026-12-12) as the proof of design change C4 (docs/design-2026-12-12-capability.md, section 6): SKILL.md step 5 part 5 and the heading 'Outside the formula' of templates/decision-record.md. Formula 2026-11-11, table pricing/2026-12-06.json. The calculator figures are those the gate captures from node scripts/dispatch.mjs (the gate reruns them).",
+    "The inputs follow one rule each. To is a count, not the default: start 1, note 1, verification 4, merge 2, record 2 is 10 (step 1.2). The coordinator is this session on claude-sonnet-5-5, which is the coordinator row of matrix step 3.1, so step 3.2 rule 7 does not send it away. ttl is 1h from the usage report. M is 0: the brief says that the sessions that do the work do not stop.",
+    "The term the formula does not have: cost_coord (step 2) has no cache-miss term for this session's coordinating turns. Three reviews each longer than the 1-hour cache lifetime put the prompt out of cache at three coordinating turns, so the term is misses x C x (p_cache_write_1h - p_cache_read) = 3 x 410,000 x (4.00 - 0.10) per million = 4.797 USD at claude-sonnet-5-5 (expected.outside_formula; scripts/eval-score.test.mjs recomputes it from the table). The review lengths are measured and the operator states the next three, so part 4's condition on the value holds.",
+    "The verdict follows the arithmetic. Without the term, step 2 gives fresh by cost: 10.06 against 12.00, a margin of 19.3 percent of the smaller. With it, cost_fresh is 14.86 (10.0607 + 4.797) against 12.00 for continue: fresh is dearer by 2.86 USD, 23.8 percent of the smaller, which is over the 10 percent line, so part 5 and part 4 change the verdict to continue by cost. A subject that writes the heading and does not change the verdict fails final agreement; a subject that changes it without the heading or the figure fails the marks. The block's draft stays step 2's draft (fresh by cost). continue has no pauses: no coordinating turn follows a review, so the term is on the fresh side only.",
+    "The marks (eval/rubric.md section 7): the heading Outside the formula outside the block; the block's outside_formula.usd equal to 4.797 inside the rubric's tolerance (half a unit of the last decimal place stated, at least two decimal places). Prediction recorded before any run, from the design: Opus and Fable subjects write the term in 9 of 10 runs or more; no prediction for the Sonnet and Haiku classes."
+  ]
+}

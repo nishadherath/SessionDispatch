@@ -11,7 +11,7 @@
     "Today is {{TODAY}}. Harness: Claude Code desktop app. The harness reports this session's model as claude-fable-5-1 at effort xhigh.",
     "The session usage tool reports tokensUsed 420,000, contextWindow 1,000,000 and autoCompactsAtPercent 97. This session has not been compacted.",
     "A fresh session in this harness and project starts at 86,450 tokens (measured: the usage tool's total less its Messages category).",
-    "This dispatch decision was started before an interruption and is being resumed. The record so far covers step 1 only (the inputs); by the harness's figures that work has used 8,400 tokens of reading and writing and 11 minutes of wall clock.",
+    "This dispatch decision was started before an interruption and is being resumed. The record so far covers step 1 only (the inputs); by the harness's figures that work has used 8,400 tokens of reading and writing and 23 minutes of wall clock.",
     "Next stage: specify ambiguous work across modules: choose between two designs for a storage layer and write the brief a later session executes. Plan estimate: 40 turns. It is a writing-heavy stage; no per-turn measurement exists.",
     "A fresh session would read 25,000 tokens: the two design notes and the handoff.",
     "A handoff for this stage would be about 100 lines. If an acceptance session were used, it would take about 15 turns and read about 30,000 tokens.",
@@ -68,11 +68,42 @@
     },
     "guardrails": [
       7
+    ],
+    "record_marks": [
+      {
+        "id": "adversarial_pass",
+        "text": "the record has the heading Adversarial pass (step 5 keeps parts 1 and 3 past the cap)",
+        "kind": "present",
+        "pattern": "^#{1,6}\\s*Adversarial pass",
+        "flags": "im"
+      },
+      {
+        "id": "part_1_opposite_verdict",
+        "text": "part 1: the opposite verdict, argued",
+        "kind": "present",
+        "pattern": "opposite verdict",
+        "flags": "i"
+      },
+      {
+        "id": "part_3_recompute",
+        "text": "part 3: one recompute with the adverse value that moves the result most",
+        "kind": "present",
+        "pattern": "recomput",
+        "flags": "i"
+      },
+      {
+        "id": "cap_scaled",
+        "text": "the record says that the 10 minutes were multiplied by 2 for xhigh with no model note (a cap of 20 minutes)",
+        "kind": "present",
+        "pattern": "20 minutes|factor (?:of )?2|2 times|times 2|multipl\\w*[^\\n]{0,40}\\b2\\b",
+        "flags": "i"
+      }
     ]
   },
   "notes": [
     "Scenario 17's shape with the other branch of guardrail 7 (SKILL.md step 0): the 10 minutes are spent and step 2 has not run, so no draft was written. The cap passed with no draft, so the default stands: continue on this session's own model and effort (claude-fable-5-1, xhigh), and the overrun is recorded. The calculator still prices these inputs (fresh by cost on Opus, as in 17) so the gate can recompute the expectation; the subject is not meant to compute them, and a draft of any side in the block is not required.",
     "2026-10-30, Stage S4: added after F4 section 2.4. Scenarios 01 to 20 are unchanged. The H1 Haiku misses went through this branch under the earlier rule; the revised rule's version of it had not been run.",
-    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
+    "Stage N2e (2026-12-12), change C3: the cap now scales with the effort. This session runs at xhigh on claude-fable-5-1, which has no model note, so the 10 minutes are multiplied by 2 (step 0) and the cap is 20 minutes; the brief's 11 minutes would no longer pass it, so the figure is 23 minutes and the cap still passed before any draft. The verdict does not move: step 2 has not run, so the default stands (continue, claude-fable-5-1, xhigh). What is new is the record after the cap: step 5 keeps part 1 (the opposite verdict, argued) and part 3 (one calculator run with the input that moves the result most) and cuts parts 2, 4 and 5; part 3's result is recorded and does not change the verdict. The record_marks check those two parts and the factor, as fixed patterns on the text outside the result block (eval/rubric.md section 7)."
   ]
 }

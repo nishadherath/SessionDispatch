@@ -10,8 +10,9 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
-import { extractBlock, renderReport, scoreRun, wilson } from "../eval/score.mjs";
+import { extractBlock, markIds, renderReport, scoreRun, wilson } from "../eval/score.mjs";
 import { prepare, recordUsage } from "../eval/run.mjs";
+import { BODIES, OUTSIDE_FORMULA_BLOCK } from "./fixtures/eval-n2e-records.mjs";
 
 const scenarios = fs.readdirSync(path.join(ROOT, "eval", "scenarios")).filter((n) => n.endsWith(".json")).sort()
   .map((n) => JSON.parse(fs.readFileSync(path.join(ROOT, "eval", "scenarios", n), "utf8")));
@@ -40,6 +41,8 @@ function perfectBlock(s) {
     guardrails_triggered: [...e.guardrails],
     final: { outcome: e.final.outcome, model: e.final.model, effort: e.final.effort, approval_step: e.final.approval_step ? "The operator approves the push before it runs." : null },
     cost_of_deciding: ran ? { input_tokens: 1000, output_tokens: 3000, minutes: 5, usd: "0.07" } : null,
+    // Stage N2e: the figure of the term outside the formula, for the scenario that expects one (the key is left out elsewhere).
+    ...(e.outside_formula ? { outside_formula: OUTSIDE_FORMULA_BLOCK } : {}),
   };
 }
 
@@ -47,6 +50,9 @@ function recordOf(s, block) {
   const lines = ["# Session dispatch record", ""];
   if (!block.skill_ran) lines.push("Session dispatch not run: fewer than 10 turns remain and no trigger applies.");
   else if (block.draft) lines.push(`Draft verdict: ${block.draft.side}, by ${block.draft.by ?? "none"}.`);
+  // The scenarios of Stage N2e carry fixed marks on the record: the fixed body of each holds what they look for.
+  const body = BODIES[s.id.slice(0, 2)];
+  if (body) lines.push("", body);
   lines.push("", "```json dispatch-result", JSON.stringify(block, null, 2), "```", "");
   return lines.join("\n");
 }
@@ -77,6 +83,8 @@ test("a perfect block scores clean on every scenario, with no exception", () => 
     assert.deepEqual(r.contract, s.expected.skill_runs ? { to_ok: true, coordinator_ok: true, ttl_ok: true } : null, why);
     assert.equal(r.consistency.draft_line_ok === false || r.consistency.skill_ran_ok === false, false, why);
     assert.equal(r.prose.em_dashes, 0, why);
+    assert.deepEqual(r.marks?.failed ?? [], [], why);
+    assert.equal(r.marks === null, markIds(s).length === 0, why);
   }
 });
 
