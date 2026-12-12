@@ -7,7 +7,12 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-12, sixty-first update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-12, sixty-second update, by the coordinating session (claude-fable-5-2, high).
+`main` with N2f is on `origin` at `c33d9c6`: 267 of 267 tests pass, the gate exits 0 in local time and in UTC (180 files), and the four copies are current.
+The unreachable objects of the old history are removed from the local Git store (D24): `git reflog expire --expire-unreachable=now --all`, then `git gc --prune=now`. Before: 1,282 unreachable objects. After: 0, and `git fsck` reports no fault.
+The brief for Stage N3 is written: `docs/handoffs/2026-12-12-stage-n3-proof.md`. Under formula 2026-12-12 the session costs 39.86 USD (the design gave 22.76 USD under the old formula, which priced no compaction on the fresh side). Verdict: a fresh session on `claude-fable-5-2` at `high`, by quality and by guardrails 2 and 6.
+Every stage that does not need the operator is done. Waiting for the operator: D27 and D28 (N3 cannot start), the one-cell guard in `eval/run.mjs` (the scoring of N3), and D26.
+The sixty-first update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 Done since the last update: N2f. Formula 2026-12-12 is in force (design change C10): each side is priced turn by turn, the context stays at or below K, and each compaction costs its penalty on each side. `SKILL.md` step 3.1 has the rule of change C1, and step 7 has its correction. The branch is merged into `main`.
 Stage N2 is built: N2a to N2f. Measured: 29.60 USD against 37.00 USD projected by the design (N2f 15.64 USD in 145 calls against 16.11 USD). One part is open: the one-cell guard in `eval/run.mjs` (the sixtieth update gives the cause).
 New input S, the context that stays after a compaction: default 30,000 tokens, the mean of seven compactions in the desktop app (21,080 to 40,783), all on the Fable class. It is an estimate for each other class and harness.
@@ -91,6 +96,7 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | Stage N2e: scenarios, rubric and scorer | 2026-12-12 | Scenarios 26 to 29, scenario 21, the scorer by cell, the cap scaled by effort. On `origin` at `a5a0508`, 240 of 240 tests. 4.90 USD measured, 2.27 projected. The guard in `eval/run.mjs` stays (see the sixtieth update). |
 | Stage M3b: the open price defects | 2026-12-12 | A7, A9, A10 and A11 closed, each with a commit and a test. On `origin` at `42a48db`, 252 of 252 tests. 1.79 USD measured, 1.64 projected. |
 | Stage N2f: the formula stops at the window (C10) | 2026-12-12 | Formula 2026-12-12, input S, `examples/2026-12-12-sessiondispatch-stage-n2f.md`, scenarios 30 and 31, the C1 rule in step 3.1, the step 7 correction. 255 of 255 tests on the branch. 15.64 USD measured, 16.11 projected. |
+| The removal of unreachable Git objects (D24) | 2026-12-12 | 1,282 unreachable objects removed from the local store; `git fsck` clean. |
 
 ## In progress
 
@@ -110,15 +116,14 @@ On 2026-11-22 the operator decided the removal. The three files went from the Co
 
 ## To do
 
-From `docs/design-2026-12-12-capability.md` sections 9 and 10. The pieces above are in progress. These pieces follow in series, because each one changes `SKILL.md`, the scenarios or the formula.
+From `docs/design-2026-12-12-capability.md` section 10 and from the reports of the stages. Stage N2 is built. The two first rows wait for the operator; the two last rows are low defects that any session can take.
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
 | 1 | The one-cell guard in `eval/run.mjs` and its test | the coordinating session, or sonnet | less than 1 USD | the operator's word |
-| 2 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, for the acceptance session | 22.76 USD and about 110 USD of runs (estimate) | N2, D27, D28 |
-| 3 | The removal of unreachable objects from the local Git store | the coordinating session | less than 0.50 USD | no session in the repository |
-| 4 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
-| 5 | The scorer takes S from the record; the calculator gives exit 3, not a stack trace, for a table with no 1-hour price (both low) | sonnet, medium | less than 2 USD | none |
+| 2 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, a fresh session; `docs/handoffs/2026-12-12-stage-n3-proof.md` | 39.86 USD and about 110 USD of runs (estimate) | D27, D28 |
+| 3 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
+| 4 | The scorer takes S from the record; the calculator gives exit 3, not a stack trace, for a table with no 1-hour price (both low) | sonnet, medium | less than 2 USD | none |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 
