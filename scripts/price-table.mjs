@@ -13,6 +13,8 @@
 // live only in the table. effort_fetched has no maximum age, because a wrong level name makes the
 // harness refuse the command; the price figures keep the max_age_days rule.
 //
+// max_age_days is a whole number from 1 to MAX_AGE_DAYS_LIMIT (14); a larger value is an error.
+//
 // Non-obvious: staleness counts from each family's own `fetched` date, never from
 // `table_date`, which only names the file (it must equal the filename and not be after
 // today). A family with no numeric figure has nothing to go stale, so an all-null family
@@ -27,6 +29,13 @@ export const PRICE_KEYS = ["input", "output", "cache_read", "cache_write"];
 const CLASSES = ["haiku", "sonnet", "opus", "fable"];
 /** The five reasoning steps of the skill, least to most. A model's `effort.map` has one level for each. */
 export const EFFORT_STEPS = ["low", "medium", "high", "xhigh", "max"];
+/**
+ * The most days a table may allow between a family's `fetched` date and today before its
+ * figures are stale. It is the limit of the procedure (AGENTS.md non-negotiable 3), not a vendor
+ * fact: a table may set a smaller `max_age_days`, never a larger one, so a refresh that raises it
+ * to clear a stale exit is refused by the gate, the validator and the pull command alike.
+ */
+export const MAX_AGE_DAYS_LIMIT = 14;
 const DAY_MS = 86400000;
 const TABLE_NAME_RE = /^\d{4}-\d{2}-\d{2}\.json$/;
 
@@ -93,6 +102,22 @@ export function staleFamilies(table, today) {
     if (ageDays !== null && ageDays > limit) out.push({ family, fetched: info.fetched, ageDays });
   }
   return out;
+}
+
+/**
+ * The priced family with the greatest age on `today`: { family, fetched, ageDays }, or null when
+ * no priced family has a valid fetched date (or `today` is not a date). Past the limit or not, it
+ * is reported; a tie goes to the family listed first. The refresh task (docs/tasks/price-refresh.md,
+ * step 2) reads it through `check-pricing.mjs --age`, so a model compares two numbers and counts none.
+ */
+export function oldestPricedFamily(table, today) {
+  let oldest = null;
+  for (const [family, info] of Object.entries(table?.families ?? {})) {
+    if (!familyIsPriced(info)) continue;
+    const ageDays = familyAgeDays(table, family, today);
+    if (ageDays !== null && (oldest === null || ageDays > oldest.ageDays)) oldest = { family, fetched: info.fetched, ageDays };
+  }
+  return oldest;
 }
 
 /**
@@ -175,6 +200,7 @@ export function validateTable(table, { fileName, today }) {
     if (todayOk && table.table_date > today) fail(`table_date ${table.table_date} is in the future (today is ${today}); a table is named for the day it is made`);
   }
   if (!Number.isInteger(table.max_age_days) || table.max_age_days < 1) fail(`max_age_days must be a positive integer, found ${show(table.max_age_days)}`);
+  else if (table.max_age_days > MAX_AGE_DAYS_LIMIT) fail(`max_age_days must be at most ${MAX_AGE_DAYS_LIMIT} (MAX_AGE_DAYS_LIMIT, the limit of AGENTS.md rule 3; a copy may set a smaller value), found ${show(table.max_age_days)}`);
   if (table.currency !== "USD") fail(`currency must be "USD" (the skill's arithmetic assumes it), found ${show(table.currency)}`);
   if (table.unit !== "per million tokens") fail(`unit must be "per million tokens", found ${show(table.unit)}`);
   if (!table.families || typeof table.families !== "object" || Array.isArray(table.families)) {

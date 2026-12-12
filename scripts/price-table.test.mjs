@@ -8,7 +8,7 @@ import test from "node:test";
 import { copyTree, rm, ROOT, run, tmpDir } from "./fixtures/helpers.mjs";
 import { modelForClass } from "./dispatch-core.mjs";
 import {
-  EFFORT_STEPS, PRICE_KEYS, effortLevel, familyAgeDays, localToday, modelStaleness, newestTableFile, staleFamilies, validateTable,
+  EFFORT_STEPS, MAX_AGE_DAYS_LIMIT, PRICE_KEYS, effortLevel, familyAgeDays, localToday, modelStaleness, newestTableFile, oldestPricedFamily, staleFamilies, validateTable,
 } from "./price-table.mjs";
 
 const TABLE_FILE = "2026-11-10.json";
@@ -98,6 +98,9 @@ const FAULTS = [
   ["a zero long_context threshold", (t) => { t.families.anthropic.models["claude-haiku-5-5"].long_context.threshold_tokens = 0; }, /threshold_tokens must be a positive integer, found 0/],
   ["a bad class", (t) => { t.families.anthropic.models["claude-sonnet-5-5"].class = "medium"; }, /class must be haiku, sonnet, opus, fable or null, found "medium"/],
   ["max_age_days zero", (t) => { t.max_age_days = 0; }, /max_age_days must be a positive integer, found 0/],
+  ["max_age_days one above the limit", (t) => { t.max_age_days = 15; }, /max_age_days must be at most 14 .*AGENTS\.md rule 3.*found 15/],
+  ["max_age_days far above the limit (A7)", (t) => { t.max_age_days = 9999; }, /max_age_days must be at most 14 .*found 9999/],
+  ["max_age_days not a whole number", (t) => { t.max_age_days = 7.5; }, /max_age_days must be a positive integer, found 7\.5/],
   ["a duplicate model id across families", (t) => { t.families.openai.models["claude-sonnet-5-5"] = { class: "sonnet", input: 1, output: 1, cache_read: 1, cache_write: 1 }; }, /more than one place/],
   ["a source that is not https", (t) => { t.families.openai.source = "http://example.com"; }, /source must be the vendor pricing page URL starting https/],
   ["a wrong currency", (t) => { t.currency = "AUD"; }, /currency must be "USD"/],
@@ -111,6 +114,30 @@ for (const [name, mutate, pattern, today] of FAULTS) {
     assert.ok(r.errors.some((e) => pattern.test(e)), `no error matched ${pattern}; got ${JSON.stringify(r.errors)}`);
   });
 }
+
+// A7 (acceptance 2026-12-12): any positive max_age_days was valid, so a run that raised it to
+// clear a stale exit turned the limit off in every copy. 14 is the procedure's limit
+// (AGENTS.md rule 3); a copy may be stricter, so 1 to 14 stay valid.
+test("max_age_days is valid from 1 to MAX_AGE_DAYS_LIMIT (14) and refused above it, by the module, the installed validator and the gate's rules (A7)", () => {
+  assert.equal(MAX_AGE_DAYS_LIMIT, 14);
+  for (const n of [1, 8, 14]) {
+    const t = clone();
+    t.max_age_days = n;
+    assert.deepEqual(check(t).errors, [], `max_age_days ${n} must stay valid`);
+  }
+  const tree = tmpDir("price-table-a7");
+  try {
+    for (const [n, expected] of [[14, 0], [15, 1], [9999, 1]]) {
+      const t = clone();
+      t.max_age_days = n;
+      const file = path.join(tree, TABLE_FILE);
+      fs.writeFileSync(file, JSON.stringify(t, null, 2));
+      const r = run(path.join(ROOT, "scripts", "check-pricing.mjs"), ["--table", file, "--today", "2026-11-10"]);
+      assert.equal(r.status, expected, `check-pricing with max_age_days ${n}: ${r.out}`);
+      if (expected === 1) assert.match(r.stderr, /max_age_days must be at most 14/);
+    }
+  } finally { rm(tree); }
+});
 
 test("a null cache_write_1h in a family never fetched is a warning, an absent one is neither", () => {
   const t = clone();
@@ -273,4 +300,19 @@ test("a level list that includes a name outside the five steps (none, minimal) i
   terra.effort.map.medium = "none";
   terra.effort.map.low = "medium"; // low above medium: down as the steps go up
   assert.ok(curCheck(t).errors.some((e) => /terra\.effort\.map goes down: medium is "none", below low "medium"/.test(e)));
+});
+
+test("oldestPricedFamily names the family with the greatest age; unpriced families and a null fetched are skipped (A9)", () => {
+  assert.deepEqual(oldestPricedFamily(real, "2026-11-10"), { family: "openai", fetched: "2026-11-04", ageDays: 6 });
+  assert.deepEqual(oldestPricedFamily(real, "2026-11-30"), { family: "openai", fetched: "2026-11-04", ageDays: 26 }); // past the limit: still reported
+  const t = clone();
+  t.families.anthropic.fetched = "2026-10-01"; // now the older of the two
+  assert.deepEqual(oldestPricedFamily(t, "2026-11-10"), { family: "anthropic", fetched: "2026-10-01", ageDays: 40 });
+  t.families.kimi.fetched = "2026-01-01"; // every figure null: nothing to age
+  assert.equal(oldestPricedFamily(t, "2026-11-10").family, "anthropic");
+  t.families.anthropic.fetched = null; // a numeric figure beside a null fetched is an error elsewhere, and has no age
+  assert.equal(oldestPricedFamily(t, "2026-11-10").family, "openai");
+  assert.equal(oldestPricedFamily(real, "not a date"), null);
+  for (const info of Object.values(t.families)) info.models = {};
+  assert.equal(oldestPricedFamily(t, "2026-11-10"), null);
 });
