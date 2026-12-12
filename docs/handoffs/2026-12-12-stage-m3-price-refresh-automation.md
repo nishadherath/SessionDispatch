@@ -2,7 +2,7 @@
 stage: "Stage M3: a price refresh that needs no person (D21, option C)"
 model: claude-sonnet-5-5
 effort: high
-status: in-progress
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---

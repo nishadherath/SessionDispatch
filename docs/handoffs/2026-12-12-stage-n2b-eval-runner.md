@@ -91,7 +91,7 @@ you.
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N2b | 3.79 | 60 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| N2b | 3.79 | 60 | 46 | 2.519 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 20 to 45 minutes of wall clock. Operator review: about 5 minutes (the dry-run output).

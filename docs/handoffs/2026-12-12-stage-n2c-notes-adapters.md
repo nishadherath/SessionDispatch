@@ -2,7 +2,7 @@
 stage: "Stage N2c: two model notes from the ledger, and the model and effort lines of each adapter (changes C7 and C9)"
 model: claude-sonnet-5-5
 effort: medium
-status: ready
+status: done
 created: 2026-12-12
 from: "Stage N1 (claude-fable-5-2, high)"
 ---
@@ -88,7 +88,7 @@ you.
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N2c | 2.41 | 45 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| N2c | 2.41 | 45 | 38 | 1.225 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 20 to 40 minutes of wall clock. Operator review: about 5 minutes.

@@ -7,7 +7,14 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-12, fifty-eighth update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-12, fifty-ninth update, by the coordinating session (claude-fable-5-2, high).
+Done since the last update: N2c (two model notes; a Model and effort section in each adapter) and N2d (the skill text: changes C2 to C6). The two branches are merged into `main`. `main` with N2c is on `origin` at `a82f799`: 227 of 227 tests pass, and the gate exits 0 in local time and in UTC. The four copies are current.
+The weekly refresh task exists in the desktop app (D21): "SessionDispatch: weekly price table refresh", each Saturday at about 09:14 local time, first run 2026-12-19. It follows `docs/tasks/price-refresh.md`. The app saved no permission mode with it, so a run can stop and ask; the operator can set the mode in the task.
+The N2d session had 1 failure in 227 tests: the time-limit case of the C8 runner test (Stage N2b) gave its retry 3.6 seconds, which is too short on a loaded machine. Fixed in `d24821d`: 6 and 12 seconds.
+Measured cost of the six sessions of wave two and N2d: 15.10 USD against 26.73 USD projected (the ledger has each row).
+In progress, as two Sonnet sub-agents in parallel, each in its own worktree: N2e (scenarios, rubric and scorer) and M3b (the open findings A7 code part, A9, A10 and A11 of the M3 acceptance). They are sub-agents because the app refuses the start of a session in a turn that an event started. M3b is a new piece: it shares no file with N2e, so the two run at the same time.
+Next, in series: N2f (the formula, opus, high), then N3. D26, D27 and D28 still wait for the operator.
+The fifty-eighth update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 Done since the last update: M5 (the changelog is `CHANGELOG.md`; continuous integration is green on Windows, Linux and macOS for the stage branch), the acceptance of M3 (accepted with fixes: 11 findings, 7 fixed, 1 fixed in part, 3 low and open), N2a (the reasoning levels are data in the price table) and N2b (the runner takes four classes, an effort and `codex`). The four branches are merged into `main`.
 In progress: N2c (notes and adapters; its tests run) and N2d (the skill text, opus, high).
 Next, in series: N2e (scenarios and rubric, sonnet, high; it also takes the open findings of the M3 acceptance: A7 code part, A9, A10, A11), N2f (the formula, opus, high), the weekly refresh task, N3, the removal of unreachable Git objects.
@@ -64,16 +71,16 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | Acceptance of Stage M3 | 2026-12-12 | Accepted with fixes; record `docs/acceptance-2026-12-12-stage-m3.md`. |
 | Stage N2a: effort data (C1) | 2026-12-12 | Each model row has `effort` (levels, default, map); 197 of 197 tests on the branch. |
 | Stage N2b: the evaluation runner (C8) | 2026-12-12 | Four classes, `--efforts`, `--family`, `--harness claude|codex`, `--dry-run`; 185 of 185 tests on the branch. |
+| Stage N2c: notes and adapters (C7, C9) | 2026-12-12 | `models/claude-sonnet-5-5.md` and `models/claude-opus-5-5.md`; a Model and effort section in nine adapters. On `origin` at `a82f799`, 227 of 227 tests. 1.23 USD measured. |
+| Stage N2d: the skill text (C2 to C6) | 2026-12-12 | `SKILL.md`, the two templates and the Fable note. Commit `5174ecc`, merged. 3.21 USD measured, 9.82 projected. |
+| The weekly refresh task (D21) | 2026-12-12 | A scheduled task in the desktop app, each Saturday; first run 2026-12-19. |
 
 ## In progress
 
 | Stage | Session | Class, effort | Where | Estimate |
 |---|---|---|---|---|
-| M5: the public repository (D22, D23) | started 2026-12-12 | sonnet, high | `docs/handoffs/2026-12-12-stage-m5-public-repository.md`, own worktree | 3.50 USD, 60 to 100 min |
-| M3 acceptance | started 2026-12-12 | opus, high | `docs/handoffs/2026-12-12-stage-m3-price-refresh-automation.md`, own worktree | 3.67 USD, 30 to 45 min |
-| N2a: effort data in the table (C1) | started 2026-12-12 | sonnet, high | `docs/handoffs/2026-12-12-stage-n2a-effort-data.md`, own worktree | 3.54 USD |
-| N2b: the evaluation runner (C8) | started 2026-12-12 | sonnet, high | `docs/handoffs/2026-12-12-stage-n2b-eval-runner.md`, own worktree | 3.79 USD |
-| N2c: notes and adapters (C7, C9) | started 2026-12-12 | sonnet, medium | `docs/handoffs/2026-12-12-stage-n2c-notes-adapters.md`, own worktree | 2.41 USD |
+| N2e: scenarios, rubric and scorer | started 2026-12-12 | sonnet, high, a sub-agent | `docs/handoffs/2026-12-12-stage-n2e-scenarios-rubric.md`, own worktree | 2.27 USD, 50 to 100 min |
+| M3b: the open price defects (A7, A9, A10, A11) | started 2026-12-12 | sonnet, high, a sub-agent | `docs/handoffs/2026-12-12-stage-m3b-price-defects.md`, own worktree | 1.64 USD, 40 to 80 min |
 
 The four installed copies (claude, codex, zcode, opencode) and the Cline rule file were written with
 `node scripts/install.mjs --harness all` on 2026-11-12 in F10, from `main` at `e01c4da`;
@@ -91,12 +98,9 @@ From `docs/design-2026-12-12-capability.md` sections 9 and 10. The pieces above 
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | N2d: the skill text (C2 to C6) | opus, high | 9.82 USD | N2a |
-| 2 | N2e: scenarios and rubric | sonnet, high | 3.23 USD | N2b, N2d |
-| 3 | N2f: the formula (C10), with a new worked example | opus, high | 14.21 USD | N2d, N2e |
-| 4 | The weekly refresh task in the desktop app (D21) | the coordinating session | less than 1 USD | the acceptance of M3 |
-| 5 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, for the acceptance session | 22.76 USD and about 110 USD of runs (estimate) | N2, D27, D28 |
-| 6 | The removal of unreachable objects from the local Git store | the coordinating session | less than 0.50 USD | no session in the repository |
+| 1 | N2f: the formula (C10), with a new worked example | opus, high | 14.21 USD | N2e |
+| 2 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, for the acceptance session | 22.76 USD and about 110 USD of runs (estimate) | N2, D27, D28 |
+| 3 | The removal of unreachable objects from the local Git store | the coordinating session | less than 0.50 USD | no session in the repository |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 

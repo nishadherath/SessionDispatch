@@ -2,7 +2,7 @@
 stage: "Stage M5: the public repository (D22 and D23, option A for each)"
 model: claude-sonnet-5-5
 effort: high
-status: built; the push and the workflow result are in the stage report
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -51,7 +51,7 @@ From `node scripts/dispatch.mjs` on 2026-12-12, table `pricing/2026-12-06.json`,
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| M5 | 3.50 | 50 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| M5 | 3.50 | 50 | 58 | 1.907 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 60 to 100 minutes of wall clock: the local tests take about 10 minutes for each run, and a workflow run takes 10 to 20. Operator review: about 10 minutes.

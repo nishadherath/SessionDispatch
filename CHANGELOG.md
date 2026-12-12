@@ -2,6 +2,14 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-12: Stage N2d (design changes C2 to C6). `SKILL.md` gets one ladder
+  after a failure on reasoning (effort up or class up, whichever is cheaper,
+  then `max`, then the operator). Past the cap, the adversarial pass keeps
+  its two reasoning parts, and the 10 minutes scale above `high`. The record
+  has a place for a cost outside the formula. Each brief has the shape for
+  the class that receives it. The class floor paragraph says only what is
+  measured. Step 1.4.2 names `pricing-pull.mjs` before `pricing-new.mjs`.
+
 - 2026-12-12: Stage N2c (design changes C7 and C9). Model notes for
   `claude-sonnet-5-5` and `claude-opus-5-5` give the step 1.2 inputs by
   effort from the ledger. Each adapter has a "Model and effort" section

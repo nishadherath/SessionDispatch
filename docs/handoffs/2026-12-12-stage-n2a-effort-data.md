@@ -2,7 +2,7 @@
 stage: "Stage N2a: the effort levels of each model as data in the price table (change C1)"
 model: claude-sonnet-5-5
 effort: high
-status: ready
+status: done
 created: 2026-12-12
 from: "Stage N1 (claude-fable-5-2, high)"
 ---
@@ -82,7 +82,7 @@ are for the operator. They are not a limit for you.
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N2a | 3.54 | 55 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| N2a | 3.54 | 55 | 43 | 2.104 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 20 to 45 minutes of wall clock. Operator review: about 5 minutes (the new fields of one family).

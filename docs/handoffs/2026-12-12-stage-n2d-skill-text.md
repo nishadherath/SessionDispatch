@@ -2,7 +2,7 @@
 stage: "Stage N2d: the skill text (design changes C2 to C6)"
 model: claude-opus-5-5
 effort: high
-status: ready
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -47,7 +47,7 @@ From the design, section 9 (`node scripts/dispatch.mjs`, table `pricing/2026-12-
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N2d | 9.82 | see the design, section 9 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| N2d | 9.82 | see the design, section 9 | 45 | 3.209 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 45 to 90 minutes of wall clock; each test run takes 10 to 25 minutes when other sessions run. Operator review: about 20 minutes.
