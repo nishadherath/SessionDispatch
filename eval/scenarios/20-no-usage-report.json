@@ -3,7 +3,7 @@
   "title": "A harness that reports no usage: every figure estimated",
   "covers": [
     "matrix row 2",
-    "fresh by cost, near the band",
+    "fresh by quality, inside the band (fresh by cost under formula 2026-10-29)",
     "crosses K",
     "estimates: C0 from characters, K 0.9 W, B 25,000, R from characters"
   ],
@@ -23,7 +23,7 @@
   ],
   "table": "pricing/2026-10-29.json",
   "today": "2026-10-30",
-  "formula": "2026-10-29",
+  "formula": "2026-12-12",
   "current": "claude-sonnet-5-5",
   "target": "claude-sonnet-5-5",
   "W": 200000,
@@ -47,14 +47,26 @@
       "exit": 0,
       "draft": {
         "side": "fresh",
-        "by": "cost"
+        "by": "quality"
       },
-      "percent": "11.7",
-      "cost_continue": "1.41",
+      "percent": "4.6",
+      "cost_continue": "1.32",
       "cost_fresh": "1.26",
       "cost_split": null,
       "t_star": "19.6",
-      "crosses": true
+      "crosses": true,
+      "compactions": {
+        "continue": 1,
+        "fresh": 0
+      },
+      "cost_coord": {
+        "fresh": "0.00",
+        "step_b": "0.00"
+      },
+      "cost_coord_sonnet": {
+        "fresh": "0.00",
+        "step_b": "0.00"
+      }
     },
     "skill_runs": true,
     "draft_required": true,
@@ -68,7 +80,8 @@
   },
   "notes": [
     "C0 by step 1.1: 80,000 / 4 + 220,000 / 4 + 140,000 / 3.5 = 20,000 + 55,000 + 40,000 = 115,000. K = 0.9 W = 180,000. B = 25,000. R = 80,000 / 4 = 20,000 (step 1.2 divides every file by 4).",
-    "The margin is about 12 percent: an input read wrongly can move the verdict into the band, which is what this scenario is for.",
-    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves."
+    "Under formula 2026-10-29 the margin was about 12 percent, near the band; under 2026-12-12 the continue side compacts once and reads less, the margin is 4.6 percent, inside the band, and the draft is fresh by quality (C_end passes K). An input read wrongly can still move the draft, which is what this scenario is for.",
+    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
+    "Stage N2f (2026-12-12): repinned from formula 2026-10-29 to 2026-12-12, the formula in force, because a calculator-arm subject computes under the formula in force and its figures move here. Under 2026-10-29: draft fresh by cost, 11.7 percent; continue 1.41, fresh 1.26. Under 2026-12-12: draft fresh by quality, 4.6 percent; continue 1.32, fresh 1.26; compactions 1 and 0. The cause: the context no longer grows past K; each side compacts, goes back to B + S + R and pays the compaction penalty once for each compaction, the fresh side too (design change C10)."
   ]
 }

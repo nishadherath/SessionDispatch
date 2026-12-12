@@ -11,6 +11,7 @@ import {
   FORMULAS, FORMULA_IN_FORCE, COORD_F_DEFAULT, COORD_O_DEFAULT, validateInputs, findModel, modelForClass,
   sessionTurns, freshSession, coordCost, continueSide, freshSide, splitCost, stepA, breakEven, roundTo,
   effectiveTtl, missingPrices, ratesAt, planCoord,
+  FORMULA_TTL, FORMULA_WINDOW, KEEP_DEFAULT, contextPath, windowOf, pieceCost, growth,
 } from "./dispatch-core.mjs";
 import { ROOT } from "./fixtures/helpers.mjs";
 
@@ -24,9 +25,12 @@ const stage0b = { W: 1000000, K: 970000, C0: 254081, compacted: false, T: 60, F:
 const total = (x) => roundTo(x.total, 2);
 const sum = (s) => s.reads + s.writes + s.output + s.misses;
 
-test("four formulas, the lifetime's in force", () => {
-  assert.deepEqual([...FORMULAS], ["2026-10-27", "2026-10-29", "2026-11-10", "2026-11-11"]);
-  assert.equal(FORMULA_IN_FORCE, "2026-11-11");
+// Stage N2f made 2026-12-12 the formula in force (the tests at the end of this file); the four
+// before it keep their dates and their order. The tests below that pass FORMULA_IN_FORCE use
+// stages that never reach K, where 2026-12-12 gives what 2026-11-11 gives.
+test("the four older formulas keep their dates and their order", () => {
+  assert.deepEqual([...FORMULAS].slice(0, 4), ["2026-10-27", "2026-10-29", "2026-11-10", "2026-11-11"]);
+  assert.notEqual(FORMULA_IN_FORCE, "2026-11-11");
 });
 
 // Formula 2026-11-11. The table of 2026-10-29 has no cache_write_1h; these rows add the
@@ -138,8 +142,8 @@ test("cost_coord on another model is a fresh session reading B + H; To 0 costs n
   assert.equal(coordCost({ ...inp, To: undefined }, fable, 4, true).total, 0);
 });
 
-test("a coordinator that crosses K pays the continue side's compaction penalty", () => {
-  const inp = { ...stage0b, formula: FORMULA_IN_FORCE, To: 40, K: 500000 };
+test("formula 2026-11-11: a coordinator that crosses K pays the continue side's compaction penalty once", () => {
+  const inp = { ...stage0b, formula: "2026-11-11", To: 40, K: 500000 };
   const c = coordCost(inp, fable, 2, true);
   assert.equal(c.crosses, true);
   assert.ok(Math.abs(c.penaltyCompaction - (stage0b.R * 12.5e-6 + stage0b.H * 50e-6)) < 1e-9);
@@ -176,8 +180,8 @@ test("T* adds the fresh plan's cost_coord to its fixed cost", () => {
 // it at the 5-minute figure under 1h (one on each side) passed every test and the gate, so both
 // are pinned here by hand on the Sonnet row: R 20,000 x 4e-6 + H 2,500 x 10e-6 = 0.105 USD at
 // 1h, and 20,000 x 2.5e-6 + 0.025 = 0.075 at 5m.
-test("under 1h the compaction penalty is priced at the 1-hour write, for the continue side and for a coordinator (F8-3)", () => {
-  const inp = { ...stage0b, formula: FORMULA_IN_FORCE, C0: 900000, T: 30, To: 10 }; // 900,000 + 30 x 6,000 is past K 970,000
+test("formula 2026-11-11: under 1h the compaction penalty is priced at the 1-hour write, for the continue side and for a coordinator (F8-3)", () => {
+  const inp = { ...stage0b, formula: "2026-11-11", C0: 900000, T: 30, To: 10 }; // 900,000 + 30 x 6,000 is past K 970,000
   for (const [ttl, want] of [["1h", 0.105], ["5m", 0.075]]) {
     const cont = continueSide({ ...inp, ttl }, sonnet1h);
     assert.ok(Math.abs(cont.penaltyCompaction - want) < 1e-9, `continue side at ${ttl}: ${cont.penaltyCompaction}`);
@@ -192,4 +196,162 @@ test("findModel finds a row by its own key only", () => {
   const table = { families: { fam: { models: { "real-model": { class: "haiku" } } } } };
   assert.equal(findModel(table, "real-model")?.family, "fam");
   for (const id of ["constructor", "toString", "__proto__", "hasOwnProperty"]) assert.equal(findModel(table, id), null, id);
+});
+
+// Formula 2026-12-12 (Stage N2f, design change C10 of docs/design-2026-12-12-capability.md):
+// each session is priced turn by turn and compacts before a turn that would end above K, goes
+// back to B + S + R and grows again, and pays the compaction penalty once for each compaction,
+// the fresh side too. Tested on the pure functions of dispatch-core.mjs against the table of
+// 2026-12-06. The probe of the design's finding 5 and 6 is the first case; the older formulas
+// must still give the figures their records state.
+// The models below are the table of 2026-12-06's, named w* to keep them apart from the
+// 2026-10-29 rows above.
+const wTable = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", "2026-12-06.json"), "utf8"));
+const wFable = findModel(wTable, "claude-fable-5-2");
+const wOpus = findModel(wTable, "claude-opus-5-5");
+const wSonnet = modelForClass(wTable, "anthropic", "sonnet");
+
+// The probe of the design (section 7, findings 5 and 6): W 400,000, C0 157,349, T 80, F 6,500,
+// O 4,000 gave C_end 997,349 and C_cont 577,349 under formula 2026-11-11, and C_fresh 572,413
+// (B + R 152,413) with no penalty on the fresh side. B is the desktop app's 88,413 (design
+// section 9); H 5,000 is this test's choice.
+const probe = { W: 400000, K: 368000, C0: 157349, compacted: false, T: 80, F: 6500, O: 4000, B: 88413, R: 64000, H: 5000, M: 0, L: 0, ttl: "1h" };
+const at = (formula, extra = {}) => ({ ...probe, ...extra, formula });
+
+test("five formulas, the window's in force; S defaults to the measured 30,000", () => {
+  assert.deepEqual([...FORMULAS], ["2026-10-27", "2026-10-29", "2026-11-10", "2026-11-11", "2026-12-12"]);
+  assert.equal(FORMULA_IN_FORCE, FORMULA_WINDOW);
+  assert.equal(KEEP_DEFAULT, 30000);
+  assert.equal(windowOf(at(FORMULA_TTL), probe.R), null, "no window before 2026-12-12");
+  assert.deepEqual(windowOf(at(FORMULA_WINDOW), probe.R), { K: 368000, cRe: 88413 + 30000 + 64000, rewrite: 94000, restate: 5000 });
+  assert.equal(windowOf(at(FORMULA_WINDOW, { S: 20000 }), probe.R).cRe, 172413);
+});
+
+test("finding 5 under formula 2026-11-11: the context passes the window (the fault this formula removes)", () => {
+  const g = growth(at(FORMULA_TTL));
+  assert.equal(g.cEnd, 997349);
+  assert.equal(g.cCont, 577349);
+  assert.equal(g.cFresh, 572413);
+  assert.ok(g.cCont > probe.W && g.cFresh > probe.W, "both averages are above W");
+});
+
+test("the context is never above W: each side, a coordinator, an acceptance and a piece stay at or below K", () => {
+  const inp = at(FORMULA_WINDOW, { To: 40, Ta: 60, Ra: 120000 });
+  const g = growth(inp);
+  assert.ok(g.peakCont <= inp.K && g.peakFresh <= inp.K, `peaks ${g.peakCont} and ${g.peakFresh}`);
+  assert.ok(g.cCont < inp.K && g.cFresh < inp.K);
+  assert.ok(g.nCont >= 2 && g.nFresh >= 2, `compactions ${g.nCont} and ${g.nFresh}`);
+  const coord = coordCost(inp, wFable, 4, true); // 160 turns of 6,000 from C0 + H
+  assert.ok(coord.compactions >= 2 && coord.peak <= inp.K, `coordinator ${coord.compactions} compactions, peak ${coord.peak}`);
+  const sp = splitCost(inp, wFable, wSonnet, wOpus);
+  for (const s of [sp.run, sp.accept]) assert.ok(s.peak <= inp.K, `peak ${s.peak}`);
+  const piece = pieceCost(inp, wOpus, { T: 200, F: 6500, O: 4000, R: 50000, B: 20000 });
+  assert.ok(piece.compactions >= 3 && piece.peak <= inp.K);
+  // A sweep: no stage of any length, at any growth, reads or ends above K (and so above W).
+  for (const T of [1, 7, 40, 133, 500]) for (const G of [1000, 7777, 30000]) for (const C0 of [90000, 250000, 367999]) {
+    const p = contextPath({ cStart: C0, T, G, window: windowOf({ ...inp, C0 }, inp.R) });
+    assert.ok(p.peak <= inp.K && Math.max(...p.reads) <= inp.K, `T ${T}, G ${G}, C0 ${C0}: peak ${p.peak}`);
+  }
+});
+
+test("the fresh side has the penalty, once for each compaction (finding 6)", () => {
+  const before = stepA(at(FORMULA_TTL), wFable, wOpus).fresh;
+  assert.equal(before.penaltyCompaction, 0, "formula 2026-11-11: the fresh side never pays it");
+  const a = stepA(at(FORMULA_WINDOW), wFable, wOpus);
+  const each = (m) => (KEEP_DEFAULT + probe.R) * m.cache_write_1h * 1e-6 + probe.H * m.output * 1e-6;
+  assert.ok(a.crossesFresh && a.nFresh > 0);
+  assert.ok(Math.abs(a.fresh.penaltyCompaction - a.nFresh * each(wOpus)) < 1e-9, `${a.fresh.penaltyCompaction}`);
+  assert.ok(Math.abs(a.cont.penaltyCompaction - a.nCont * each(wFable)) < 1e-9, `${a.cont.penaltyCompaction}`);
+  assert.ok(Math.abs(a.fresh.total - (a.fresh.handoff + a.fresh.first + a.fresh.reads + a.fresh.writes + a.fresh.output + a.fresh.misses + a.fresh.penaltyCompaction + a.fresh.loss + a.fresh.coord.total)) < 1e-9);
+});
+
+// The hand rule of SKILL.md step 1.3, written as the text gives it, must equal the turn loop.
+function handRule(Cs, T, G, K, Cre) {
+  if (Cs + T * G <= K) return { n: 0, avg: Cs + (T * G) / 2 };
+  const a = Math.max(0, Math.floor((K - Cs) / G));
+  const b = Math.max(1, Math.floor((K - Cre) / G));
+  const n = Math.ceil((T - a) / b);
+  const l = T - a - (n - 1) * b;
+  return { n, avg: (a * (Cs + (a * G) / 2) + (n - 1) * b * (Cre + (b * G) / 2) + l * (Cre + (l * G) / 2)) / T };
+}
+
+test("step 1.3's hand rule (a, b, n, l, C_avg) gives the calculator's compactions and average read", () => {
+  let cases = 0;
+  for (const K of [160000, 368000, 970000]) for (const Cre of [100000, 150000, 158000, 170000]) {
+    if (Cre > K + 50000) continue;
+    for (const Cs of [86450, 126450, 155000, 159999, 200000]) for (const T of [1, 12, 45, 120]) for (const G of [2500, 4000, 6500, 10500]) {
+      if (Cs > K) continue;
+      const p = contextPath({ cStart: Cs, T, G, window: { K, cRe: Cre } });
+      const h = handRule(Cs, T, G, K, Cre);
+      assert.equal(p.compactions, h.n, `K ${K}, Cre ${Cre}, Cs ${Cs}, T ${T}, G ${G}`);
+      assert.ok(Math.abs(p.average - h.avg) < 1e-6, `K ${K}, Cre ${Cre}, Cs ${Cs}, T ${T}, G ${G}: ${p.average} against ${h.avg}`);
+      cases += 1;
+    }
+  }
+  assert.ok(cases > 500, `${cases} cases`);
+});
+
+test("a side that never reaches K gives the 2026-11-11 figures to the cent", () => {
+  const short = at(FORMULA_WINDOW, { T: 10, To: 4, Ta: 10, Ra: 30000 });
+  const old = { ...short, formula: FORMULA_TTL };
+  const a = stepA(short, wFable, wOpus), b = stepA(old, wFable, wOpus);
+  assert.equal(a.nCont + a.nFresh, 0);
+  for (const k of ["cont", "fresh"]) assert.ok(Math.abs(a[k].total - b[k].total) < 1e-9, k);
+  assert.ok(Math.abs(splitCost(short, wFable, wSonnet, wOpus).total - splitCost(old, wFable, wSonnet, wOpus).total) < 1e-9);
+});
+
+test("after a compaction the side reads less: the new continue side is below the old one's reads, and pays more penalty", () => {
+  const n = continueSide(at(FORMULA_WINDOW), wFable), o = continueSide(at(FORMULA_TTL), wFable);
+  assert.ok(n.reads < o.reads);
+  assert.ok(n.penaltyCompaction > o.penaltyCompaction);
+  assert.equal(n.writes, o.writes, "growth is written once a turn in both");
+  assert.equal(n.output, o.output);
+});
+
+test("C_re + G above K: the side compacts before every turn, and says so", () => {
+  const inp = { W: 200000, K: 160000, C0: 126450, compacted: false, T: 12, F: 2500, O: 1500, B: 86450, R: 45000, H: 2500, M: 0, L: 0, formula: FORMULA_WINDOW };
+  const g = growth(inp); // C_re = 86,450 + 30,000 + 45,000 = 161,450, above K
+  assert.equal(g.cRe, 161450);
+  assert.equal(g.thrashes, true);
+  const p = contextPath({ cStart: inp.C0, T: inp.T, G: 4000, window: windowOf(inp, inp.R) });
+  assert.equal(p.compactions, inp.T - Math.floor((inp.K - inp.C0) / 4000));
+  assert.ok(p.peak <= inp.W);
+});
+
+test("validateInputs under the new formula: K and C0 inside W, and the working set must fit after a compaction", () => {
+  const ok = at(FORMULA_WINDOW);
+  assert.deepEqual(validateInputs(ok), []);
+  assert.match(validateInputs({ ...ok, K: 410000 }).join("\n"), /K must be at or below W under formula 2026-12-12.*found K 410000 and W 400000/);
+  assert.match(validateInputs({ ...ok, C0: 401000 }).join("\n"), /C0 must be at or below W, found C0 401000/);
+  assert.match(validateInputs({ ...ok, R: 290000 }).join("\n"), /after a compaction the context is B \+ S \+ R = 408413.*above W 400000/);
+  assert.match(validateInputs({ ...ok, S: -1 }).join("\n"), /S must be a non-negative number or left out/);
+  // The same inputs pass under 2026-11-11, which has no window.
+  assert.deepEqual(validateInputs({ ...ok, K: 410000, formula: FORMULA_TTL }), []);
+  // A stage that never compacts is not refused for a large R.
+  assert.deepEqual(validateInputs({ ...ok, T: 5, C0: 90000, R: 250000, K: 368000 }), []);
+});
+
+test("the short path does not settle step A when only the fresh side crosses K", () => {
+  // Same model, C0 under B + R (T* is never): the continue side ends below K, the fresh side passes it.
+  const inp = { W: 400000, K: 368000, C0: 150000, compacted: false, T: 30, F: 4000, O: 2000, B: 88413, R: 110000, H: 3000, M: 0, L: 0, ttl: "1h", formula: FORMULA_WINDOW };
+  const a = stepA(inp, wSonnet, wSonnet);
+  assert.equal(a.crosses, false);
+  assert.equal(a.crossesFresh, true);
+  const be = breakEven(inp, wSonnet, wSonnet, a);
+  assert.equal(be.turns, Infinity);
+  assert.ok(be.settles.includes("the fresh side crosses K"), be.settles.join("; "));
+  assert.deepEqual(breakEven({ ...inp, formula: FORMULA_TTL }, wSonnet, wSonnet, stepA({ ...inp, formula: FORMULA_TTL }, wSonnet, wSonnet)).settles, [], "formula 2026-11-11 settles it by break-even");
+});
+
+test("a coordinator pays the penalty once for each compaction and restarts at B + S + R", () => {
+  const inp = at(FORMULA_WINDOW, { To: 40 });
+  const c = coordCost(inp, wFable, 4, true);
+  const each = (KEEP_DEFAULT + probe.R) * wFable.cache_write_1h * 1e-6 + probe.H * wFable.output * 1e-6;
+  assert.ok(c.crosses);
+  assert.ok(Math.abs(c.penaltyCompaction - c.compactions * each) < 1e-9);
+  const old = coordCost({ ...inp, formula: FORMULA_TTL }, wFable, 4, true);
+  const once = probe.R * wFable.cache_write_1h * 1e-6 + probe.H * wFable.output * 1e-6;
+  assert.ok(Math.abs(old.penaltyCompaction - once) < 1e-9, "formula 2026-11-11: once, R and H only");
+  assert.ok(sessionTurns(wFable, { cStart: 0, T: 1, G: 1, O: 1, M: 0, ttl: "1h" }).penalty === 0);
+  assert.equal(freshSession(wFable, { B: 1, R: 1, T: 1, G: 1, O: 1, ttl: "1h" }).penaltyCompaction, 0);
 });

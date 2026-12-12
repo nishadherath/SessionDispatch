@@ -180,6 +180,27 @@ test("the O6 example at the wrong cache lifetime, or without its ttl row, exits 
   });
 });
 
+// Stage N2f (change C10): the N2f example's context lines, the fresh side's penalty line and its S row.
+test("the N2f example with a wrong context line, no fresh penalty line or no S row exits 1", () => {
+  withTree("gate-window", (tree) => {
+    const ex = "2026-12-12-sessiondispatch-stage-n2f.md";
+    mutateExample(tree, ex, "C_cont  = average read, continue  = 278,477", "C_cont  = average read, continue  = 422,233");
+    mutateExample(tree, ex, "n_fresh = compactions, fresh      = 2", "n_fresh = compactions, fresh      = 0");
+    mutateExample(tree, ex, "  penalty_compaction              = 2.000   (2 x ((S+R)*p_cw + H*p_out))\n  penalty_loss", "  penalty_loss");
+    const r = runGate(tree);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /Step A: C_cont states 422,233, the inputs give 278477\.3 under formula 2026-12-12/);
+    assert.match(r.stdout, /Step A: n_fresh states 0, the inputs give 2\.0 under formula 2026-12-12/);
+    assert.match(r.stdout, /Step A: cost_fresh states 8 term line\(s\), the formula gives 9 \(.*penalty_compaction, penalty_loss, cost_coord\)/);
+  });
+  withTree("gate-window-s", (tree) => {
+    mutateExample(tree, "2026-12-12-sessiondispatch-stage-n2f.md", "| Kept after a compaction S | 30,000 |", "| Kept after a compaction | 30,000 |");
+    const r = runGate(tree);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /"Kept after a compaction S" must be stated under formula 2026-12-12/);
+  });
+});
+
 test("an example under formula 2026-11-10 without its To row exits 1", () => {
   withTree("gate-coord-row", (tree) => {
     mutateExample(tree, "2026-11-02-tsunami-rebalancing-dashboard.md", "| Coordinating turns To | 30 per piece |", "| Coordinating turns | 30 per piece |");

@@ -7,7 +7,7 @@ Price table: `pricing/<date>.json` (age N days).
 
 | Input | Value | Source (measured or estimated, and how) |
 |---|---|---|
-| Formula | 2026-11-11 | `SKILL.md` step 2 as of that date |
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
 | Current model | | The harness's report of this session's model |
 | Target model | | Matrix row of step 3.1, then the table's model for that class; null with the reason when the table cannot give one (step 1.4.4) |
 | Window W | | |
@@ -22,6 +22,7 @@ Price table: `pricing/<date>.json` (age N days).
 | Fresh baseline B | | |
 | Re-read set R | list with sizes, total | |
 | Handoff size H | | |
+| Kept after a compaction S | 30,000 unless measured | The harness's compaction record (its size after compacting, less B); else the step 1.2 default, said so |
 | Cache misses M | 0 unless measured | Review pauses longer than ttl expected; a model switch is one miss of the whole context |
 | Rediscovery turns L | 0 when the unrecorded list is empty | |
 | Acceptance turns Ta | split only | |
@@ -41,15 +42,21 @@ Paste the block `node scripts/dispatch.mjs` prints, or fill this by hand:
 G       = F + O                 =
 C_end   = C0 + T * G            =
 crosses = C_end > K             =
-C_cont  = C0 + T * G / 2        =
-C_fresh = B + R + T * G / 2     =
+C_re    = B + S + R             =
+n_cont  = compactions, continue =  (0 when C_end is not above K)
+C_cont  = average read, continue =  (C0 + T * G / 2 when n_cont is 0)
+n_fresh = compactions, fresh    =  (0 when B + R + T * G is not above K)
+C_fresh = average read, fresh   =  (B + R + T * G / 2 when n_fresh is 0)
 
-cost_continue = T*C_cont*p_cr + T*G*p_cw + T*O*p_out + M*C_cont*(p_cw - p_cr) + penalty_compaction
+cost_continue = T*C_cont*p_cr + T*G*p_cw + T*O*p_out + M*C_cont*(p_cw - p_cr)
+                + n_cont x penalty_compaction
               =      USD
 cost_fresh    = H*p_out[current] + (B+R)*p_cw + T*C_fresh*p_cr + T*G*p_cw + T*O*p_out
-                + M*C_fresh*(p_cw - p_cr) + penalty_loss + cost_coord (To x 1 piece)
+                + M*C_fresh*(p_cw - p_cr) + n_fresh x penalty_compaction + penalty_loss
+                + cost_coord (To x 1 piece)
               =      USD
 T* = (H*p_out + (B+R)*p_cw + cost_coord) / ((C0 - B - R) * p_cr) = <n> turns, or n/a: the model changes
+     (settles step A only when n_cont and n_fresh are both 0)
 cost_split    = H*p_out[current] + run at sonnet + acceptance at opus (Ta, Ra) + cost_coord (To x 2 pieces)
               =      USD, or not computed: the target is below opus
 

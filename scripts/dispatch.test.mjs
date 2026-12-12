@@ -123,3 +123,53 @@ test("a table from before the field prints the Effort cell as given", () => {
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /\| p0 \| claude-sonnet-5-5 \| xhigh \|/);
 });
+
+// Stage N2f (design change C10): formula 2026-12-12 prints each side's compactions and its
+// average read, and the fresh side's penalty; every older formula still gives the figures
+// of the example written under it. Totals read in the order the calculator prints them:
+// cost_continue, cost_fresh, then cost_split where it is computed.
+function totals(args) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), ...args], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  return { out: r.stdout, usd: [...r.stdout.matchAll(/^  = (\d+\.\d\d) USD$/gm)].map((m) => m[1]) };
+}
+
+test("formula 2026-12-12 gives the N2f example's figures; --formula 2026-11-11 gives the handoff's, past the window", () => {
+  const json = ["--json", "docs/dispatch/2026-12-12-example-n2f.json", "--today", "2026-12-12"];
+  const now = totals(json);
+  assert.deepEqual(now.usd, ["36.22", "23.86"]);
+  assert.match(now.out, /^n_cont  = compactions, continue\s+= 2 /m);
+  assert.match(now.out, /^C_cont  = average read, continue\s+= 278,477 /m);
+  assert.match(now.out, /^n_fresh = compactions, fresh\s+= 2 /m);
+  assert.match(now.out, /^C_fresh = average read, fresh\s+= 270,013 /m);
+  assert.match(now.out, /^  penalty_compaction\s+= 2\.000\s+\(2 x \(\(S\+R\)\*p_cw \+ H\*p_out\)\)$/m, "the fresh side's line");
+  const old = totals([...json, "--formula", "2026-11-11"]);
+  assert.deepEqual(old.usd, ["42.57", "26.10"]);
+  assert.match(old.out, /^C_cont  = C0 \+ T \* G \/ 2\s+= 422,233$/m, "above W 400,000");
+  assert.doesNotMatch(old.out, /n_cont|n_fresh|C_re/);
+});
+
+test("the four older formulas give the figures of the examples written under them", () => {
+  const o6 = ["--json", "docs/dispatch/2026-11-10-example-o6.json", "--table", "pricing/2026-11-10.json", "--today", "2026-11-12"];
+  assert.deepEqual(totals([...o6, "--formula", "2026-11-11"]).usd.slice(0, 3), ["29.58", "18.53", "18.17"]);
+  const ts = ["--json", "docs/dispatch/2026-11-10-example-tsunami.json", "--table", "pricing/2026-11-10.json", "--today", "2026-11-12"];
+  assert.deepEqual(totals([...ts, "--formula", "2026-11-10"]).usd.slice(0, 3), ["15.88", "17.49", "28.05"]);
+  assert.deepEqual(totals([...ts, "--formula", "2026-10-29"]).usd.slice(0, 3), ["15.88", "8.93", "9.57"]);
+  const s0b = ["--current", "claude-fable-5-1", "--target", "opus", "--W", "1000000", "--K", "970000", "--C0", "254081", "--T", "60", "--F", "3000", "--O", "3000",
+    "--B", "86450", "--R", "20000", "--H", "2500", "--M", "0", "--L", "0", "--Ta", "15", "--Ra", "30000", "--compacted", "no", "--table", "pricing/2026-10-18.json", "--today", "2026-10-29"];
+  assert.deepEqual(totals([...s0b, "--formula", "2026-10-29"]).usd.slice(0, 3), ["20.01", "9.49", "7.23"]);
+  assert.deepEqual(totals([...s0b, "--formula", "2026-10-27"]).usd.slice(0, 3), ["16.41", "7.44", "5.94"]);
+});
+
+test("formula 2026-12-12 refuses K above W and a working set that does not fit after a compaction (exit 1)", () => {
+  const args = ["--current", "claude-sonnet-5-5", "--target", "sonnet", "--W", "200000", "--C0", "120000", "--T", "40", "--F", "3000", "--O", "1500",
+    "--B", "25000", "--H", "2500", "--compacted", "no", "--table", "pricing/2026-12-06.json", "--today", "2026-12-12"];
+  const k = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), ...args, "--K", "210000", "--R", "20000"], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(k.status, 1, k.stdout);
+  assert.match(k.stderr, /K must be at or below W under formula 2026-12-12/);
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), ...args, "--K", "180000", "--R", "150000"], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /after a compaction the context is B \+ S \+ R = 205,000|after a compaction the context is B \+ S \+ R = 205000/);
+  const ok = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), ...args, "--K", "210000", "--R", "20000", "--formula", "2026-11-11"], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(ok.status, 0, ok.stderr);
+});

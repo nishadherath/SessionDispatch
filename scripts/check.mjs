@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  FORMULAS, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, TTLS, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS, formulaHas, validateInputs, findModel, resolveModel,
+  FORMULAS, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, TTLS, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS, formulaHas, validateInputs, findModel, resolveModel,
   missingPrices, effectiveTtl, stepA, splitCost, breakEven, pieceCost, planCoord, coordCost, modelForClass, CLASS_RANK,
 } from "./dispatch-core.mjs";
 import { localToday, newestTableFile, validDate, validateTable } from "./price-table.mjs";
@@ -41,6 +41,7 @@ const INPUT_ROWS = [
   "Formula", "Current model", "Target model", "Window W", "Compaction point K", "Current context C0",
   "Compacted already", "Expected turns T", "Fresh input per turn F", "Output per turn O", "Fresh baseline B",
   "Re-read set R", "Handoff size H", "Cache misses M", "Rediscovery turns L", "Coordinating turns To", "Coordinator",
+  "Kept after a compaction S",
 ];
 const INSTALLED_FOLDER_ITEMS = ["pricing/", "templates/", "examples/", "models/", "scripts/"];
 const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Numbers"];
@@ -65,7 +66,7 @@ const EVAL_GUARDRAILS = new Set([1, 2, 3, 5, 6, 7, 8]); // 4 is scored on every 
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 // cost_coord and cost_coord_sonnet are null before formula 2026-11-10, so the
 // scenarios pinned to an older formula need not state them.
-const EVAL_FIGURES = ["exit", "draft", "percent", "cost_continue", "cost_fresh", "cost_split", "t_star", "crosses", "cost_coord", "cost_coord_sonnet"];
+const EVAL_FIGURES = ["exit", "draft", "percent", "cost_continue", "cost_fresh", "cost_split", "t_star", "crosses", "compactions", "cost_coord", "cost_coord_sonnet"];
 
 const findings = [];
 let stale = false;
@@ -278,6 +279,19 @@ function checkCoordLines(file, stepAText, inp, current, coordinator, table) {
   }
 }
 
+// Step 1.3's context lines under formula 2026-12-12 (C10): each "C_re", "n_cont", "C_cont",
+// "n_fresh" and "C_fresh" line that opens a line of Step A states the figure the core gives,
+// so a record's hand rule (a, b, n, l) and the calculator's turn loop cannot drift apart.
+function checkContextLines(file, stepAText, a) {
+  const want = { C_re: a.cRe, n_cont: a.nCont, C_cont: a.cCont, n_fresh: a.nFresh, C_fresh: a.cFresh };
+  for (const l of stepAText.split(/\r?\n/)) {
+    const sym = l.match(/^\s*(C_re|n_cont|C_cont|n_fresh|C_fresh)\s+=/)?.[1];
+    if (!sym) continue;
+    const stated = [...l.matchAll(/=\s*(\d[\d,]*(?:\.\d+)?)(?=\s+\(|\s*$)/g)].pop()?.[1];
+    if (stated !== undefined && !matchesStated(stated, want[sym])) fail(file, `Step A: ${sym} states ${stated}, the inputs give ${want[sym].toFixed(1)} under formula 2026-12-12`);
+  }
+}
+
 // Reads the example's Inputs table, recomputes Step A with dispatch-core.mjs
 // against the table the example names, and compares every figure it states:
 // the cost_continue, cost_fresh and cost_split totals, T*, the draft
@@ -307,6 +321,7 @@ function recomputeExample(file, text) {
   const errors = validateInputs(inp);
   if (formulaHas(inp.formula, FORMULA_GROWTH) && inp.M === undefined) errors.push(`M must be stated under formula ${inp.formula} (0 when unmeasured, and say so)`);
   if (formulaHas(inp.formula, FORMULA_COORD) && inp.To === undefined) errors.push(`"Coordinating turns To" must be stated under formula ${inp.formula} (0 when nobody coordinates, and say so)`);
+  if (formulaHas(inp.formula, FORMULA_WINDOW) && inp.S === undefined) errors.push(`"Kept after a compaction S" must be stated under formula ${inp.formula} (the measured default 30,000 when the harness gives none, and say so)`);
   if (formulaHas(inp.formula, FORMULA_TTL) && inp.ttl === undefined) errors.push(`"Cache lifetime ttl" must be stated under formula ${inp.formula} (${TTLS.join(" or ")}, with its source)`);
   const current = findModel(table, cell("Current model").split(/\s/)[0]);
   const target = findModel(table, cell("Target model").split(/\s/)[0]);
@@ -344,7 +359,9 @@ function recomputeExample(file, text) {
   if (tStar && !(own.be.turns !== null && matchesStated(tStar, own.be.turns))) fail(file, `Step A: T* is ${tStar} turns, the inputs give ${own.be.turns === null ? "none (the model changes)" : own.be.turns.toFixed(2)}`);
   const isNew = formulaHas(inp.formula, FORMULA_GROWTH), hasCoord = formulaHas(inp.formula, FORMULA_COORD), c = own.a.cont, f = own.a.fresh;
   checkTermLines(file, stepAText, inp.formula, "cost_continue", [["cache reads", c.reads], ["new context written", c.writes], ["output", c.output], ...(isNew ? [["cache misses", c.misses]] : []), ["penalty_compaction", c.penaltyCompaction]]);
-  checkTermLines(file, stepAText, inp.formula, "cost_fresh", [["handoff", f.handoff], ["first read", f.first], ["cache reads", f.reads], ["new context written", f.writes], ["output", f.output], ...(isNew ? [["cache misses", f.misses]] : []), ["penalty_loss", f.loss], ...(hasCoord ? [["cost_coord", f.coord.total]] : [])]);
+  const hasWindow = formulaHas(inp.formula, FORMULA_WINDOW);
+  checkTermLines(file, stepAText, inp.formula, "cost_fresh", [["handoff", f.handoff], ["first read", f.first], ["cache reads", f.reads], ["new context written", f.writes], ["output", f.output], ...(isNew ? [["cache misses", f.misses]] : []), ...(hasWindow ? [["penalty_compaction", f.penaltyCompaction]] : []), ["penalty_loss", f.loss], ...(hasCoord ? [["cost_coord", f.coord.total]] : [])]);
+  if (hasWindow) checkContextLines(file, stepAText, own.a);
   if (hasCoord) checkCoordLines(file, stepAText, { ...inp }, current, coordinator, table);
   checkStepBColumn(file, text, inp, table, current, coordinator);
   const side = text.match(/^Draft verdict: (continue|fresh)/m)?.[1];
@@ -560,7 +577,8 @@ function checkProse() {
 
 // The figures the calculator prints for one input, in the shape a scenario's
 // expected.calculator states them: the exit code, the draft's side and
-// reason, its percent, the three totals and T* as printed, and `crosses`.
+// reason, its percent, the three totals and T* as printed, `crosses`, and
+// (formula 2026-12-12) the compactions of each side.
 // Asynchronous so the scenarios' calculator runs overlap: one process each,
 // run in series, costs seconds per gate run on Windows.
 async function calculatorFigures(scenarioFile, flags = {}) {
@@ -575,6 +593,7 @@ async function calculatorFigures(scenarioFile, flags = {}) {
   };
   const d = out.match(/^Draft verdict: (continue|fresh|incomplete)(?:, by (class|cost|quality|break-even))?/m);
   const crosses = out.match(/^crosses = C_end > K\s+= (true|false)/m)?.[1];
+  const nCont = out.match(/^n_cont  = compactions, continue\s+= (\d+)/m)?.[1], nFresh = out.match(/^n_fresh = compactions, fresh\s+= (\d+)/m)?.[1];
   // The cost_coord block (formula 2026-11-10): each plan's figure at the coordinator and on the sonnet model.
   const key = (plan) => (plan === "Step B" ? "step_b" : plan);
   const coordLines = out.split(/\r?\n/).map((l) => l.match(COORD_LINE_RE)).filter(Boolean);
@@ -588,6 +607,7 @@ async function calculatorFigures(scenarioFile, flags = {}) {
     cost_continue: total("cost_continue on"), cost_fresh: total("cost_fresh on"), cost_split: total("cost_split: brief"),
     t_star: out.match(/^T\* =.*\s(\d[\d,]*(?:\.\d+)?) turns$/m)?.[1] ?? (/^T\* =.*never/m.test(out) ? "never" : null),
     crosses: crosses === undefined ? null : crosses === "true",
+    compactions: nCont === undefined || nFresh === undefined ? null : { continue: Number(nCont), fresh: Number(nFresh) },
     cost_coord: coord, cost_coord_sonnet: coordSonnet,
   };
 }
