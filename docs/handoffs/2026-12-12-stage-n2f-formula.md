@@ -2,7 +2,7 @@
 stage: "Stage N2f: the formula stops at the window (design change C10)"
 model: claude-opus-5-5
 effort: high
-status: in-progress
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -62,7 +62,7 @@ The projection is for the operator. It is not a limit for you. When the turns pa
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N2f | 16.11 | 70 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| N2f | 16.11 | 70 | 145 | 15.644 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 90 to 180 minutes of wall clock, with one or two full test runs. Operator review: about 30 minutes (the new example and the changed step 2).

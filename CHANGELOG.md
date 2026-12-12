@@ -2,6 +2,19 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-12: Stage N2f (design change C10). Formula 2026-12-12 is in force:
+  each session is priced turn by turn, compacts before a turn that would end
+  above K, goes back to B + S + R, grows again, and pays the compaction
+  penalty one time for each compaction. The fresh side, a coordinator, an
+  acceptance session and each piece pay it too. New input S, the context
+  that stays after a compaction (default 30,000 tokens, measured in the
+  Claude Code desktop app). New worked example
+  `examples/2026-12-12-sessiondispatch-stage-n2f.md`; new scenarios 30 and
+  31; scenarios 01, 12 and 20 use the new formula. The four older formula
+  dates give their old figures. `SKILL.md` step 3.1 has the rule of change
+  C1 (write the level of the model from `effort.map`), and step 7 says that
+  a desktop session starts a fresh session with its model and effort set.
+
 - 2026-12-12: Stage M3b (findings A7, A9, A10 and A11 of the M3 acceptance).
   The table rules refuse a `max_age_days` above 14; a value from 1 to 14 stays
   valid. The pull follows a redirect only to the same host, refuses a body

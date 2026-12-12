@@ -7,7 +7,13 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-12, sixtieth update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-12, sixty-first update, by the coordinating session (claude-fable-5-2, high).
+Done since the last update: N2f. Formula 2026-12-12 is in force (design change C10): each side is priced turn by turn, the context stays at or below K, and each compaction costs its penalty on each side. `SKILL.md` step 3.1 has the rule of change C1, and step 7 has its correction. The branch is merged into `main`.
+Stage N2 is built: N2a to N2f. Measured: 29.60 USD against 37.00 USD projected by the design (N2f 15.64 USD in 145 calls against 16.11 USD). One part is open: the one-cell guard in `eval/run.mjs` (the sixtieth update gives the cause).
+New input S, the context that stays after a compaction: default 30,000 tokens, the mean of seven compactions in the desktop app (21,080 to 40,783), all on the Fable class. It is an estimate for each other class and harness.
+Limits that N2f reports, each low: the scorer always uses the default S; the two sides use one W and K, so a target model with a different window is not modelled; the calculator prints a stack trace, not exit 3, for scenario 22 or 23 with `--formula 2026-11-11 --ttl 1h` and a table that has no 1-hour price (the fault is older than N2f).
+Next: Stage N3, the proof by evaluation. It waits for D27 and D28, and its scoring waits for the guard. D26 also waits for the operator.
+The sixtieth update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 Done since the last update: N2e (scenarios 26 to 29, the new result of scenario 21, the scorer by cell) and M3b (findings A7, A9, A10 and A11 of the M3 acceptance). The two branches are merged, and `main` is on `origin` at `42a48db`: 252 of 252 tests pass, the gate exits 0 in local time and in UTC (175 files), and the four copies are current.
 Measured: N2e 4.90 USD in 92 calls against 2.27 USD and 45 turns projected (its context reached 366,680 tokens and was compacted one time; the projection was wrong by a factor of 2); M3b 1.79 USD in 58 calls against 1.64 USD.
 One part of N2e is not done. The runner (`eval/run.mjs`, function `score`) still refuses a day that holds more than one cell. The brief of N2e told the sub-agent to remove that guard and also told it not to change the file (an error of the coordinating session). The permission check refused the sub-agent's edit, so the coordinating session does not make the edit without the operator's word. It blocks only the scoring of N3.
@@ -84,12 +90,13 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | The weekly refresh task (D21) | 2026-12-12 | A scheduled task in the desktop app, each Saturday; first run 2026-12-19. |
 | Stage N2e: scenarios, rubric and scorer | 2026-12-12 | Scenarios 26 to 29, scenario 21, the scorer by cell, the cap scaled by effort. On `origin` at `a5a0508`, 240 of 240 tests. 4.90 USD measured, 2.27 projected. The guard in `eval/run.mjs` stays (see the sixtieth update). |
 | Stage M3b: the open price defects | 2026-12-12 | A7, A9, A10 and A11 closed, each with a commit and a test. On `origin` at `42a48db`, 252 of 252 tests. 1.79 USD measured, 1.64 projected. |
+| Stage N2f: the formula stops at the window (C10) | 2026-12-12 | Formula 2026-12-12, input S, `examples/2026-12-12-sessiondispatch-stage-n2f.md`, scenarios 30 and 31, the C1 rule in step 3.1, the step 7 correction. 255 of 255 tests on the branch. 15.64 USD measured, 16.11 projected. |
 
 ## In progress
 
 | Stage | Session | Class, effort | Where | Estimate |
 |---|---|---|---|---|
-| N2f: the formula (C10), the C1 rule, the step 7 correction | started 2026-12-12 | opus, high, a sub-agent | `docs/handoffs/2026-12-12-stage-n2f-formula.md`, own worktree | 16.11 USD, 90 to 180 min |
+| No stage is in progress | | | | |
 
 The four installed copies (claude, codex, zcode, opencode) and the Cline rule file were written with
 `node scripts/install.mjs --harness all` on 2026-11-12 in F10, from `main` at `e01c4da`;
@@ -111,6 +118,7 @@ From `docs/design-2026-12-12-capability.md` sections 9 and 10. The pieces above 
 | 2 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, for the acceptance session | 22.76 USD and about 110 USD of runs (estimate) | N2, D27, D28 |
 | 3 | The removal of unreachable objects from the local Git store | the coordinating session | less than 0.50 USD | no session in the repository |
 | 4 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
+| 5 | The scorer takes S from the record; the calculator gives exit 3, not a stack trace, for a table with no 1-hour price (both low) | sonnet, medium | less than 2 USD | none |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 
