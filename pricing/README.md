@@ -69,7 +69,7 @@ origin through the REST API with the stored credential (there is no
 | Field | Meaning |
 |---|---|
 | `table_date` | Must equal the filename's date. Not in the future. |
-| `max_age_days` | Days after a family's `fetched` date past which the skill refuses that family's figures. Only families with a numeric figure count; `table_date` decides nothing about age. |
+| `max_age_days` | Days after a family's `fetched` date past which the skill refuses that family's figures. Only families with a numeric figure count; `table_date` decides nothing about age. A whole number from 1 to 14: the rules refuse a larger value (`MAX_AGE_DAYS_LIMIT` in `scripts/price-table.mjs`), and a copy may set a smaller one. |
 | `families.<name>.source` | The vendor page the figures came from. |
 | `families.<name>.fetched` | The date the page was read, or null. |
 | `families.<name>.models.<id>.class` | `haiku`, `sonnet`, `opus`, `fable` or null. The skill's tiers; providers' names do not matter. |

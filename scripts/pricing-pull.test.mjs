@@ -171,6 +171,21 @@ test("a table that starts with a byte order mark is refused: exit 5, nothing wri
   });
 });
 
+// The limit of 14 days is the procedure's, so a table that raises max_age_days is refused (A7).
+// Before the fix: a family read 32 days before, max_age_days 9999, pull "would write", exit 0.
+test("a table with max_age_days above 14 is refused: exit 5, nothing written (A7)", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE, tableText(REMOTE, "2026-11-10").replace('"max_age_days": 14', '"max_age_days": 9999'));
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 5, r.out);
+    assert.match(r.stderr, /max_age_days must be at most 14/);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+    // A stricter limit is still accepted.
+    put(s.remote, REMOTE, tableText(REMOTE).replace('"max_age_days": 14', '"max_age_days": 7'));
+    assert.equal(pull(s, ["--from", s.remote, "--dry-run"]).status, 0);
+  });
+});
+
 // A write fault is not a usage fault (exit 1): it has its own code and a message, and --json
 // still prints one object (acceptance finding A3).
 test("a table that cannot be written is exit 6 with the folder named, and --json prints one object", () => {
