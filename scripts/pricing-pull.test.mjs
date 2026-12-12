@@ -345,3 +345,114 @@ test("an HTTP failure is exit 4 with nothing written: a 404 listing, a closed po
     assert.deepEqual(names(path.join(root, "pricing")), before);
   } finally { rm(dir); }
 });
+
+// --- A10: a redirect to another host, and the size cap before and during the read ------------
+
+// One server with its own handler; open sockets are destroyed at the end so a held body never
+// keeps the test process alive.
+async function withHandler(handler, fn) {
+  const hits = [];
+  const server = http.createServer((req, res) => { hits.push(req.url); handler(req, res); });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try { await fn(`http://127.0.0.1:${server.address().port}`, hits); } finally { server.closeAllConnections(); await new Promise((ok) => server.close(ok)); }
+}
+const httpRoot = (made, dir) => { fs.cpSync(made.dir, path.join(dir, "keep"), { recursive: true }); return path.join(dir, "keep"); };
+const listingOf = (...tables) => JSON.stringify(tables.map((name) => ({ name, type: "file" })));
+
+test("a redirect to another host is refused: exit 4, the other host is never asked, nothing is written (A10)", async () => {
+  const dir = tmpDir("pull-redirect");
+  try {
+    let root;
+    sandbox((made) => { root = httpRoot(made, dir); });
+    const script = path.join(root, "scripts", "pricing-pull.mjs");
+    await withHandler((req, res) => res.writeHead(200).end(tableText(REMOTE)), async (otherUrl, otherHits) => {
+      // 127.0.0.1 on another port is another host (host and port), the same shape as a redirect off api.github.com.
+      for (const [label, where] of [["the listing", "/list"], ["the table file", `/list/${REMOTE}.json`]]) {
+        await withHandler((req, res) => {
+          if (req.url === "/list" && where === "/list") res.writeHead(302, { location: `${otherUrl}/list` }).end();
+          else if (req.url === "/list") res.writeHead(200, { "content-type": "application/json" }).end(listingOf(`${REMOTE}.json`));
+          else res.writeHead(302, { location: `${otherUrl}/list/${REMOTE}.json` }).end();
+        }, async (url) => {
+          const r = await runAsync(script, ["--today", TODAY, "--from", `${url}/list`], root);
+          assert.equal(r.status, 4, `${label}: ${r.out}`);
+          assert.match(r.stderr, /redirect to .*127\.0\.0\.1:\d+.* is refused/, label);
+          assert.deepEqual(names(path.join(root, "pricing")), [`${LOCAL}.json`], `${label}: nothing may be written`);
+        });
+      }
+      assert.deepEqual(otherHits, [], "the other host must never receive a request");
+    });
+  } finally { rm(dir); }
+});
+
+test("a redirect to the same host is followed, a redirect loop is refused (A10)", async () => {
+  const dir = tmpDir("pull-redirect-same");
+  try {
+    let root;
+    sandbox((made) => { root = httpRoot(made, dir); });
+    const script = path.join(root, "scripts", "pricing-pull.mjs");
+    await withHandler((req, res) => {
+      if (req.url === "/list") res.writeHead(301, { location: "/moved/list" }).end();
+      else if (req.url === "/moved/list") res.writeHead(200, { "content-type": "application/json" }).end(listingOf(`${REMOTE}.json`));
+      else if (req.url === `/list/${REMOTE}.json`) res.writeHead(200).end(tableText(REMOTE));
+      else res.writeHead(404).end("{}");
+    }, async (url, hits) => {
+      const r = await runAsync(script, ["--today", TODAY, "--from", `${url}/list`], root);
+      assert.equal(r.status, 0, r.out);
+      assert.deepEqual(names(path.join(root, "pricing")), [`${LOCAL}.json`, `${REMOTE}.json`]);
+      assert.deepEqual(hits, ["/list", "/moved/list", `/list/${REMOTE}.json`]);
+    });
+    await withHandler((req, res) => res.writeHead(302, { location: req.url }).end(), async (url) => {
+      const r = await runAsync(script, ["--today", TODAY, "--from", `${url}/list`, "--dry-run"], root);
+      assert.equal(r.status, 4, r.out);
+      assert.match(r.stderr, /too many redirects/);
+    });
+  } finally { rm(dir); }
+});
+
+test("a content-length above the cap is refused before the body is read (A10)", async () => {
+  const dir = tmpDir("pull-length");
+  try {
+    let root;
+    sandbox((made) => { root = httpRoot(made, dir); });
+    const script = path.join(root, "scripts", "pricing-pull.mjs");
+    // The server promises 5 MiB, sends a few bytes and holds the connection. A client that reads
+    // the body waits for the 20 s timeout; one that checks the header refuses at once.
+    await withHandler((req, res) => {
+      if (req.url === "/list") { res.writeHead(200, { "content-type": "application/json" }).end(listingOf(`${REMOTE}.json`)); return; }
+      res.writeHead(200, { "content-length": String(5 * 1048576) });
+      res.write("{ ");
+    }, async (url) => {
+      const started = Date.now();
+      const r = await runAsync(script, ["--today", TODAY, "--from", `${url}/list`], root);
+      assert.equal(r.status, 4, r.out);
+      assert.match(r.stderr, /content-length 5242880, over 1048576 bytes.* refused/);
+      assert.ok(Date.now() - started < 15000, `the refusal came after ${Date.now() - started} ms; it must not wait for the body`);
+      assert.deepEqual(names(path.join(root, "pricing")), [`${LOCAL}.json`]);
+    });
+  } finally { rm(dir); }
+});
+
+test("a body with no content-length stops at the cap: the bytes read are counted, not trusted (A10)", async () => {
+  const dir = tmpDir("pull-stream");
+  try {
+    let root;
+    sandbox((made) => { root = httpRoot(made, dir); });
+    const script = path.join(root, "scripts", "pricing-pull.mjs");
+    let sent = 0, closed = false;
+    await withHandler((req, res) => {
+      if (req.url === "/list") { res.writeHead(200, { "content-type": "application/json" }).end(listingOf(`${REMOTE}.json`)); return; }
+      res.on("close", () => { closed = true; });
+      res.writeHead(200); // chunked: no content-length
+      const chunk = Buffer.alloc(65536, 0x20);
+      const timer = setInterval(() => { if (closed || sent > 64 * 1048576) clearInterval(timer); else { sent += chunk.length; res.write(chunk); } }, 1);
+    }, async (url) => {
+      const started = Date.now();
+      const r = await runAsync(script, ["--today", TODAY, "--from", `${url}/list`], root);
+      assert.equal(r.status, 4, r.out);
+      assert.match(r.stderr, /is over 1048576 bytes.* refused/);
+      assert.ok(Date.now() - started < 15000, `${Date.now() - started} ms: the read must stop at the cap, not run to the timeout`);
+      assert.ok(sent < 40 * 1048576, `the server sent ${sent} bytes; the client must hang up soon after the cap`);
+      assert.deepEqual(names(path.join(root, "pricing")), [`${LOCAL}.json`]);
+    });
+  } finally { rm(dir); }
+});

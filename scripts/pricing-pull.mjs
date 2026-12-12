@@ -25,11 +25,14 @@
 // never skipped for an older one. An existing file is never overwritten or deleted. File
 // names from the source are matched against a strict YYYY-MM-DD.json pattern before use, and
 // the file URL is built from the listing URL, never taken from a field in the listing, so a
-// hostile listing cannot steer the read to another host or path. A table dated up to
-// CLOCK_SKEW_DAYS ahead of the local day is valid (a table is named for its maker's local day
-// and time zones differ by up to two calendar days) but is held, not written, until the local
-// day reaches it, because every reader here refuses a table from the future. Standard library
-// only, Node 20 or later.
+// hostile listing cannot steer the read to another host or path. A redirect is followed only
+// within the host of the request (host and port, never from https down to http, at most
+// MAX_REDIRECTS), and a body is read only up to MAX_TABLE_BYTES: a content-length above it is
+// refused before the read, and the bytes that arrive are counted whatever the header says. A
+// table dated up to CLOCK_SKEW_DAYS ahead of the local day is valid (a table is named for its
+// maker's local day and time zones differ by up to two calendar days) but is held, not written,
+// until the local day reaches it, because every reader here refuses a table from the future.
+// Standard library only, Node 20 or later.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,6 +47,8 @@ const API_ROOT = "https://api.github.com";
 const TABLES_FOLDER = "pricing";
 const TIMEOUT_MS = 20000;
 const MAX_TABLE_BYTES = 1048576;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const CLOCK_SKEW_DAYS = 2;
 const DAY_MS = 86400000;
 const TABLE_NAME = /^\d{4}-\d{2}-\d{2}\.json$/;
@@ -79,24 +84,79 @@ const addDays = (date, days) => new Date(Date.parse(date) + days * DAY_MS).toISO
 const describeError = (e) => e?.cause?.code ?? e?.cause?.message ?? e?.message ?? String(e);
 
 /**
- * A GET with a timeout and a size cap. Returns the body as a Buffer; throws Stop(4) with the
- * URL named on a network fault, a non-200 status or a body over MAX_TABLE_BYTES.
+ * The next URL of a redirect, or a Stop(4) when it leaves the host of the request that started
+ * the read (host and port; a step from https down to http is refused too). A redirect is the one
+ * way a source could send this command to a host that the operator did not name.
+ */
+function redirectTarget(res, from, start) {
+  const location = res.headers.get("location");
+  let next;
+  try { next = new URL(location ?? "", from); } catch { next = null; }
+  if (next === null || !location) throw new Stop(4, "source-error", `cannot read ${from}: HTTP ${res.status} redirect with no usable Location header (found ${JSON.stringify(location)})`);
+  const origin = new URL(start);
+  if (next.host !== origin.host || (origin.protocol === "https:" && next.protocol !== "https:")) {
+    throw new Stop(4, "source-error", `cannot read ${from}: the redirect to ${next.origin} is refused; only a redirect within ${origin.host} is followed`);
+  }
+  return next.toString();
+}
+
+/**
+ * Reads at most MAX_TABLE_BYTES from a response: a content-length above the cap is refused
+ * before any byte is read, and the bytes that arrive are counted whatever the header said, so a
+ * chunked or understated body is cut off at the cap (the connection is then cancelled).
+ */
+async function readCapped(res, url) {
+  const declared = res.headers.get("content-length");
+  if (declared !== null && /^\d+$/.test(declared) && Number(declared) > MAX_TABLE_BYTES) {
+    await res.body?.cancel().catch(() => {});
+    throw new Stop(4, "source-error", `${url} sends content-length ${declared}, over ${MAX_TABLE_BYTES} bytes; a table that large is refused before it is read`);
+  }
+  const chunks = [];
+  let total = 0;
+  try {
+    for await (const chunk of res.body ?? []) {
+      total += chunk.length;
+      if (total > MAX_TABLE_BYTES) {
+        await res.body.cancel().catch(() => {});
+        throw new Stop(4, "source-error", `${url} is over ${MAX_TABLE_BYTES} bytes (read ${total} before it stopped); a table that large is refused`);
+      }
+      chunks.push(chunk);
+    }
+  } catch (e) {
+    if (e instanceof Stop) throw e;
+    throw new Stop(4, "source-error", `cannot read ${url}: ${describeError(e)}`);
+  }
+  return Buffer.concat(chunks, total);
+}
+
+/**
+ * A GET with a timeout, a size cap and no unvetted redirect. Returns the body as a Buffer; throws
+ * Stop(4) with the URL named on a network fault, a non-200 status, a redirect to another host
+ * (or more than MAX_REDIRECTS redirects), or a body over MAX_TABLE_BYTES.
  */
 async function get(url, accept) {
-  let res;
-  try {
-    res = await fetch(url, { headers: { Accept: accept, "User-Agent": "session-dispatch-pricing-pull" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-  } catch (e) {
-    throw new Stop(4, "source-error", `cannot read ${url}: ${describeError(e)}; check the network, then run this command again`);
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  let at = url;
+  for (let hops = 0; ; hops += 1) {
+    let res;
+    try {
+      res = await fetch(at, { headers: { Accept: accept, "User-Agent": "session-dispatch-pricing-pull" }, signal, redirect: "manual" });
+    } catch (e) {
+      throw new Stop(4, "source-error", `cannot read ${at}: ${describeError(e)}; check the network, then run this command again`);
+    }
+    if (REDIRECT_STATUSES.has(res.status)) {
+      await res.body?.cancel().catch(() => {});
+      if (hops >= MAX_REDIRECTS) throw new Stop(4, "source-error", `cannot read ${url}: too many redirects (more than ${MAX_REDIRECTS})`);
+      at = redirectTarget(res, at, url);
+      continue;
+    }
+    if (res.status !== 200) {
+      await res.body?.cancel().catch(() => {});
+      const hint = res.status === 403 || res.status === 429 ? " (a rate limit, probably; unauthenticated reads are limited per hour, so try again later)" : "";
+      throw new Stop(4, "source-error", `cannot read ${at}: HTTP ${res.status}${hint}`);
+    }
+    return readCapped(res, at);
   }
-  if (res.status !== 200) {
-    const hint = res.status === 403 || res.status === 429 ? " (a rate limit, probably; unauthenticated reads are limited per hour, so try again later)" : "";
-    throw new Stop(4, "source-error", `cannot read ${url}: HTTP ${res.status}${hint}`);
-  }
-  let body;
-  try { body = Buffer.from(await res.arrayBuffer()); } catch (e) { throw new Stop(4, "source-error", `cannot read ${url}: ${describeError(e)}`); }
-  if (body.length > MAX_TABLE_BYTES) throw new Stop(4, "source-error", `${url} is ${body.length} bytes; a table over ${MAX_TABLE_BYTES} bytes is refused`);
-  return body;
 }
 
 /** The source: { label, names(), read(name) }. A folder of tables, or a GitHub contents listing. */
