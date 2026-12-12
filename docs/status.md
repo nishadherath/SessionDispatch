@@ -10,7 +10,7 @@ arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 Last updated: 2026-12-13, sixty-third update, by the coordinating session (claude-fable-5-2, high).
 The operator decided D26, D27 and D28 on 2026-12-13: "Yes, all three" (A, C, A). D26 A: a live read of the three vendor pages, and a class for each model for the operator's yes. D27 C: tiers A, B and C of Stage N3, in that order, with a stop when a cell is below the bar. D28 A: the Codex login and the Antigravity login, after the doctor command shows a login; if not, Codex only.
 Two stages start, in parallel, each in its own worktree: Stage N3 (a session on claude-fable-5-2 at `high`) and Stage D26 (a Sonnet sub-agent at `medium`). The coordinating session merges, records and pushes.
-Still open for the operator: the one-cell guard in `eval/run.mjs`. Until the answer, N3 prepares and scores each cell under its own `--date`.
+The operator permitted the removal of the one-cell guard in `eval/run.mjs` on 2026-12-13 ("Yes, remove it"). Stage N3 makes the change as its first fix, because it has `eval/`. Nothing waits for the operator now except the classes that Stage D26 will propose.
 The sixty-second update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 `main` with N2f is on `origin` at `c33d9c6`: 267 of 267 tests pass, the gate exits 0 in local time and in UTC (180 files), and the four copies are current.
 The unreachable objects of the old history are removed from the local Git store (D24): `git reflog expire --expire-unreachable=now --all`, then `git gc --prune=now`. Before: 1,282 unreachable objects. After: 0, and `git fsck` reports no fault.
@@ -125,7 +125,7 @@ From `docs/design-2026-12-12-capability.md` section 10 and from the reports of t
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | The one-cell guard in `eval/run.mjs` and its test | the coordinating session, or sonnet | less than 1 USD | the operator's word |
+| 1 | The one-cell guard in `eval/run.mjs` and its test | Stage N3, as its first fix | less than 1 USD | permitted by the operator on 2026-12-13 |
 | 2 | The classes of the models of deepseek, kimi and glm | the operator, from the report of Stage D26 | 10 min of review | Stage D26 |
 | 3 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
 | 4 | The scorer takes S from the record; the calculator gives exit 3, not a stack trace, for a table with no 1-hour price (both low) | sonnet, medium | less than 2 USD | none |
