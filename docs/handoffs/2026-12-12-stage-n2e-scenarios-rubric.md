@@ -2,7 +2,7 @@
 stage: "Stage N2e: scenarios, rubric and scorer (the proofs of design changes C1 to C5 and C8)"
 model: claude-sonnet-5-5
 effort: high
-status: ready
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -65,7 +65,7 @@ The projection is for the operator. It is not a limit for you. When the turns pa
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N2e | 2.27 | 45 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| N2e | 2.27 | 45 | 92 | 4.897 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 50 to 100 minutes of wall clock, with one full test run at the end. Operator review: about 15 minutes.

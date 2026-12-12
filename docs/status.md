@@ -7,7 +7,15 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-12, fifty-ninth update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-12, sixtieth update, by the coordinating session (claude-fable-5-2, high).
+Done since the last update: N2e (scenarios 26 to 29, the new result of scenario 21, the scorer by cell) and M3b (findings A7, A9, A10 and A11 of the M3 acceptance). The two branches are merged, and `main` is on `origin` at `42a48db`: 252 of 252 tests pass, the gate exits 0 in local time and in UTC (175 files), and the four copies are current.
+Measured: N2e 4.90 USD in 92 calls against 2.27 USD and 45 turns projected (its context reached 366,680 tokens and was compacted one time; the projection was wrong by a factor of 2); M3b 1.79 USD in 58 calls against 1.64 USD.
+One part of N2e is not done. The runner (`eval/run.mjs`, function `score`) still refuses a day that holds more than one cell. The brief of N2e told the sub-agent to remove that guard and also told it not to change the file (an error of the coordinating session). The permission check refused the sub-agent's edit, so the coordinating session does not make the edit without the operator's word. It blocks only the scoring of N3.
+The brief of N2d left out two parts that the design gave it: the rule of change C1 in `SKILL.md` step 3.1 and the correction of step 7. N2f has them now.
+New open defect, low (found by M3b): `scripts/dispatch.mjs` does not use the table rules, so a table that is edited by hand to a `max_age_days` above 14 passes the calculator's own check. The gate, the validator and the pull command refuse it.
+In progress: N2f (the formula stops at the window, C10), an Opus sub-agent at `high` in its own worktree.
+D26, D27 and D28 still wait for the operator, and so does the guard above.
+The fifty-ninth update, of 2026-12-12, by the coordinating session (claude-fable-5-2, high), follows.
 Done since the last update: N2c (two model notes; a Model and effort section in each adapter) and N2d (the skill text: changes C2 to C6). The two branches are merged into `main`. `main` with N2c is on `origin` at `a82f799`: 227 of 227 tests pass, and the gate exits 0 in local time and in UTC. The four copies are current.
 The weekly refresh task exists in the desktop app (D21): "SessionDispatch: weekly price table refresh", each Saturday at about 09:14 local time, first run 2026-12-19. It follows `docs/tasks/price-refresh.md`. The app saved no permission mode with it, so a run can stop and ask; the operator can set the mode in the task.
 The N2d session had 1 failure in 227 tests: the time-limit case of the C8 runner test (Stage N2b) gave its retry 3.6 seconds, which is too short on a loaded machine. Fixed in `d24821d`: 6 and 12 seconds.
@@ -74,13 +82,14 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | Stage N2c: notes and adapters (C7, C9) | 2026-12-12 | `models/claude-sonnet-5-5.md` and `models/claude-opus-5-5.md`; a Model and effort section in nine adapters. On `origin` at `a82f799`, 227 of 227 tests. 1.23 USD measured. |
 | Stage N2d: the skill text (C2 to C6) | 2026-12-12 | `SKILL.md`, the two templates and the Fable note. Commit `5174ecc`, merged. 3.21 USD measured, 9.82 projected. |
 | The weekly refresh task (D21) | 2026-12-12 | A scheduled task in the desktop app, each Saturday; first run 2026-12-19. |
+| Stage N2e: scenarios, rubric and scorer | 2026-12-12 | Scenarios 26 to 29, scenario 21, the scorer by cell, the cap scaled by effort. On `origin` at `a5a0508`, 240 of 240 tests. 4.90 USD measured, 2.27 projected. The guard in `eval/run.mjs` stays (see the sixtieth update). |
+| Stage M3b: the open price defects | 2026-12-12 | A7, A9, A10 and A11 closed, each with a commit and a test. On `origin` at `42a48db`, 252 of 252 tests. 1.79 USD measured, 1.64 projected. |
 
 ## In progress
 
 | Stage | Session | Class, effort | Where | Estimate |
 |---|---|---|---|---|
-| N2e: scenarios, rubric and scorer | started 2026-12-12 | sonnet, high, a sub-agent | `docs/handoffs/2026-12-12-stage-n2e-scenarios-rubric.md`, own worktree | 2.27 USD, 50 to 100 min |
-| M3b: the open price defects (A7, A9, A10, A11) | started 2026-12-12 | sonnet, high, a sub-agent | `docs/handoffs/2026-12-12-stage-m3b-price-defects.md`, own worktree | 1.64 USD, 40 to 80 min |
+| N2f: the formula (C10), the C1 rule, the step 7 correction | started 2026-12-12 | opus, high, a sub-agent | `docs/handoffs/2026-12-12-stage-n2f-formula.md`, own worktree | 16.11 USD, 90 to 180 min |
 
 The four installed copies (claude, codex, zcode, opencode) and the Cline rule file were written with
 `node scripts/install.mjs --harness all` on 2026-11-12 in F10, from `main` at `e01c4da`;
@@ -98,9 +107,10 @@ From `docs/design-2026-12-12-capability.md` sections 9 and 10. The pieces above 
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | N2f: the formula (C10), with a new worked example | opus, high | 14.21 USD | N2e |
+| 1 | The one-cell guard in `eval/run.mjs` and its test | the coordinating session, or sonnet | less than 1 USD | the operator's word |
 | 2 | N3: the proof by evaluation: twelve cells, 142 runs | fable, high, for the acceptance session | 22.76 USD and about 110 USD of runs (estimate) | N2, D27, D28 |
 | 3 | The removal of unreachable objects from the local Git store | the coordinating session | less than 0.50 USD | no session in the repository |
+| 4 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 

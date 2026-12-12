@@ -2,7 +2,7 @@
 stage: "Stage N2f: the formula stops at the window (design change C10)"
 model: claude-opus-5-5
 effort: high
-status: ready
+status: in-progress
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---

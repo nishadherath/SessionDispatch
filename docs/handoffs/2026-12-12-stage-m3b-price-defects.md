@@ -2,7 +2,7 @@
 stage: "Stage M3b: the four open findings of the acceptance of Stage M3 (A7 code part, A9, A10, A11)"
 model: claude-sonnet-5-5
 effort: high
-status: ready
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -62,7 +62,7 @@ The projection is for the operator. It is not a limit for you. When the turns pa
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| M3b | 1.64 | 35 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
+| M3b | 1.64 | 35 | 58 | 1.786 | `node scripts/session-cost.mjs <transcript>` |
 
 ## Time projection
 40 to 80 minutes of wall clock, with one full test run at the end. Operator review: about 10 minutes.
