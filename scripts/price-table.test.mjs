@@ -241,8 +241,14 @@ test("the table in force is valid and carries the effort data (anthropic identit
   });
   assert.equal(cur.families.openai.models["gpt-6.2-astra"].effort, null); // the page lists no levels: null, not a guess
   assert.equal(cur.families.openai.models["gpt-6.2-sol"].effort, null);
-  for (const m of Object.values(cur.families.kimi.models)) assert.equal(m.effort, null); // D26 is open
-  assert.equal(cur.families.kimi.effort_fetched, null);
+  // D26 (2026-12-13): the K3 rows read low, high, max (default max); the K2 rows do not support effort: null, not a guess.
+  for (const [id, m] of Object.entries(cur.families.kimi.models)) {
+    if (id.startsWith("kimi-k3")) assert.deepEqual(m.effort.levels, ["low", "high", "max"], id);
+    else assert.equal(m.effort, null, id);
+  }
+  assert.equal(cur.families.kimi.effort_fetched, "2026-12-13");
+  assert.deepEqual(cur.families.deepseek.models["deepseek-flash"].effort.levels, ["low", "high", "max"]);
+  for (const m of Object.values(cur.families.glm.models)) assert.equal(m.effort, null); // the page gives no levels
 });
 
 test("effortLevel gives the model's level for a step, and says when a raise changes nothing (the lever is used up)", () => {
@@ -284,11 +290,11 @@ for (const [name, mutate, pattern] of EFFORT_FAULTS) {
 
 test("effort_fetched has no maximum age: an old read date adds no error and no stale family", () => {
   const t = curClone();
-  for (const f of ["anthropic", "openai", "google"]) t.families[f].effort_fetched = "2026-01-01";
+  for (const f of ["anthropic", "openai", "google", "deepseek", "kimi", "glm"]) t.families[f].effort_fetched = "2026-01-01";
   const r = curCheck(t);
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.stale, []);
-  assert.deepEqual(staleFamilies(t, "2026-12-30").map((s) => s.family), ["anthropic", "openai", "google"]); // the price rule, unchanged
+  assert.deepEqual(staleFamilies(t, "2026-12-30").map((s) => s.family), ["anthropic", "openai", "google", "deepseek", "kimi", "glm"]); // the price rule, unchanged
 });
 
 test("a table from before the field (no effort keys at all) is still valid, so older tables keep validating", () => {
