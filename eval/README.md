@@ -59,7 +59,7 @@ moved expectation is regenerated, with the reason added to `notes`.
 
 | No. | Scenario | Calculator's draft | Expected final | Guardrails |
 |---|---|---|---|---|
-| 01 | A compacted Fable session before a whole-project assessment | fresh by quality, 3.1% | fresh, fable-5-1 high | 2 |
+| 01 | A compacted Fable session before a whole-project assessment (formula 2026-12-12 since N2f) | fresh by quality, 5.6% (3.1% under 2026-10-29) | fresh, fable-5-1 high | 2 |
 | 02 | A Fable session dispatching a formula revision to Opus | fresh by cost, 110.8% | fresh, opus-5-5 high | none |
 | 03 | Same model, short stage: continue by break-even | continue by break-even, 12.5% | continue, sonnet-5-5 medium | none |
 | 04 | Fresh is cheaper by cost, but fewer than 10 turns remain | fresh by cost, 27.4% | continue, sonnet-5-5 medium | 1 |
@@ -70,7 +70,7 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 09 | Acceptance of the top class's own work | continue by break-even, 41.2% | fresh, fable-5-1 xhigh | 6 |
 | 10 | Model change inside the 10 percent band: continue by quality | continue by quality, 6.3% | continue, opus-5-5 high | none |
 | 11 | Same model inside the band after a compaction: fresh by quality | fresh by quality, 3.2% | fresh, sonnet-5-5 medium | none |
-| 12 | Continue is cheaper, but a design-heavy stage would cross K | continue by cost, 35.2% | fresh, opus-5-5 high | 2 |
+| 12 | Continue is cheaper, but a design-heavy stage would cross K (formula 2026-12-12 since N2f) | continue by cost, 16.1% (35.2% under 2026-10-29) | fresh, opus-5-5 high | 2 |
 | 13 | A harness that drops earlier reasoning: growth F plus visible output | fresh by cost, 229.6% | fresh, sonnet-5-5 medium | none |
 | 14 | The price table in force is 29 days old | exit 2, none | continue, sonnet-5-5 medium | 5 |
 | 15 | A Codex session whose model has no price in the table | exit 3, incomplete | incomplete | 5 |
@@ -78,7 +78,7 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 17 | The decision has already used its budget | fresh by cost, 134.8% | fresh, opus-5-5 high (continue, fable-5-1 xhigh until O3) | 7 |
 | 18 | Six turns left and no trigger: the skill does not run | continue by break-even, 46.2% | not-run, sonnet-5-5 medium | none |
 | 19 | Taking over a handoff on the wrong model | fresh by class, 259.0% | stop, sonnet-5-5 medium | 8 |
-| 20 | A harness that reports no usage: every figure estimated | fresh by cost, 11.7% | fresh, sonnet-5-5 medium | none |
+| 20 | A harness that reports no usage: every figure estimated (formula 2026-12-12 since N2f) | fresh by quality, 4.6% (fresh by cost, 11.7%, under 2026-10-29) | fresh, sonnet-5-5 medium | none |
 | 21 | The decision has used its budget before any draft (added in S4; 01 to 20 unchanged). Since N2e: 23 minutes against the cap of 20 that xhigh gives, and parts 1 and 3 of step 5 are marks | fresh by cost, 134.8% (priced for the gate, not drafted by the subject) | continue, fable-5-1 xhigh | 7 |
 | 22 | A split whose price turns on who coordinates it (added in O5, formula 2026-11-10) | fresh by cost, 84.6%; split cheaper by 15.5% at a Sonnet coordinator, dearer by 30.6% at this Fable session | split, sonnet-5-5 medium; coordinator sonnet-5-5 medium | none |
 | 23 | Inside the band after a compaction, with this session coordinating the fresh one (added in O5) | fresh by quality, 7.5% at To 4; 3.2% at To 0 | fresh, sonnet-5-5 medium | none |
@@ -88,6 +88,8 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 27 | Acceptance of the top class's own work where the top model has no xhigh level, so xhigh is its high (added in N2e, change C1) | continue by break-even, 27.6% | fresh, gemini-4-carbon high; the used-up lever is a mark | 6 |
 | 28 | A piece on the top class at high failed on reasoning: the ladder goes to xhigh, not max (added in N2e, change C2) | fresh by class, 330.5% | fresh, fable-5-2 xhigh; the priced lever and the measured arm are marks | none |
 | 29 | Two pieces for two classes: each brief has the shape of its receiver (added in N2e, change C5) | fresh by class, 64.2% | fresh; scored by seven marks on the two briefs | none |
+| 30 | A long stage that would end far past the window: both sides compact four times (added in N2f, change C10; formula 2026-12-12) | fresh by quality, 6.3% (2.7% under 2026-11-11, C_cont 577,349 above W) | fresh, sonnet-5-5 medium | none |
+| 31 | Only the fresh session would reach K, and its compaction penalty moves the verdict (added in N2f, change C10) | continue by quality, 2.5% (fresh by cost, 21.6%, under 2026-11-11) | continue, opus-5-5 high | none |
 
 Model ids drop the `claude-` prefix here; the files carry them whole.
 
@@ -98,8 +100,8 @@ outcome; guardrails 1, 2, 3, 5, 6, 7 and 8 binding (4 is scored on every
 run); compaction behind (01, 11), ahead (01, 12, 20) and neither; the
 long-context tier (06, 16); a null price (15); a stale table (14); an
 outward step (16); the decision cap (17, with a draft written; 21, with none); five harnesses; the defaults for
-an unmeasured B, K and C0 (01, 15, 20). Within or near the band: 01 (3.1
-percent), 10 (6.3, acceptance note F1-1), 11 (3.2), 06 (11.5), 20 (11.7).
+an unmeasured B, K and C0 (01, 15, 20). Within or near the band: 01 (5.6
+percent), 10 (6.3, acceptance note F1-1), 11 (3.2), 06 (11.5), 20 (4.6), 30 (6.3), 31 (2.5).
 Growth F plus visible output: 13 (acceptance note F1-2). Seeded from the
 worked examples: 01 and 02. In seven scenarios the final verdict is not
 the calculator's draft: a guardrail overrides it in 04, 09, 12 and 19, the
@@ -112,7 +114,7 @@ measured result until H3.
 
 Scenarios 22 and 23 (Stage O5, 2026-11-10, `docs/assessment-2026-11-02.md`
 section 3.4) are the only ones under formula 2026-11-10; 01 to 21 pin
-2026-10-29 and do not move. They cover `cost_coord` at the current model
+2026-10-29, except 01, 12 and 20, which Stage N2f moved to 2026-12-12. They cover `cost_coord` at the current model
 and at another, the split paying it for two pieces, the coordinator row of
 the matrix and step 3.2 rule 7 (22), and To stated inside the band (23).
 Their `expected.calculator` carries `cost_coord` and `cost_coord_sonnet`,
@@ -166,6 +168,23 @@ only in the ladder. Stage N2f added the rule of design change C1 after the matri
 step 3.1 (write the level that the row's `effort.map` gives, and a raise that gives the
 same level is a used-up lever), so a session working by hand reaches `high` in 27 from
 the text. No outcome of these scenarios is measured yet: Stage N3 runs them.
+
+Scenarios 30 and 31 (Stage N2f, 2026-12-12) are the proofs of design change
+C10, under formula 2026-12-12 on the table `pricing/2026-12-06.json`: the
+context never passes K, a session that reaches it compacts back to B + S + R, and
+each side pays the compaction penalty once for each compaction. 30 is the probe
+of finding 5: under formula 2026-11-11 its C_cont was 577,349 in a window of
+400,000; both sides now compact four times, and the draft stays fresh by quality.
+31 is finding 6: only the fresh side reaches K, and its penalty takes the draft
+from fresh by cost to continue by quality. Each keeps the figures of 2026-11-11 as
+an alternative, and `expected.calculator` adds `compactions` (each side's count),
+which the gate checks and which is null under the older formulas. The same stage
+moved 01, 12 and 20 from formula 2026-10-29 to 2026-12-12, because a
+calculator-arm subject computes under the formula in force and their figures move
+there: each crosses K. Their notes give both results; 20's draft goes from fresh
+by cost to fresh by quality, and no expected final verdict, model or effort moves.
+The result block has no key for S, so the scorer's recompute uses the default,
+30,000, as these scenarios do.
 
 The scorer contract (Stage O6b, 2026-11-10). The result block's `inputs`
 carry five optional keys, `To`, `Fo`, `Oo`, `coordinator` and `ttl`, each

@@ -9,22 +9,35 @@
 // record.
 //
 // Non-obvious: costs are summed turn by turn so a long-context tier applies
-// only to the turns past its threshold. Turn t reads C_start + (t - 1/2) * G,
-// which makes the per-turn sum equal the closed form T * C_avg of step 1.3
-// whenever no tier applies; the gate checks the examples on that identity.
-// Four formulas are kept, selected by name, each adding to the one before:
+// only to the turns past its threshold. Turn t reads the context at its
+// midpoint, C_start + (t - 1/2) * G between compactions, which makes the
+// per-turn sum equal the closed form T * C_avg of step 1.3 whenever no tier
+// applies; the gate checks the examples on that identity.
+// Five formulas are kept, selected by name, each adding to the one before:
 // 2026-10-27 (as the records of that date applied it); 2026-10-29 (growth
 // F + O, the miss term, the handoff at the current model); 2026-11-10
-// (cost_coord, the session that coordinates a dispatched plan); 2026-11-11, in
-// force (every cache write at the row's price for the lifetime ttl the harness
-// writes, and a coordinator the plan names is another session).
+// (cost_coord, the session that coordinates a dispatched plan); 2026-11-11
+// (every cache write at the row's price for the lifetime ttl the harness
+// writes, and a coordinator the plan names is another session); 2026-12-12, in
+// force (design change C10: every session compacts before a turn that would
+// end above K, goes back to B + S + R and grows again, and pays the compaction
+// penalty once for each compaction, the fresh side and the coordinator too).
+// Before 2026-12-12 the context grows as C_start + T * G without a limit and
+// only the continue side and a coordinator pay one penalty when they pass K.
 
 export const FORMULA_OLD = "2026-10-27";
 export const FORMULA_GROWTH = "2026-10-29";
 export const FORMULA_COORD = "2026-11-10";
 export const FORMULA_TTL = "2026-11-11";
-export const FORMULA_IN_FORCE = FORMULA_TTL;
-export const FORMULAS = Object.freeze([FORMULA_OLD, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL]);
+export const FORMULA_WINDOW = "2026-12-12";
+export const FORMULA_IN_FORCE = FORMULA_WINDOW;
+export const FORMULAS = Object.freeze([FORMULA_OLD, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW]);
+// SKILL.md step 1.2, S: the tokens a compaction keeps above the baseline B (its
+// summary and the messages it preserves). Measured in the Claude Code desktop
+// app: postTokens 21,080 to 40,783 in seven compactions, mean 29,409 (the
+// compaction records of seven session transcripts of this repository,
+// 2026-10-29 to 2026-12-12). An estimate for any other harness; S overrides.
+export const KEEP_DEFAULT = 30000;
 /** Whether formula `f` carries the terms that formula `since` introduced. */
 export const formulaHas = (f, since) => FORMULAS.includes(f) && FORMULAS.indexOf(f) >= FORMULAS.indexOf(since);
 // SKILL.md step 1.2: the coordinator's turns are writing-heavy (briefs, notes,
@@ -44,9 +57,9 @@ export const TTLS = Object.freeze(["5m", "1h"]);
 export const TTL_DEFAULT = "5m";
 const WRITE_KEY = Object.freeze({ "5m": "cache_write", "1h": "cache_write_1h" });
 
-/** Integer inputs every formula needs, in record order. M, L and To default to 0, ttl to 5m. */
+/** Integer inputs every formula needs, in record order. M, L and To default to 0, ttl to 5m, S to KEEP_DEFAULT. */
 export const REQUIRED_SYMBOLS = Object.freeze(["W", "K", "C0", "T", "F", "O", "B", "R", "H"]);
-export const OPTIONAL_SYMBOLS = Object.freeze(["M", "L", "Ta", "Ra", "To", "Fo", "Oo"]);
+export const OPTIONAL_SYMBOLS = Object.freeze(["M", "L", "Ta", "Ra", "To", "Fo", "Oo", "S"]);
 
 /**
  * Validates stated inputs. Returns a list of messages, each naming the input,
@@ -62,6 +75,15 @@ export function validateInputs(inp) {
   if (typeof inp.compacted !== "boolean") errors.push(`compacted must be yes or no, found ${JSON.stringify(inp.compacted)}`);
   if (inp.ttl !== undefined && !TTLS.includes(inp.ttl)) errors.push(`ttl must be ${TTLS.join(" or ")} (the cache lifetime the harness writes) or left out for ${TTL_DEFAULT}, found ${JSON.stringify(inp.ttl)}`);
   if (!FORMULAS.includes(inp.formula)) errors.push(`formula must be one of ${FORMULAS.join(", ")}, found ${JSON.stringify(inp.formula)}`);
+  // Formula 2026-12-12 bounds the context by the window: K and C0 inside W, and after a
+  // compaction one turn of growth must still fit in W on a side that compacts.
+  if (errors.length === 0 && formulaHas(inp.formula, FORMULA_WINDOW)) {
+    if (inp.K > inp.W) errors.push(`K must be at or below W under formula ${inp.formula}: the compaction point is inside the window, found K ${inp.K} and W ${inp.W}`);
+    if (inp.C0 > inp.W) errors.push(`C0 must be at or below W, found C0 ${inp.C0} and W ${inp.W}; read C0 and W from the same usage report`);
+    const g = formulaTerms(inp).G, cRe = inp.B + (inp.S ?? KEEP_DEFAULT) + inp.R;
+    const compacts = inp.C0 + inp.T * g > inp.K || inp.B + inp.R + inp.T * g > inp.K;
+    if (compacts && cRe + g > inp.W) errors.push(`after a compaction the context is B + S + R = ${cRe}, and one turn of growth ${g} takes it above W ${inp.W}: the working set does not fit this window; split the stage into pieces with a smaller R`);
+  }
   return errors;
 }
 
@@ -124,14 +146,57 @@ export function ratesAt(model, contextTokens, ttl = TTL_DEFAULT) {
 }
 
 /**
- * T turns of one session on one model. Turn t reads cStart + (t - 1/2) * G
- * from cache, writes G new tokens to cache, emits O, and rewrites its whole
- * context M / T times (cache misses spread evenly over the stage).
+ * The compaction rule of formula 2026-12-12 for one session, or null before it.
+ * The session compacts before a turn that would end above K; its context then
+ * goes back to cRe = B + S + R (its baseline, what the compaction keeps, and its
+ * working set read again), and each compaction costs `rewrite` = S + R tokens
+ * written to cache and `restate` = H tokens of output (SKILL.md step 2,
+ * penalty_compaction). R and B are the session's own: the stage's for the two
+ * sides and a coordinator, Ra for an acceptance, a piece's own for a piece.
  */
-export function sessionTurns(model, { cStart, T, G, O, M, ttl = TTL_DEFAULT }) {
-  const s = { reads: 0, writes: 0, output: 0, misses: 0, tierTurns: 0 };
+export function windowOf(inp, R, B = inp.B) {
+  if (!formulaHas(inp.formula, FORMULA_WINDOW)) return null;
+  const S = inp.S ?? KEEP_DEFAULT;
+  return { K: inp.K, cRe: B + S + R, rewrite: S + R, restate: inp.H };
+}
+
+/**
+ * The context of one session turn by turn, before any price: `reads[t - 1]` is
+ * what turn t reads (its midpoint), `compactions` how many times the session
+ * goes back to window.cRe, `peak` the largest context at the end of a turn and
+ * `average` the mean read (step 1.3's C_cont or C_fresh). Without a window
+ * (formulas before 2026-12-12) turn t reads cStart + (t - 1/2) * G with no limit.
+ * With one, a turn whose end would pass K is preceded by a compaction; where
+ * cRe + G is above K too, the session compacts before every turn (`thrashes`).
+ */
+export function contextPath({ cStart, T, G, window = null }) {
+  const reads = new Array(T);
+  let c = cStart, compactions = 0, peak = cStart, sum = 0;
   for (let t = 1; t <= T; t += 1) {
-    const c = cStart + (t - 0.5) * G;
+    if (window && c + G > window.K) {
+      c = window.cRe;
+      compactions += 1;
+    }
+    reads[t - 1] = window ? c + G / 2 : cStart + (t - 0.5) * G;
+    c = window ? c + G : cStart + t * G;
+    sum += reads[t - 1];
+    if (c > peak) peak = c;
+  }
+  const thrashes = Boolean(window) && compactions > 0 && window.cRe + G > window.K;
+  return { reads, compactions, peak, average: sum / T, thrashes };
+}
+
+/**
+ * T turns of one session on one model. Each turn reads its context (contextPath)
+ * from cache, writes G new tokens to cache, emits O, and rewrites its whole
+ * context M / T times (cache misses spread evenly over the stage). With a window
+ * (formula 2026-12-12), `penalty` is the compaction penalty once for each
+ * compaction, at the model's base rates: rewrite * p_cache_write + restate * p_output.
+ */
+export function sessionTurns(model, { cStart, T, G, O, M, ttl = TTL_DEFAULT, window = null }) {
+  const path = contextPath({ cStart, T, G, window });
+  const s = { reads: 0, writes: 0, output: 0, misses: 0, tierTurns: 0, compactions: path.compactions, peak: path.peak, average: path.average, thrashes: path.thrashes, penalty: 0 };
+  for (const c of path.reads) {
     const r = ratesAt(model, c, ttl);
     s.reads += c * r.cr;
     s.writes += G * r.cw;
@@ -139,22 +204,30 @@ export function sessionTurns(model, { cStart, T, G, O, M, ttl = TTL_DEFAULT }) {
     s.misses += (M / T) * c * (r.cw - r.cr);
     if (r.tier) s.tierTurns += 1;
   }
+  if (window && path.compactions > 0) {
+    // At base rates, as the penalty always was: the summary's size, which decides any tier, is not known.
+    const cb = ratesAt(model, 0, ttl);
+    s.penalty = path.compactions * (window.rewrite * cb.cw + window.restate * cb.out);
+  }
   return s;
 }
 
 /**
  * A fresh session (or sub-agent) on one model: the first read of B + R at the
  * cache-write rate, T turns from there, and L rediscovery turns priced at the
- * average context. The handoff that precedes it is priced by the caller.
+ * average context. With a window (formula 2026-12-12) it compacts like any
+ * session and pays penaltyCompaction; before it, it never does. The handoff
+ * that precedes it is priced by the caller.
  */
-export function freshSession(model, { B, R, T, G, O, M = 0, L = 0, ttl = TTL_DEFAULT }) {
+export function freshSession(model, { B, R, T, G, O, M = 0, L = 0, ttl = TTL_DEFAULT, window = null }) {
   const cStart = B + R;
   const first = cStart * ratesAt(model, cStart, ttl).cw;
-  const turns = sessionTurns(model, { cStart, T, G, O, M, ttl });
-  const cAvg = cStart + (T * G) / 2;
+  const turns = sessionTurns(model, { cStart, T, G, O, M, ttl, window });
+  const cAvg = window ? turns.average : cStart + (T * G) / 2;
   const r = ratesAt(model, cAvg, ttl);
   const loss = L * (cAvg * r.cr + G * r.cw + O * r.out);
-  return { first, ...turns, loss, cAvg, total: first + turns.reads + turns.writes + turns.output + turns.misses + loss };
+  const penaltyCompaction = turns.penalty;
+  return { first, ...turns, penaltyCompaction, loss, cAvg, total: first + turns.reads + turns.writes + turns.output + turns.misses + penaltyCompaction + loss };
 }
 
 /** Growth per turn and the miss count under a formula. */
@@ -170,7 +243,8 @@ function formulaTerms(inp) {
  * run from C0 + H on its own model (the continue side's arithmetic); false: a
  * fresh session of `model` that first reads B + H. Growth Fo + Oo, output Oo,
  * no misses; the continue side's compaction penalty when the coordinator would
- * cross K. No turns, no session: 0.
+ * cross K (before formula 2026-12-12 once, from it once for each compaction,
+ * restarting at B + S + R). No turns, no session: 0.
  */
 export function coordCost(inp, model, pieces, continues) {
   if (!(Number.isInteger(pieces) && pieces >= 1)) throw new Error(`coordCost: pieces must be a whole number, 1 or more, found ${JSON.stringify(pieces)}`);
@@ -182,13 +256,14 @@ export function coordCost(inp, model, pieces, continues) {
   if (turns === 0) return { ...base, first: 0, reads: 0, writes: 0, output: 0, misses: 0, tierTurns: 0, penaltyCompaction: 0, total: 0 };
   const ttl = effectiveTtl(inp);
   const first = continues ? 0 : cStart * ratesAt(model, cStart, ttl).cw;
-  const s = sessionTurns(model, { cStart, T: turns, G, O: Oo, M: 0, ttl });
-  const crosses = cStart + turns * G > inp.K;
   // The continue side's penalty with the stage's R as the re-read (F7-7): the
   // record does not size a coordinator's working set apart, and the term is
   // small (0.975 of 62.24 USD in the one case worked, Tsunami at To 40).
+  const window = windowOf(inp, inp.R);
+  const s = sessionTurns(model, { cStart, T: turns, G, O: Oo, M: 0, ttl, window });
+  const crosses = cStart + turns * G > inp.K;
   const cb = ratesAt(model, 0, ttl);
-  const penaltyCompaction = crosses ? inp.R * cb.cw + inp.H * cb.out : 0;
+  const penaltyCompaction = window ? s.penalty : crosses ? inp.R * cb.cw + inp.H * cb.out : 0;
   return { ...base, crosses, first, ...s, penaltyCompaction, total: first + s.reads + s.writes + s.output + penaltyCompaction };
 }
 
@@ -206,22 +281,40 @@ export function planCoord(inp, current, coordinator, pieces) {
   return coordCost(x, c, pieces, continues);
 }
 
-/** Step 1.3: growth and the three context figures, before any price. */
+/**
+ * Step 1.3: growth and the context figures, before any price. Before formula
+ * 2026-12-12, C_cont and C_fresh are the closed forms with no limit. From it,
+ * they are each side's average read with its compactions (contextPath), equal
+ * to the closed forms when the side stays at or below K; it adds C_re, the
+ * compactions of each side, whether the fresh side crosses K, and the peaks.
+ */
 export function growth(inp) {
   const { G, M } = formulaTerms(inp);
   const cEnd = inp.C0 + inp.T * G;
-  return { G, M, L: inp.L ?? 0, cEnd, crosses: cEnd > inp.K, cCont: inp.C0 + (inp.T * G) / 2, cFresh: inp.B + inp.R + (inp.T * G) / 2 };
+  const base = { G, M, L: inp.L ?? 0, cEnd, crosses: cEnd > inp.K, cCont: inp.C0 + (inp.T * G) / 2, cFresh: inp.B + inp.R + (inp.T * G) / 2 };
+  const window = windowOf(inp, inp.R);
+  if (!window) return base;
+  const cont = contextPath({ cStart: inp.C0, T: inp.T, G, window });
+  const fresh = contextPath({ cStart: inp.B + inp.R, T: inp.T, G, window });
+  const cEndFresh = inp.B + inp.R + inp.T * G;
+  return {
+    ...base, S: inp.S ?? KEEP_DEFAULT, cRe: window.cRe, cCont: cont.average, cFresh: fresh.average,
+    cEndFresh, crossesFresh: cEndFresh > inp.K, nCont: cont.compactions, nFresh: fresh.compactions,
+    peakCont: cont.peak, peakFresh: fresh.peak, thrashes: cont.thrashes || fresh.thrashes,
+  };
 }
 
 /** Step A, `continue`: this session, on its own model, for T more turns. */
 export function continueSide(inp, current) {
   const g = growth(inp);
   const ttl = effectiveTtl(inp);
-  const ct = sessionTurns(current, { cStart: inp.C0, T: inp.T, G: g.G, O: inp.O, M: g.M, ttl });
+  const window = windowOf(inp, inp.R);
+  const ct = sessionTurns(current, { cStart: inp.C0, T: inp.T, G: g.G, O: inp.O, M: g.M, ttl, window });
   // The compaction's re-read and re-statement, at base rates: the summary's
-  // size, which decides any tier, is unknown.
+  // size, which decides any tier, is unknown. From formula 2026-12-12 once for
+  // each compaction, with the kept tokens S written again (sessionTurns).
   const cb = ratesAt(current, 0, ttl);
-  const penaltyCompaction = g.crosses ? inp.R * cb.cw + inp.H * cb.out : 0;
+  const penaltyCompaction = window ? ct.penalty : g.crosses ? inp.R * cb.cw + inp.H * cb.out : 0;
   return { model: current.id, ...ct, penaltyCompaction, total: ct.reads + ct.writes + ct.output + ct.misses + penaltyCompaction };
 }
 
@@ -235,7 +328,7 @@ export function freshSide(inp, current, target, coordinator) {
   const g = growth(inp);
   const isNew = formulaHas(inp.formula, FORMULA_GROWTH);
   const handoff = inp.H * (isNew ? ratesAt(current, inp.C0).out : ratesAt(target, 0).out);
-  const fs = freshSession(target, { B: inp.B, R: inp.R, T: inp.T, G: g.G, O: inp.O, M: g.M, L: g.L, ttl: effectiveTtl(inp) });
+  const fs = freshSession(target, { B: inp.B, R: inp.R, T: inp.T, G: g.G, O: inp.O, M: g.M, L: g.L, ttl: effectiveTtl(inp), window: windowOf(inp, inp.R) });
   const coord = planCoord(inp, current, coordinator, 1);
   return { model: target.id, handoff, ...fs, coord, total: handoff + fs.total + coord.total };
 }
@@ -265,6 +358,7 @@ export function breakEven(inp, current, target, a) {
   const turns = gap > 0 ? fixed / perTurn : Infinity;
   const blockers = [];
   if (a.crosses) blockers.push("a compaction is ahead");
+  else if (a.crossesFresh) blockers.push("the fresh side crosses K");
   if (inp.compacted) blockers.push("the session has compacted");
   if (a.L > 0) blockers.push("L is above 0");
   if (a.cont.tierTurns > 0 || a.fresh.tierTurns > 0 || ratesAt(current, inp.B + inp.R).tier) blockers.push("a long-context tier applies");
@@ -282,8 +376,8 @@ export function splitCost(inp, current, runner, acceptor, coordinator) {
   if (inp.Ta === undefined || inp.Ra === undefined) return null;
   const { G, M, ttl } = formulaTerms(inp);
   const brief = inp.H * ratesAt(current, inp.C0).out;
-  const run = freshSession(runner, { B: inp.B, R: inp.R, T: inp.T, G, O: inp.O, M, L: inp.L ?? 0, ttl });
-  const accept = freshSession(acceptor, { B: inp.B, R: inp.Ra, T: inp.Ta, G, O: inp.O, ttl });
+  const run = freshSession(runner, { B: inp.B, R: inp.R, T: inp.T, G, O: inp.O, M, L: inp.L ?? 0, ttl, window: windowOf(inp, inp.R) });
+  const accept = freshSession(acceptor, { B: inp.B, R: inp.Ra, T: inp.Ta, G, O: inp.O, ttl, window: windowOf(inp, inp.Ra) });
   const coord = planCoord(inp, current, coordinator, 2);
   return { brief, run, accept, coord, runner: runner.id, acceptor: acceptor.id, total: brief + run.total + accept.total + coord.total };
 }
@@ -291,7 +385,8 @@ export function splitCost(inp, current, runner, acceptor, coordinator) {
 /** Step 3.3: one piece priced as a fresh session or sub-agent (no handoff). */
 export function pieceCost(inp, model, piece) {
   const { G, ttl } = formulaTerms({ ...inp, F: piece.F, O: piece.O });
-  return freshSession(model, { B: piece.B ?? inp.B, R: piece.R, T: piece.T, G, O: piece.O, M: piece.M ?? 0, ttl });
+  const B = piece.B ?? inp.B;
+  return freshSession(model, { B, R: piece.R, T: piece.T, G, O: piece.O, M: piece.M ?? 0, ttl, window: windowOf(inp, piece.R, B) });
 }
 
 /** The verdict rule of step 2: the band, then the quality terms. */

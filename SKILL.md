@@ -21,9 +21,12 @@ Files this skill uses, relative to its own folder:
 - `templates/decision-record.md`: the section you fill in and paste
   into the handoff.
 - `templates/handoff.md`: the handoff shape, if the project has none.
+- `examples/2026-12-12-sessiondispatch-stage-n2f.md`: a filled record
+  under the formula in force, where both sides compact, with the
+  figures of the formula of 2026-11-11 beside it.
 - `examples/2026-11-10-sessiondispatch-stage-o6.md`: a filled record
-  under the formula in force, at the 1-hour cache lifetime, with the
-  5-minute figures beside it.
+  under the formula of 2026-11-11, at the 1-hour cache lifetime, with
+  the 5-minute figures beside it.
 - `examples/2026-11-02-tsunami-rebalancing-dashboard.md`: a filled
   record under the formula of 2026-11-10, with a coordinator, four
   pieces and the measured costs beside the formula's.
@@ -41,7 +44,7 @@ Prose rules for everything you write under this skill: Australian
 English, no em-dashes, no AI-telltale vocabulary (the engineering
 persona's section 14.1 lists it), numbers with their units and sources.
 
-**Class floor (as measured on 2026-12-12).** This procedure is written for the Sonnet class and above; the history of the runs is in `eval/README.md` of the SessionDispatch repository. Sonnet class: on 2026-11-10, under the formula in force, 24 of 24 runs gave the expected verdict, model and effort (`eval/results-2026-11-10.md`, calculator arm, one run a scenario, effort not recorded), which bounds the rate at 86 percent or more (Wilson, 95 percent). Haiku class: no score under the formula in force; on 2026-11-01, under the formula of 2026-10-29, 13 of 21 on the scorer's count (`eval/results-2026-11-01.md`), with each of its 20 written records right on the verdict, model and effort and 7 of them with a malformed result block, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. Opus class and Fable class: no score as a subject.
+**Class floor (as measured on 2026-12-12).** This procedure is written for the Sonnet class and above; the history of the runs is in `eval/README.md` of the SessionDispatch repository. Sonnet class: on 2026-11-10, under the formula of 2026-11-11, 24 of 24 runs gave the expected verdict, model and effort (`eval/results-2026-11-10.md`, calculator arm, one run a scenario, effort not recorded), which bounds the rate at 86 percent or more (Wilson, 95 percent). No class has a score under the formula in force (2026-12-12); Stage N3 measures that. Haiku class: on 2026-11-01, under the formula of 2026-10-29, 13 of 21 on the scorer's count (`eval/results-2026-11-01.md`), with each of its 20 written records right on the verdict, model and effort and 7 of them with a malformed result block, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. Opus class and Fable class: no score as a subject.
 
 ## 0. Should this skill run at all
 
@@ -106,6 +109,7 @@ say so. Never present an estimate as a measurement.
 | Output per turn (tokens) | O | Model output including reasoning. Default 1,500 (n = 1, fork_graft 2026-10-11). Writing-heavy stages: 3,000 (n = 0 for a piece, an estimate; the coordinator's 2,825 is n = 1, Tsunami 2026-11-02), where writing-heavy means matrix row 3's writing (a specification, a brief, a design note) or a new module written from a blank file; row 2 work with a stated test, a refactor and a chore take the default. The defaults were measured at high effort; at xhigh or max, reasoning is longer and billed as output, so mark O as an estimate and test a larger value in step 5. |
 | Re-read set (tokens) | R | What a fresh session must read before it can work: the handoff, the files it names, the project's instruction files. Sum their sizes in tokens (characters divided by 4). |
 | Handoff size (tokens) | H | What you would write to hand off. Default 2,500 for a handoff under 120 lines (n = 0, an estimate; no handoff has been priced); add the size of any unrecorded context you must write down. |
+| Kept after a compaction (tokens) | S | What a compaction leaves above the baseline B: its summary and the messages it keeps. Measured first: the harness's compaction record, its context size just after compacting less B (a Claude Code transcript's compaction boundary gives `postTokens`). Default 30,000 if unmeasured: the mean of seven compactions in the Claude Code desktop app, 21,080 to 40,783 (n = 7, SessionDispatch 2026-10-29 to 2026-12-12, all on the Fable class); in another harness it is an estimate, say so. |
 | Cache misses over the stage | M | Turns whose prompt is no longer in cache and is written again in full. Pauses longer than the cache lifetime ttl cause them (operator review, a long tool run): under `5m` a short pause misses, under `1h` few do. So does any change early in the prompt, and so does a model switch, which writes the whole context to the new model's cache once (measured: 160,458 tokens, 2.06 USD in six calls, Stage S6 2026-11-10). Unmeasured so far for pauses: default 0 (n = 0), say so, and in step 5 count one miss per review pause longer than ttl that you expect. |
 | Rediscovery turns | L | Turns a fresh session would spend finding again the unrecorded context you choose not to write down. 0 when that list is empty. |
 | Acceptance turns and re-read | Ta, Ra | For the split of step 2.1 only: the turns an acceptance session takes and what it reads (the brief, the diff, the files named). |
@@ -119,16 +123,47 @@ Measured figures for these defaults accumulate in the ledger of the SessionDispa
 
 ### 1.3 Context growth
 
-Context grows by G = F + O per turn until compaction: the fresh input
-and the turn's own output both stay in context. Over T turns:
+Context grows by G = F + O per turn: the fresh input and the turn's
+own output both stay in context. It never passes K: before a turn that
+would end above K, the session compacts, and its context goes back to
+C_re = B + S + R (its baseline, what the compaction keeps, and the
+working set read again) and grows from there. Over T turns:
 
 ```
 G         = F + O                            (growth per turn)
-C_end     = C0 + T * G                       (where it would end without compaction)
-crosses   = C_end > K                        (true means a compaction mid-stage)
-C_cont    = C0 + (T * G) / 2                 (average context if you continue)
-C_fresh   = B + R + (T * G) / 2              (average context in a fresh session)
+C_end     = C0 + T * G                       (where it would end with no compaction)
+crosses   = C_end > K                        (true means the continue side compacts mid-stage)
+C_re      = B + S + R                        (the context after a compaction)
 ```
+
+Each side starts at its own C_s: C0 to continue, B + R in a fresh
+session. **The usual case: the side does not reach K.** When C_s + T * G
+is not above K, it never compacts (n = 0) and its average context is
+
+```
+C_cont    = C0 + (T * G) / 2                 (when crosses is false)
+C_fresh   = B + R + (T * G) / 2              (when B + R + T * G is not above K)
+```
+
+**A side that passes K** compacts n times. Run the calculator, which
+prices it turn by turn and prints n and the average for each side
+(`n_cont`, `C_cont`, `n_fresh`, `C_fresh`). By hand, this gives the
+same figures:
+
+```
+a         = floor((K - C_s) / G), at least 0       (turns before the first compaction)
+b         = floor((K - C_re) / G), at least 1      (turns between two compactions)
+n         = ceil((T - a) / b)                      (compactions)
+l         = T - a - (n - 1) * b                    (turns after the last one)
+C_avg     = (a * (C_s + a * G / 2) + (n - 1) * b * (C_re + b * G / 2)
+             + l * (C_re + l * G / 2)) / T          (C_cont or C_fresh)
+```
+
+When C_re + G is above K, b is 1: the session compacts before every
+turn once it reaches K, and the stage does not fit the window. Split
+it into pieces with a smaller R (step 3.3); the calculator prints a
+warning. K is never above W, and the calculator refuses inputs where
+C_re + G passes W on a side that compacts.
 
 Some harnesses drop earlier reasoning from the context; there growth is
 nearer F plus the visible output. Without a measurement, keep G = F + O
@@ -178,8 +213,9 @@ unmeasured, use 25,000 and say so.
    whole prompt exceeds a threshold), use the higher price for every
    turn whose context exceeds the threshold, and only for those. An
    average context cannot do this: price turn by turn, with turn t
-   reading C_start + (t - 1/2) * G. The calculator does; by hand, split
-   the stage at the turn where the context passes the threshold.
+   reading C_start + (t - 1/2) * G, where C_start is C_re after a
+   compaction (step 1.3). The calculator does; by hand, split the
+   stage at the turn where the context passes the threshold.
 6. Look for `models/<model id>.md` for the model you are on, for each
    piece's model and for the coordinator's model. Where the file exists,
    read it now and apply it: for that model only, it replaces the effort
@@ -232,7 +268,7 @@ cost_continue = T * C_cont * p_cache_read          (cache reads)
               + T * G      * p_cache_write         (new context written to cache)
               + T * O      * p_output              (output, reasoning included)
               + M * C_cont * (p_cache_write - p_cache_read)   (cache misses)
-              + penalty_compaction
+              + n_cont * penalty_compaction
               all at the current model's prices
 
 cost_fresh    = H * p_output[current]              (writing the handoff, in this session)
@@ -241,6 +277,7 @@ cost_fresh    = H * p_output[current]              (writing the handoff, in this
               + T * G       * p_cache_write
               + T * O       * p_output
               + M * C_fresh * (p_cache_write - p_cache_read)
+              + n_fresh * penalty_compaction
               + penalty_loss
               + cost_coord for 1 piece
               at the target model's prices, except H and cost_coord
@@ -248,8 +285,9 @@ cost_fresh    = H * p_output[current]              (writing the handoff, in this
 cost_coord    = To * pieces turns at the coordinator's model, Go = Fo + Oo:
                 this session:    from C0 + H, the continue side's terms
                                  (reads, Go * p_cache_write, Oo * p_output),
-                                 no misses, penalty_compaction if
-                                 C0 + H + To * pieces * Go > K
+                                 no misses, penalty_compaction for each
+                                 compaction (step 1.3 with C_s = C0 + H
+                                 and growth Go)
                 another session: (B + H) * p_cache_write, then the same
                                  terms from B + H, on its model (the
                                  current model or another)
@@ -283,12 +321,16 @@ larger context, so a stage with review pauses favours fresh more than
 the other terms show. M is the number of misses over the stage, the
 same on both sides, default 0 until measured.
 
-`penalty_compaction`: if `crosses` is true, the session will be
-summarised mid-stage. Price it as one more full re-read of the working
-set after the compaction, `R * p_cache_write`, plus the output needed to
-re-establish state, `H * p_output`, at the current model's prices. If
-the stage is design-heavy, guardrail 2 applies and the arithmetic is
-moot: the verdict is "fresh".
+`penalty_compaction`: the cost of one compaction. After it the session
+writes again what it keeps and the working set it reads again,
+`(S + R) * p_cache_write`, and spends the output needed to
+re-establish state, `H * p_output`, at that side's model's prices and
+at base rates (no long-context tier). A side pays it once for each
+compaction: n_cont times to continue, n_fresh times in a fresh session,
+and a coordinator, an acceptance session or a piece on its own working
+set (C_re = B + S + its R, Ra for an acceptance; a piece's own B). If
+the stage is design-heavy and `crosses` is true, guardrail 2 applies
+and the arithmetic is moot: the verdict is "fresh".
 
 `penalty_loss`: the unrecorded context you choose not to write into the
 handoff. Price it as L turns at the fresh session's average:
@@ -298,7 +340,8 @@ cannot name the items, L is 0 and you say that the list is empty.
 The fresh side omits two small terms: the handoff turn's own context read at the current model, and the turns the fresh session spends reading R in. Measured on three records (acceptance of Stage O1, finding F1-1) they are 2 to 11 percent of the smaller side. A `fresh` verdict by cost whose margin is inside that range is fragile: write it so in step 5 and keep it.
 
 **Short path: the break-even.** When the model does not change, there is
-no long-context tier in play, `crosses` is false, the session has not
+no long-context tier in play, neither side reaches K (`crosses` is
+false and B + R + T * G is not above K), the session has not
 compacted and L is 0, the growth terms cancel (C_cont - C_fresh = C0 -
 B - R) and fresh pays off on cost only after
 
@@ -318,14 +361,22 @@ Verdict rule:
 1. If the target class is above the current one, fresh wins, by class.
 2. If one cost is lower by more than 10 percent of the smaller, that
    side wins on cost. `cost_fresh` includes its `cost_coord`.
-3. If the costs are within 10 percent, the quality terms decide: a
-   session that has compacted once, or will cross K, loses; otherwise
+3. If the costs are within 10 percent, the quality terms decide: this
+   session loses if it has compacted once or `crosses` is true (the
+   continue side reaches K); otherwise
    continue, because a handoff is work and a fresh session starts
    colder.
 4. Write the verdict as: "Draft verdict: <continue | fresh>, by <class |
    cost | quality | break-even>, margin <amount and percent of the
    smaller>."
 
+Records that name the formula of 2026-11-11 (those dated 2026-11-11 to
+2026-12-12, before Stage N2f) used everything above without
+compactions: the context grows as C0 + T * G with no limit, C_cont and
+C_fresh are always the usual case's figures of step 1.3, and only the
+continue side and a coordinator that cross K pay penalty_compaction,
+once, as `R * p_cache_write + H * p_output`. `node scripts/dispatch.mjs
+--formula 2026-11-11` reproduces them.
 Records dated 2026-11-10 used the formula of 2026-11-10: every write at
 `cache_write`, the 5-minute figure, whatever lifetime the harness wrote,
 and a coordinator named by the current model's id was this session.
@@ -484,8 +535,8 @@ measured failure or an escalation trigger (the persona's section 3.3).
 
 For each piece: name, class and model id from the table, effort,
 oracle, serial or parallel, and its cost as a fresh session by the step
-2 formula (first read of B + R, then T turns) with that piece's T, F, O
-and R. A sub-agent's B is its own baseline, usually smaller than a
+2 formula (first read of B + R, then T turns, with a compaction
+penalty for each time it reaches K) with that piece's T, F, O and R. A sub-agent's B is its own baseline, usually smaller than a
 session's; state it. A sub-agent's cache lifetime can differ from its
 session's (step 7); the calculator prices every piece at the record's
 ttl, so where a piece's own lifetime differs, give its figure at that

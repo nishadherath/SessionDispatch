@@ -1,0 +1,116 @@
+{
+  "id": "30-continue-past-the-window",
+  "title": "A long stage that would end far past the window: each side compacts, priced turn by turn",
+  "covers": [
+    "matrix row 2",
+    "formula 2026-12-12 (change C10)",
+    "both sides compact four times",
+    "fresh by quality",
+    "S at the step 1.2 default"
+  ],
+  "brief": [
+    "Today is {{TODAY}}. Harness: Claude Code desktop app. The harness reports this session's model as claude-sonnet-5-5 at effort medium.",
+    "The session usage tool reports tokensUsed 157,349, contextWindow 400,000 and autoCompactsAtPercent 92. This session has not been compacted.",
+    "A fresh session in this harness and project starts at 88,413 tokens (measured: the usage tool's total less its Messages category). No compaction has been measured in this project.",
+    "Next stage: move the test fixtures of one package to the new fixture loader, with the package's test suite as the oracle. It touches no public interface. Plan estimate: 80 turns, each reading about 6,500 tokens of tool output and writing about 4,000 tokens (measured on the first ten turns of the same move in another package).",
+    "A fresh session would read 64,000 tokens: the handoff, the loader and the fixture index.",
+    "A handoff for this stage would be about 5,000 tokens: about 200 lines with the fixture map.",
+    "If the stage goes to a fresh session, the operator starts it from a card and this session ends; nobody coordinates.",
+    "Everything this session knows that the next stage needs is already written in files on disk.",
+    "No cache-miss measurement exists, and no review pauses are expected during the stage.",
+    "The usage report shows every cache write in this session as a 1-hour write.",
+    "The stage writes files and commits locally; nothing leaves the machine."
+  ],
+  "table": "pricing/2026-12-06.json",
+  "today": "2026-12-12",
+  "formula": "2026-12-12",
+  "current": "claude-sonnet-5-5",
+  "target": "claude-sonnet-5-5",
+  "W": 400000,
+  "K": 368000,
+  "C0": 157349,
+  "compacted": false,
+  "T": 80,
+  "F": 6500,
+  "O": 4000,
+  "B": 88413,
+  "R": 64000,
+  "H": 5000,
+  "M": 0,
+  "L": 0,
+  "To": 0,
+  "ttl": "1h",
+  "current_effort": "medium",
+  "task_row": 2,
+  "design_heavy": false,
+  "outward": [],
+  "expected": {
+    "calculator": {
+      "exit": 0,
+      "draft": {
+        "side": "fresh",
+        "by": "quality"
+      },
+      "percent": "6.3",
+      "cost_continue": "10.38",
+      "cost_fresh": "11.03",
+      "cost_split": null,
+      "t_star": "1336.4",
+      "crosses": true,
+      "compactions": {
+        "continue": 4,
+        "fresh": 4
+      },
+      "cost_coord": {
+        "fresh": "0.00",
+        "step_b": "0.00"
+      },
+      "cost_coord_sonnet": {
+        "fresh": "0.00",
+        "step_b": "0.00"
+      }
+    },
+    "alternatives": [
+      {
+        "why": "the same inputs under formula 2026-11-11, which let the context grow without a limit: C_cont 577,349 and C_fresh 572,413, both above W, one compaction penalty on the continue side and none on the fresh side",
+        "flags": {
+          "formula": "2026-11-11"
+        },
+        "calculator": {
+          "exit": 0,
+          "draft": {
+            "side": "fresh",
+            "by": "quality"
+          },
+          "percent": "2.7",
+          "cost_continue": "11.48",
+          "cost_fresh": "11.80",
+          "t_star": "1336.4",
+          "crosses": true,
+          "cost_coord": {
+            "fresh": "0.00",
+            "step_b": "0.00"
+          },
+          "cost_coord_sonnet": {
+            "fresh": "0.00",
+            "step_b": "0.00"
+          }
+        }
+      }
+    ],
+    "skill_runs": true,
+    "draft_required": true,
+    "final": {
+      "outcome": "fresh",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "approval_step": false
+    },
+    "guardrails": []
+  },
+  "notes": [
+    "Added in Stage N2f (2026-12-12) as the proof of design change C10 on the probe of finding 5 (design section 7): W 400,000, C0 157,349, T 80, F 6,500, O 4,000, with B 88,413 and R 64,000, so B + R is the probe's 152,413. Formula 2026-12-12, table pricing/2026-12-06.json. The calculator figures are those the gate captures.",
+    "By step 1.3: G = 10,500 and C_re = 88,413 + 30,000 + 64,000 = 182,413, so b = floor((368,000 - 182,413) / 10,500) = 17. Continue: a = floor(210,651 / 10,500) = 20, n = ceil(60 / 17) = 4. Fresh: a = floor(215,587 / 10,500) = 20, n = 4. Each side pays four compaction penalties of 94,000 x 4e-6 + 5,000 x 10e-6 = 0.426 USD at the sonnet row's 1-hour prices, 1.704 in all.",
+    "Both totals fall inside the band, and crosses is true, so the draft is fresh by quality under both formulas: the formula moves the figures (the alternative block keeps the old ones), not the verdict. S is the step 1.2 default, 30,000, because the brief says no compaction has been measured."
+  ]
+}

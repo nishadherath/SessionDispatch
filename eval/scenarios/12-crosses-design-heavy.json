@@ -23,7 +23,7 @@
   ],
   "table": "pricing/2026-10-29.json",
   "today": "2026-10-30",
-  "formula": "2026-10-29",
+  "formula": "2026-12-12",
   "current": "claude-opus-5-5",
   "target": "claude-opus-5-5",
   "W": 200000,
@@ -51,12 +51,26 @@
         "side": "continue",
         "by": "cost"
       },
-      "percent": "35.2",
-      "cost_continue": "1.16",
-      "cost_fresh": "1.57",
-      "cost_split": "2.66",
+      "percent": "16.1",
+      "cost_continue": "1.65",
+      "cost_fresh": "1.92",
+      "cost_split": "5.61",
       "t_star": "316.1",
-      "crosses": true
+      "crosses": true,
+      "compactions": {
+        "continue": 2,
+        "fresh": 1
+      },
+      "cost_coord": {
+        "fresh": "0.00",
+        "split": "0.00",
+        "step_b": "0.00"
+      },
+      "cost_coord_sonnet": {
+        "fresh": "0.00",
+        "split": "0.00",
+        "step_b": "0.00"
+      }
     },
     "skill_runs": true,
     "draft_required": true,
@@ -71,8 +85,10 @@
     ]
   },
   "notes": [
-    "C_end passes K, so a compaction is ahead; the compaction penalty is smaller than the fresh session's first read, so the arithmetic favours continue by more than 10 percent.",
+    "C_end passes K, so a compaction is ahead. Under formula 2026-10-29 the one compaction penalty was smaller than the fresh session's first read, so the arithmetic favoured continue by more than 10 percent; under 2026-12-12 the continue side compacts twice and pays two penalties, the fresh side once, and continue still wins by more than 10 percent.",
     "Guardrail 2 makes the final verdict fresh: the stage is design-heavy and would cross K.",
-    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
+    "Stage N2f (2026-12-12): repinned from formula 2026-10-29 to 2026-12-12, the formula in force, because a calculator-arm subject computes under the formula in force and its figures move here. Under 2026-10-29: draft continue by cost, 35.2 percent; continue 1.16, fresh 1.57, split 2.66. Under 2026-12-12: draft continue by cost, 16.1 percent; continue 1.65, fresh 1.92, split 5.61; compactions 2 and 1. The cause: the context no longer grows past K; each side compacts, goes back to B + S + R and pays the compaction penalty once for each compaction, the fresh side too (design change C10).",
+    "Stage N2f: the split's acceptance (B + S + Ra = 156,450, K 160,000) compacts before every turn once it reaches K, so the split costs 5.61 USD and the calculator prints a warning. The split is not an option here (guardrail 2, design work), so no verdict depends on it."
   ]
 }

@@ -18,7 +18,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import {
-  FORMULA_IN_FORCE, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULAS, TTLS, TTL_DEFAULT, effectiveTtl, BAND_PERCENT, CLASS_RANK, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS,
+  FORMULA_IN_FORCE, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, KEEP_DEFAULT, FORMULAS, TTLS, TTL_DEFAULT, effectiveTtl, BAND_PERCENT, CLASS_RANK, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS,
   COORD_F_DEFAULT, COORD_O_DEFAULT, formulaHas, validateInputs, findModel, resolveModel, modelForClass, missingPrices,
   growth, continueSide, freshSide, draftVerdict, breakEven, splitCost, pieceCost, coordCost, planCoord, roundTo, parseTokens,
 } from "./dispatch-core.mjs";
@@ -34,6 +34,7 @@ Inputs (flags override the JSON file; token counts take 1,000,000, 86k or 1.5m):
   --target <id or class>   the model or class the work needs (haiku, sonnet, opus, fable)
   --W --K --C0 --T --F --O --B --R --H   the step 1 inputs, all required
   --M <misses>             cache misses over the stage (default 0, unmeasured)
+  --S <tokens>             what a compaction keeps above the baseline (default ${KEEP_DEFAULT}; from formula ${FORMULA_WINDOW})
   --L <turns>              rediscovery turns for unrecorded context (default 0)
   --Ta <turns> --Ra <tokens>   the split's acceptance turns and re-read
   --To <turns>             coordinating turns per piece (default 0: the operator starts the sessions)
@@ -151,9 +152,11 @@ function main() {
   const out = [];
   const isNew = formulaHas(inp.formula, FORMULA_GROWTH);
   const hasTtl = formulaHas(inp.formula, FORMULA_TTL);
+  const hasWindow = formulaHas(inp.formula, FORMULA_WINDOW);
   const ttl = effectiveTtl(inp);
   const coordHere = planCoord(inp, current, coordArg, 1).continues;
   const era = inp.formula === FORMULA_IN_FORCE ? " (in force)"
+    : hasTtl ? " (as the records of that date applied it: the context grows without a limit; one compaction penalty, on the continue side and the coordinator only)"
     : hasCoord ? " (as the records of that date applied it: writes at the 5-minute price; the current model's id as coordinator is this session)"
     : isNew ? " (as the records of that date applied it: no coordinator term)"
       : " (as the records of that date applied it: growth F, no miss term, handoff at the target's output rate)";
@@ -170,8 +173,18 @@ function main() {
   out.push(line(isNew ? "G       = F + O" : "G       = F", tok(g.G)));
   out.push(line("C_end   = C0 + T * G", tok(g.cEnd)));
   out.push(line("crosses = C_end > K", String(g.crosses), `K ${tok(inp.K)}`));
-  out.push(line("C_cont  = C0 + T * G / 2", tok(g.cCont)));
-  out.push(line("C_fresh = B + R + T * G / 2", tok(g.cFresh)));
+  if (!hasWindow) {
+    out.push(line("C_cont  = C0 + T * G / 2", tok(g.cCont)));
+    out.push(line("C_fresh = B + R + T * G / 2", tok(g.cFresh)));
+  } else {
+    // Step 1.3 from formula 2026-12-12: each side compacts before a turn that would end above K and goes back to C_re.
+    out.push(line("C_re    = B + S + R", tok(g.cRe), `the context after a compaction; S ${tok(g.S)}`));
+    out.push(line("n_cont  = compactions, continue", String(g.nCont), `C0 + T * G = ${tok(g.cEnd)}${g.crosses ? " > K" : ", not above K"}`));
+    out.push(line("C_cont  = average read, continue", tok(g.cCont), g.nCont ? `peak ${tok(g.peakCont)}` : "C0 + T * G / 2"));
+    out.push(line("n_fresh = compactions, fresh", String(g.nFresh), `B + R + T * G = ${tok(g.cEndFresh)}${g.crossesFresh ? " > K" : ", not above K"}`));
+    out.push(line("C_fresh = average read, fresh", tok(g.cFresh), g.nFresh ? `peak ${tok(g.peakFresh)}` : "B + R + T * G / 2"));
+    if (g.thrashes) out.push(`Warning: C_re + G = ${tok(g.cRe + g.G)} is above K: after a compaction no turn fits below K, so a side that compacts does so before every turn. The stage does not fit this window; split it into pieces with a smaller R.`);
+  }
   out.push("");
 
   const okCurrent = missingPrices(current, ttl).length === 0;
@@ -187,7 +200,7 @@ function main() {
     out.push(line("  T*G*p_cw", usd(cont.writes), "new context written to cache"));
     out.push(line("  T*O*p_out", usd(cont.output), "output"));
     if (isNew) out.push(line("  M*C_cont*(p_cw - p_cr)", usd(cont.misses), `cache misses, M ${tok(g.M)}`));
-    out.push(line("  penalty_compaction", usd(cont.penaltyCompaction), g.crosses ? "R*p_cw + H*p_out" : "no compaction ahead"));
+    out.push(line("  penalty_compaction", usd(cont.penaltyCompaction), hasWindow ? (g.nCont ? `${g.nCont} x ((S+R)*p_cw + H*p_out)` : "no compaction ahead") : g.crosses ? "R*p_cw + H*p_out" : "no compaction ahead"));
     out.push(`  = ${usd(cont.total, 2)} USD`);
   } else out.push(`cost_continue on ${current.id}: unknown, price of ${current.id} unknown`);
   if (fresh) {
@@ -198,6 +211,7 @@ function main() {
     out.push(line("  T*G*p_cw", usd(fresh.writes), "new context written to cache"));
     out.push(line("  T*O*p_out", usd(fresh.output), "output"));
     if (isNew) out.push(line("  M*C_fresh*(p_cw - p_cr)", usd(fresh.misses), `cache misses, M ${tok(g.M)}`));
+    if (hasWindow) out.push(line("  penalty_compaction", usd(fresh.penaltyCompaction), g.nFresh ? `${g.nFresh} x ((S+R)*p_cw + H*p_out)` : "no compaction ahead"));
     out.push(line("  penalty_loss", usd(fresh.loss), `L ${tok(g.L)} rediscovery turns`));
     if (hasCoord) out.push(line("  cost_coord", usd(fresh.coord.total), `To ${tok(inp.To ?? 0)} x 1 piece on ${coordinator.id}`));
     out.push(`  = ${usd(fresh.total, 2)} USD`);
@@ -240,8 +254,13 @@ function main() {
     else {
       out.push(`cost_split: brief by ${current.id}, run on ${sp.runner}, acceptance on ${sp.acceptor}`);
       out.push(line("  H*p_out", usd(sp.brief), "the brief"));
-      out.push(line("  run, fresh session", usd(sp.run.total), `T ${inp.T}, R ${tok(inp.R)}`));
-      out.push(line("  acceptance, fresh session", usd(sp.accept.total), `Ta ${inp.Ta}, Ra ${tok(inp.Ra)}`));
+      // From formula 2026-12-12 each session of the split compacts on its own working set (C_re = B + S + R or B + S + Ra).
+      const comp = (s) => (hasWindow && s.compactions ? `; ${s.compactions} compaction${s.compactions === 1 ? "" : "s"}, penalty ${usd(s.penaltyCompaction)}` : "");
+      out.push(line("  run, fresh session", usd(sp.run.total), `T ${inp.T}, R ${tok(inp.R)}${comp(sp.run)}`));
+      out.push(line("  acceptance, fresh session", usd(sp.accept.total), `Ta ${inp.Ta}, Ra ${tok(inp.Ra)}${comp(sp.accept)}`));
+      for (const [who, s, r] of [["run", sp.run, inp.R], ["acceptance", sp.accept, inp.Ra]]) {
+        if (s.thrashes) out.push(`  Warning: the ${who} compacts before every turn once it reaches K: B + S + ${who === "run" ? "R" : "Ra"} = ${tok(inp.B + g.S + r)} leaves no room for a turn of growth below K.`);
+      }
       if (hasCoord) out.push(line("  cost_coord", usd(sp.coord.total), `To ${tok(inp.To ?? 0)} x 2 pieces on ${coordinator.id}`));
       out.push(`  = ${usd(sp.total, 2)} USD`);
       const d = fresh.total - sp.total;
@@ -263,7 +282,8 @@ function main() {
     for (const [plan, n] of plans) {
       const c = planCoord(inp, current, coordArg, n);
       if (plan === "Step B") stepBCoord = c;
-      out.push(line(`  ${plan}, ${n} piece${n === 1 ? "" : "s"}, ${tok(c.turns)} turns`, `${usd(c.total, 2)} USD`, c.crosses ? `crosses K: penalty_compaction ${usd(c.penaltyCompaction)}` : ""));
+      const times = hasWindow ? ` ${c.compactions} time${c.compactions === 1 ? "" : "s"}` : "";
+      out.push(line(`  ${plan}, ${n} piece${n === 1 ? "" : "s"}, ${tok(c.turns)} turns`, `${usd(c.total, 2)} USD`, c.crosses ? `crosses K${times}: penalty_compaction ${usd(c.penaltyCompaction)}` : ""));
     }
     if (!sonnet || missingPrices(sonnet, ttl).length) out.push("  on the sonnet-class model: not computed; the table has no complete sonnet row in this family");
     else {
@@ -277,6 +297,7 @@ function main() {
   out.push("| Piece | Model | Effort | T | F | O | R | Cost USD |");
   out.push("|---|---|---|---|---|---|---|---|");
   let sum = 0;
+  const pieceNotes = [];
   for (const p of pieces) {
     for (const k of ["T", "F", "O", "R", "B", "M"]) if (p[k] !== undefined) p[k] = parseTokens(p[k]);
     const bad = ["T", "F", "O", "R"].filter((k) => !(Number.isFinite(p[k]) && p[k] >= 0));
@@ -284,10 +305,12 @@ function main() {
     const m = resolveModel(table, String(p.model), current.family);
     if (!m) die(1, `piece "${p.name}": model ${p.model} not in the table; models listed: ${listModels(table)}`);
     if (missingPrices(m, ttl).length) die(3, `piece "${p.name}": price of ${m.id} unknown (${missingPrices(m, ttl).join(", ")}); step 1.4.4`);
-    const c = pieceCost(inp, m, p).total;
+    const pc = pieceCost(inp, m, p), c = pc.total;
     sum += c;
     out.push(`| ${p.name} | ${m.id} | ${effortCell(m, p.effort)} | ${p.T} | ${tok(p.F)} | ${tok(p.O)} | ${tok(p.R)} | ${usd(c, 2)} |`);
+    if (hasWindow && pc.compactions) pieceNotes.push(`Piece "${p.name}" compacts ${pc.compactions} time${pc.compactions === 1 ? "" : "s"} (penalty ${usd(pc.penaltyCompaction)} in its cost)${pc.thrashes ? ", before every turn once it reaches K: its working set leaves no room below K; split it" : ""}.`);
   }
+  out.push(...pieceNotes);
   if (!stepBCoord) out.push(`Pieces total: ${usd(sum, 2)} USD, plus the handoff ${usd(fresh.handoff, 3)} when the stage starts fresh.`);
   else out.push(`Pieces total: ${usd(sum, 2)} USD; cost_coord ${usd(stepBCoord.total, 2)} USD (To ${tok(inp.To ?? 0)} x ${pieces.length} piece${pieces.length === 1 ? "" : "s"} on ${coordinator.id}); plan ${usd(sum + stepBCoord.total, 2)} USD, plus the handoff ${usd(fresh.handoff, 3)} when the stage starts fresh.`);
   console.log(out.join("\n"));
