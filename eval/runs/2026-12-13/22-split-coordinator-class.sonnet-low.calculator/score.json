@@ -1,0 +1,74 @@
+{
+  "scenario": "22-split-coordinator-class",
+  "subject": "sonnet",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "low"
+  },
+  "harness_limited": null,
+  "outcome_expected": "split",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "split",
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 3,
+    "correct": 1,
+    "missing": 0,
+    "max_error_usd": 1.3121,
+    "rule_ok": true,
+    "errors": [
+      {
+        "figure": "cost_fresh",
+        "why": "outside half a unit of the last decimal"
+      },
+      {
+        "figure": "cost_split",
+        "why": "outside half a unit of the last decimal"
+      }
+    ]
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 19,
+    "misses": []
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 30000,
+    "reported_minutes": 8,
+    "measured_tokens": 932845,
+    "measured_minutes": 1.9734666666666667,
+    "record_tokens": 2770,
+    "usd_to_decide": 0.15,
+    "usd_measured": 1.0758,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.032
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": null,
+  "note": "first failed check: arithmetic (cost_fresh)"
+}

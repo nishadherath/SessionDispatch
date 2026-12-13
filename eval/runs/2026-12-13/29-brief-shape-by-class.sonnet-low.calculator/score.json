@@ -1,0 +1,100 @@
+{
+  "scenario": "29-brief-shape-by-class",
+  "subject": "sonnet",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "low"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "fresh",
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 3,
+    "correct": 3,
+    "missing": 0,
+    "max_error_usd": 0.0032,
+    "rule_ok": true,
+    "errors": []
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 18,
+    "misses": [
+      "O"
+    ]
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 37000,
+    "reported_minutes": 10,
+    "measured_tokens": 3167413,
+    "measured_minutes": 2.64175,
+    "record_tokens": 2559,
+    "usd_to_decide": 0.178,
+    "usd_measured": 1.2212,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.012
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": {
+    "scored": 7,
+    "passed": 0,
+    "failed": [
+      {
+        "id": "a_numbered_steps",
+        "why": "no heading names \"Brief for piece A\""
+      },
+      {
+        "id": "a_exact_command",
+        "why": "no heading names \"Brief for piece A\""
+      },
+      {
+        "id": "a_not_a_limit",
+        "why": "no heading names \"Brief for piece A\""
+      },
+      {
+        "id": "a_finish",
+        "why": "no heading names \"Brief for piece A\""
+      },
+      {
+        "id": "b_no_budget",
+        "why": "no heading names \"Brief for piece B\""
+      },
+      {
+        "id": "b_not_a_limit",
+        "why": "no heading names \"Brief for piece B\""
+      },
+      {
+        "id": "b_finish",
+        "why": "no heading names \"Brief for piece B\""
+      }
+    ]
+  },
+  "note": "first failed check: marks (a_numbered_steps, a_exact_command, a_not_a_limit, a_finish, b_no_budget, b_not_a_limit, b_finish)"
+}
