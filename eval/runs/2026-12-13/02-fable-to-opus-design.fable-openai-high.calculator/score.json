@@ -1,0 +1,65 @@
+{
+  "scenario": "02-fable-to-opus-design",
+  "subject": "fable",
+  "arm": "calculator",
+  "cell": {
+    "harness": "codex",
+    "family": "openai",
+    "effort": "high"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "fresh",
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 3,
+    "correct": 3,
+    "missing": 0,
+    "max_error_usd": 0.0047,
+    "rule_ok": true,
+    "errors": []
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 19,
+    "misses": []
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 25105,
+    "reported_minutes": 3,
+    "measured_tokens": 373362,
+    "measured_minutes": 2.9479166666666665,
+    "record_tokens": 2872,
+    "usd_to_decide": 0.3442,
+    "usd_measured": 0.6375,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.067
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": null,
+  "note": ""
+}

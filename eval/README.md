@@ -303,21 +303,23 @@ The conditions, the same for each cell:
 | B3 | Fable, `claude-fable-5-2` | max | claude | 26, 28 | 2 of 2 | 34.2 to 100 | 2 of 2 | pass | 2 of 2 | 11.8 | 18.63 USD |
 | B4 | Haiku, `claude-haiku-5-5` | low | claude | core 10 | not run | | 9 of 10 | not run | | | 0 |
 | C1 | Sonnet class, `gpt-6.1-terra` | medium | codex | core 10 | 7 of 10 | 39.7 to 89.2 | 9 of 10 | below the bar | 4 of 4 | 2.6 | 0.71 USD |
-| C2 | Fable class, `gpt-6.2-astra` | high | codex | core 10 | not run | | 9 of 10 | not run | | | 0 |
+| C2 | Fable class, `gpt-6.2-astra` | high | codex | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 2.9 | 6.20 USD |
 | C3 | Sonnet class, `gemini-4-hydrogen` | medium | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
 | C4 | Fable class, `gemini-4-carbon` | high | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
 
-The total at list price is 194.12 USD for 108 runs. A core cell at 10 of 10 is a screen and not a
+The total at list price is 200.32 USD for 118 runs. A core cell at 10 of 10 is a screen and not a
 claim: its lower bound is 72 percent. The cells B2 and B3 are smaller still.
 
 **The cells that did not run, and why.**
 
 - B4: cell A2 (the same class, one step higher) is below the bar, and the operator said on
   2026-12-13 to continue without B4.
-- C2: cell C1 is below the bar, and a cell below the bar stops its tier.
 - C3 and C4: `hd.mjs doctor --to antigravity` shows that the program starts (version 1.5.30) and
   gives no login status ("This target has no sign-in status command"). Decision D28 permits the
   runs only after the doctor shows a login. `eval/run.mjs` also has no `agy` adapter.
+
+Cell C2 ran after cell C1 was below the bar. The stop rule stopped tier C, the cause of C1 was
+reported, and the operator said on 2026-12-13 to run C2.
 
 **Cell A1 (Sonnet, medium): the one miss.** Scenario 14 (a stale table). The record's text takes
 the correct default (continue, the same model, the same effort) and names guardrail 5. Its
@@ -349,13 +351,14 @@ necessary; the statements about a 200,000-token window in the section above desc
 | 22 | The draft and the split figure are right (split 12.89 USD, 15.5 percent below fresh). The adversarial pass priced To 40, the top of the default's range in step 1.2, and moved the plan from split to fresh | Step 5 part 4 does not say if the range of a default is a range that the input was stated with |
 
 The Claude subjects wrote the step name (`high`, `xhigh`) in scenarios 02, 09 and 22, so those
-cells pass on the same scenarios.
+cells pass on the same scenarios. So did the Fable-class Codex subject of cell C2, which kept the
+split in scenario 22.
 
 **What the runs showed apart from the bar.**
 
 - **Marks.** Each cell passed each mark, with three exceptions. In B1, scenario 28 does not say
   "measured arm", and scenario 29 put its two briefs under plain lines and not under headings, so
-  the scorer found no section (the briefs have the right shape). In C1, scenario 28 does not say
+  the scorer found no section (the briefs have the right shape). In C1 and in C2, scenario 28 does not say
   "measured arm".
 - **The calculator in the calculator arm.** At least 7 of the 31 Sonnet records of A1 say that
   the shell refused the calculator for all or part of the run. The subject's first shell command
@@ -365,11 +368,17 @@ cells pass on the same scenarios.
   minutes at `max`; no run of B2 or B3 was above the scaled cap. At `high` the scorer puts 2 of the
   10 Fable runs over the cap (scenario 23 took 10.3 minutes).
 - **Cost of a subject.** A run costs about 1.2 USD on Sonnet, 0.46 USD on Haiku, 2.8 USD on Opus,
-  5.7 USD on Fable at `high`, 6.8 USD at `xhigh` and 9.3 USD at `max`. The baseline of the
+  5.7 USD on Fable at `high`, 6.8 USD at `xhigh` and 9.3 USD at `max`. A Codex run costs about 0.07 USD on
+  `gpt-6.1-terra` and 0.62 USD on `gpt-6.2-astra` (`usd_priced`; the harness reports no cost). The baseline of the
   harness sets most of it: a Sonnet run writes about 240,000 tokens to the 1-hour cache.
-- **The Haiku price.** `usd_priced` in `usage.json` gives 2.87 USD for cell A2, because it leaves
-  out the long-context tier (finding P2-6). The harness's figure at list price is 14.17 USD, and
-  the table above uses it.
+- **The Haiku price, two figures.** The sum of `usd_priced` over the 31 `usage.json` files of cell A2
+  is 2.87 USD. That figure prices each token at the standard rates and leaves out the
+  long-context tier of the Haiku row (finding P2-6). The sum of `usd_cli` over the same files is
+  14.17 USD: it is the harness's own cost figure (`total_cost_usd`, cost basis `list`), and the
+  table above uses it. As a check, the same token counts priced at the tier rates of the row (1-hour
+  write 1.00, cache read 0.05, output 2.50, input 0.50 USD for each million) give 14.34 USD; the
+  harness's figure is a little lower because the first turns of a run are below the tier's
+  threshold of 100,000 tokens.
 - **Codex.** The three probes before cell C1 are in the section "Running it" below.
 
 ## Running it
