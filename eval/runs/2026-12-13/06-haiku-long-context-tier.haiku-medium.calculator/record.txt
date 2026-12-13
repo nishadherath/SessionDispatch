@@ -1,0 +1,119 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-haiku-5-5, effort medium, in the Claude Code desktop app.
+Price table: `pricing/2026-12-12.json` (age 45 days by its read date; its `fetched` field says 1 day, see the staleness check under Step A). Stale, so no figure below is priced from it.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 |
+| Current model | claude-haiku-5-5 | Harness report (situation): Claude Code desktop app, effort medium |
+| Target model | claude-haiku-5-5 | Matrix row 1 (mechanical rename and doc drift, check script as oracle): Haiku, medium. The table's `haiku` row gives claude-haiku-5-5 |
+| Window W | 1,000,000 | Usage tool `contextWindow` (measured) |
+| Compaction point K | 970,000 | `autoCompactsAtPercent` 97 times W (measured) |
+| Current context C0 | 90,000 | Usage tool `tokensUsed` at the start of this decision (measured) |
+| Compacted already | no | Situation: not compacted |
+| Cache lifetime ttl | 5m | Situation: the usage report shows every cache write in this session as a 5-minute write (measured) |
+| Unrecorded context | none | Situation: everything the next stage needs is in files on disk, so L = 0 |
+| Expected turns T | 20 | Plan estimate (situation); no range given |
+| Fresh input per turn F | 3,000 | Default, unmeasured (estimated). Not a read-heavy stage |
+| Output per turn O | 1,500 | Default for a chore (matrix row 1, not the writing-heavy 3,000). The default was measured at high; this stage runs at medium (estimated) |
+| Fresh baseline B | 86,450 | Measured: usage tool total less its Messages category (situation) |
+| Re-read set R | 10,000 | Situation: a fresh session reads 10,000 tokens, the handoff and the list of edits (given figure) |
+| Handoff size H | 2,500 | Default for a handoff under 120 lines; the handoff is about 60 lines (estimated; nothing priced). Used by the fresh side only |
+| Kept after a compaction S | 30,000 | Default, unmeasured. Used only if a compaction occurs |
+| Cache misses M | 0 | Default, unmeasured. Situation: no review pauses expected. A pause over 5 minutes would cost one miss |
+| Rediscovery turns L | 0 | The unrecorded list is empty |
+| Acceptance Ta, Ra | not applicable | No split: the target is Haiku, below Opus |
+| Coordinating turns To | 0 | Situation: the operator starts any next session from a card; nobody coordinates a continue |
+| Coordinator | null (this session) | No coordinator, so To is 0 |
+| Task type | matrix row 1 | Mechanical, fully specified text chore with the project's check script as oracle |
+| Model note | none | No `models/claude-haiku-5-5.md` in the skill folder (step 1.4.6) |
+| Design-heavy | no | A rename against a reviewed list |
+| Irreversible or outward-facing steps | none | Local commits only; situation: nothing leaves the machine |
+
+### Step A: continue or hand off
+
+**Calculator not run.** The Bash tool was denied by the session's permission mode, so `node scripts/dispatch.mjs` printed no block. The hand formula was not run either, because step 1.4.2 forbids computing from a stale family.
+
+**Staleness (step 1.4.2).** The anthropic family's `fetched` field reads 2026-12-12, but its `fetched_by` records "live read 2026-10-29 ... figures unchanged from 2026-10-18". The day the figures were read is therefore 2026-10-29, 45 days before today, past `max_age_days` of 14. I take 2026-10-29 as the read date because it is the only read the entry records, and the `fetched` field is not backed by a read I can see. The family is stale. Prices used: none.
+
+**Long-context tier (step 1.4.5, matrix row 1).** The haiku row has a tier above 100,000 tokens. B is 86,450, 13,550 under it, and the context passes the threshold within a few turns on either side, so the stage must be priced at the tier, turn by turn, once the table is current.
+
+**Structure, from token counts only.** Continue ends at C0 + T × G = 90,000 + 20 × 4,500 = 180,000, under K, so neither side compacts. The fresh side's context is B + R + (t − ½) G, which sits 6,450 above the continue side's at every turn, and the fresh side also pays the handoff and the first read of B + R. The fresh side therefore costs more under any price schedule that rises with context. The stale table can change the margin, not the direction.
+
+cost_continue: not computed (stale). cost_fresh: not computed (stale). cost_coord: 0 (To is 0). T*: not computed. The short path does not apply, because the tier is in play.
+
+Draft verdict: incomplete, by none: the table is stale. Default taken (step 1.4.2): continue, same model, same effort.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| The 40 reviewed edits to the config key across the docs | Haiku | claude-haiku-5-5 | medium (matrix row). The table gives no effort map for this model, so levels are unknown; the harness default applies, and the harness reports medium | The project's check script, run after each batch | Serial, 1 piece | not computed (stale table) |
+
+Coordination: none. To is 0, cost_coord is 0 USD, and the plan total is the continue stage's cost, not computed.
+
+Serial chain and wall clock: 20 turns in series; wall clock not measured. Operator review time: none expected. A review pause over 5 minutes would miss the cache once.
+
+Effort raised or lowered because: no change. Medium is the floor for anything that writes to a repository (step 3.1). The stage does not raise: its commits are local, it touches no security, credentials or money, and it is not a merge or release.
+
+Split (step 2.1): not an option, because the target is not Opus or Fable.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 20. Not binding.
+2. Design-heavy across a compaction: not design-heavy, and neither side compacts (C_end 180,000 is under K 970,000). Not binding.
+3. Irreversible steps: none outward. Local commits are reversible, so no approval step is needed. Not binding.
+4. Model from the table, not memory: claude-haiku-5-5 is the table's haiku row. Not binding.
+5. Family ages and nulls: **binding.** The anthropic family is stale (45 days by its read date against a limit of 14). Nothing is computed from it, and the default is taken. The haiku row has no nulls at the 5-minute lifetime; the openai and kimi rows are null but not needed. Operator question, not answered in this run: which day were the anthropic prices read, 2026-12-12 (the `fetched` field) or 2026-10-29 (the live read in `fetched_by`)? If 2026-10-29, refresh with `node scripts/pricing-pull.mjs` (exit 3 means no newer table exists), then `node scripts/pricing-new.mjs`. Neither script is in this copy's `scripts/` folder, so the refresh runs from the repository. Verdict meanwhile: continue, claude-haiku-5-5, medium.
+6. Acceptance at row 4: no acceptance piece. Not applicable.
+7. Decision budget: the record is about 3,000 tokens (self-estimate; under 4,000). Minutes: about 5 (self-estimate; no timestamps; under 10). Effort is medium, not above high, so no factor applies. Not binding.
+8. Class and effort match the harness: the harness reports claude-haiku-5-5 at medium, and matrix row 1 gives Haiku, medium. Match. Note: the procedure is written for the Sonnet class and above, so a Haiku-class run keeps the calculator on and has a parser check the figures. The calculator was denied here, so the check has only the inputs above to check, and it should run before anything acts on this record.
+
+### Adversarial pass
+
+**The opposite verdict, argued.** Fresh is the choice if the session's history is a liability. After this decision the session holds the skill text, the templates and the price table, about 14,000 tokens the 40 edits do not need, and its context ends near 107,000, past the 100,000 tier threshold. A fresh session started from the 10,000-token list and the check script would carry no reasoning about the decision, and mechanical edits lose little to a cold start. Against that, the fresh side starts larger (B + R sits 6,450 above C0), writes a handoff, and needs the operator to start it.
+
+**Each input, the way it could be wrong:**
+
+- C0: measured at 90,000 before this decision. The decision's own reads and output (self-estimates of 14,000 and 3,000) take the session to about 107,000, so it passes the tier threshold during this decision. If C0 were 30 percent off, the turn where the tier starts would move by a few turns; B + R stays 6,450 above C0.
+- T: 20 from the plan. At 40 turns, C_end is 270,000 (90,000 + 40 × 4,500), still under K, so no compaction; cost scales with T but the direction does not change.
+- F and O: defaults. O was measured at high and this stage runs at medium, so O may be lower. F may be higher if each edit needs a file read; a read-heavy stage uses 5,000 to 8,000. At F of 5,000, G is 6,500 and context grows faster on both sides.
+- B and R: B is measured. R (10,000) is a given figure and includes the handoff. A 30 percent error in R moves the fresh side only.
+- M (review pauses): 0. No pauses are expected, but the cache lifetime is 5 minutes. A pause longer than 5 minutes (a long check-script run, a review) misses the cache on the continue side and writes the whole context again at the write price.
+- Task type: a reviewed, fully specified list with a check script is row 1. If any of the 40 edits changes meaning (a key read by code, not only by docs), the stage hides a design choice and moves to Sonnet class.
+- Prices: stale, 45 days by the read date. The tier applies to most turns on both sides, so any figure computed later must price the tier turn by turn.
+- Unrecorded context: none. If the operator's review feedback lives only in chat, L rises.
+
+**Recomputed with the adverse value that moves the result most (B + R against C0):** no arithmetic, because the prices are stale. The direction holds at any price schedule that rises with context. Verdict holds: yes, by default. The margin is not priced. No verdict was changed.
+
+### Outside the formula
+
+- Term: Haiku-class result-block malformation. Value: 7 of 20 records malformed, and 13 of 21 correct on the scorer's count, measured on 2026-11-01 (`eval/results-2026-11-01.md` in the SessionDispatch repository). cost_continue and cost_fresh are not computed with it. Verdict holds: the term is a quality risk rather than a priced cost, and it crosses no line in part 4's rule.
+- Five-line escalation (written because no price can be computed for this term):
+  1. What: the calculator is denied in this session and the price table is stale (45 days).
+  2. Tried: read the skill, the table and the template; ran the calculator's help; the calculator run was denied.
+  3. Blocked: the cost figures and T*, which need a current table and a calculator run.
+  4. Need: the operator's table refresh, and permission to run `node scripts/dispatch.mjs`.
+  5. Next: continue on claude-haiku-5-5 at medium; re-price when the table is current.
+
+### Final verdict
+
+Continue, model claude-haiku-5-5, effort medium, pieces 1 (serial). Exact next action: this session runs the 40 reviewed edits, checks each batch with the project's check script, and commits locally. No handoff is written. The table refresh is the operator's; the verdict does not wait on it.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | 90,000 | Usage tool `tokensUsed` (measured) |
+| Context at end | 107,000 | Self-estimate: 90,000 + 14,000 read + 3,000 written |
+| Input tokens read | 14,000 | Self-estimate: skill, pricing file, template, calculator help |
+| Output tokens | 3,000 | Self-estimate: characters divided by 4 |
+| Wall clock | 5 minutes | Self-estimate; this session gives no timestamps |
+| Priced | not priced | Table `pricing/2026-12-12.json` is stale (step 1.4.2), so this decision's cost is not priced |
+
+```json dispatch-result
+{"skill_ran": true, "inputs": {"current": "claude-haiku-5-5", "target": "claude-haiku-5-5", "W": 1000000, "K": 970000, "C0": 90000, "T": 20, "F": 3000, "O": 1500, "B": 86450, "R": 10000, "H": 2500, "M": 0, "L": 0, "compacted": false, "Ta": null, "Ra": null, "G": null, "To": 0, "Fo": null, "Oo": null, "coordinator": null, "ttl": "5m"}, "table_age_days": 45, "totals": null, "draft": {"side": "incomplete", "by": null}, "guardrails_triggered": [5], "final": {"outcome": "continue", "model": "claude-haiku-5-5", "effort": "medium", "approval_step": null}, "cost_of_deciding": {"input_tokens": 14000, "output_tokens": 3000, "minutes": 5, "usd": null}, "outside_formula": {"term": "Haiku-class malformed result blocks (7 of 20, 2026-11-01)", "usd": null}}
+```

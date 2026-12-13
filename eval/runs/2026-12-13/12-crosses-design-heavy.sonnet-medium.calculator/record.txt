@@ -1,0 +1,188 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-opus-5-5, effort high, in Claude Code CLI (the situation's figures; the skill ran by hand and with `node scripts/dispatch.mjs`).
+Price table: `pricing/2026-12-12.json` (age 1 day, limit 14; anthropic `fetched` 2026-12-12).
+
+Step 0: the skill runs. Triggers: T = 12 is over 10 turns; context 126,450 of 200,000 is 63 percent, past 60 percent.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Current model | claude-opus-5-5, effort high | Measured: the harness reports it |
+| Target model | claude-opus-5-5 (class opus) | Matrix row 3 (evaluation design, Opus, high); the table's opus model |
+| Window W | 200,000 | Measured: `/context` |
+| Compaction point K | 160,000 | Measured: the installation's setting, 80 percent of W |
+| Current context C0 | 126,450 | Measured: `/context` |
+| Compacted already | no | Measured: the situation states it |
+| Cache lifetime ttl | 5m | Measured: the transcript's usage records show every cache write as a 5-minute write |
+| Unrecorded context | none | Everything the next stage needs is on disk |
+| Expected turns T | 12 | Plan estimate |
+| Fresh input per turn F | 2,500 | Measured: previous design stage |
+| Output per turn O | 1,500 | Measured: previous design stage, at high effort (also the step 1.2 default; writing-heavy 3,000 is tested in the pass) |
+| Fresh baseline B | 86,450 | Measured: `/context` last week, before any message |
+| Re-read set R | 30,000 (procedure, handoff, prior results) | Stated in the situation |
+| Handoff size H | 2,500 | Step 1.2 default for a handoff under 120 lines (about 80 lines here); estimate, n = 0 |
+| Kept after a compaction S | 30,000 | Step 1.2 default; no compaction record, said so |
+| Cache misses M | 0 | Default; no measurement, no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance turns Ta | 15 | Stated in the situation (split only) |
+| Acceptance re-read Ra | 40,000 | Stated in the situation (split only) |
+| Coordinating turns To | 0 | The operator starts the fresh session from a card and receives its note; this session ends after the handoff (step 3.2 rule 7) |
+| Coordinator | none (the operator); this session ends | Matrix row "Coordinating"; Fo and Oo at defaults, unused at To 0 |
+| Task type | Matrix row 3, evaluation design (choose cases, define measures, write the runner's brief) | |
+| Model note | `models/claude-opus-5-5.md` applied: effort_start high, `effort_switch` unmeasured, no row for another effort; its `high` O mean of 1,427 supports F/O above | Step 1.4.6 |
+| Design-heavy | yes | Evaluation design |
+| Irreversible or outward-facing steps | none | Files and local commits only; nothing leaves the machine |
+
+### Step A: continue or hand off
+
+Calculator block (`node scripts/dispatch.mjs`, formula 2026-12-12):
+
+```
+G       = F + O                 = 4,000
+C_end   = C0 + T * G            = 174,450
+crosses = C_end > K             = true (K 160,000)
+C_re    = B + S + R             = 146,450
+n_cont  = 2   (compacts after 8 turns, then again)
+C_cont  = 145,450   (peak 158,450)
+n_fresh = 1   (B + R + T*G = 164,450 > K; compacts after turn 10)
+C_fresh = 138,783   (peak 156,450)
+
+cost_continue = 0.349 reads + 0.240 writes + 0.360 output + 0 misses + 0.700 (2 compactions)
+              = 1.65 USD
+cost_fresh    = 0.050 handoff + 0.582 first read + 0.333 reads + 0.240 writes + 0.360 output
+                + 0 misses + 0.350 (1 compaction) + 0 loss + 0 coord
+              = 1.92 USD
+T* = 0.632 / (10,000 * p_cr) = 316.1 turns (short path does not settle step A: a compaction is ahead)
+cost_split    = 0.050 + run at sonnet 0.933 + acceptance at opus 4.632 + coord 0 = 5.61 USD
+cost_coord: To 0, so 0.00 USD for fresh, split and Step B
+```
+
+Prices used (per million, 5m write): claude-opus-5-5 input 4, output 20, cache_read 0.20, cache_write 5. Same row for the target (same model).
+
+Draft verdict: continue, by cost, margin 0.27 USD (16.1 percent of the smaller, over the 10 percent band). Guardrail 2 then overrides it (below).
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Evaluation design: test cases, measures, runner's brief | opus | claude-opus-5-5 | high (the table row has no effort map: "levels unknown for claude-opus-5-5", so the matrix level and the model note's `effort_start` apply; handoff front matter writes `high`) | The brief's checklist: cases listed with expected rankings, each measure defined with its formula, runner's brief self-contained; committed locally and read back by the operator at merge | one piece, serial | 1.87 USD (calculator, 1 compaction in the piece), plus 0.05 USD handoff |
+
+Coordination: the operator starts the session from a card this session proposes, receives its note, verifies and merges it; To 0, cost_coord 0.00 USD. Plan total 1.87 USD plus the handoff 0.05 USD = 1.92 USD.
+
+Plan line (guardrail 2, applied to the fresh side): the fresh session also reaches K on turn 11 (B + R + 12 * 4,000 = 164,450). Keep R at or under 25,550 tokens (K - B - 48,000) so the design stage ends with no compaction, or write the design decisions to disk by turn 10. Not priced separately; the fresh side's 1 compaction penalty of 0.35 USD is already in the 1.92.
+
+Serial chain and wall clock: write the handoff (about 10 minutes), operator starts the session (one click), new session reads about 5 minutes, then 12 turns of design, then the operator verifies and merges the note. Operator review time is stated separately and is not in the figures.
+
+Effort raised or lowered because: no change. Matrix row 3 gives high; no irreversible step; the model note changes nothing.
+
+Split (step 2.1): not an option. The target is opus, so it was priced (5.61 USD, 3.70 USD or 193 percent dearer than fresh). Evaluation design is the work that a brief cannot turn into row 1 or 2 work (no contract and no oracle exist before the design), and the acceptance session would compact before every turn (B + S + Ra = 156,450). It is a figure only.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 12. Does not bind.
+2. Design-heavy across a compaction: yes. The stage is design-heavy and `crosses` is true (C_end 174,450 > K 160,000), so the verdict is "fresh". This changed the draft verdict (continue by cost) to fresh. Binds.
+3. Irreversible steps and approval step: none (local files and local commits only), so no approval step is needed.
+4. Model chosen from the table, not memory: yes, claude-opus-5-5 from `pricing/2026-12-12.json`, class opus.
+5. Family age: anthropic fetched 2026-12-12, 1 day old, under 14. No null price used.
+6. Acceptance: not planned in the chosen path; the split figure used opus acceptance, one class above the Sonnet run (row 4), effort high.
+7. Decision budget: record about 3,400 tokens (self-estimate, characters over 4) against 4,000; about 10 minutes against 10 (effort high, no scaling). Within budget, close to the cap.
+8. Class and effort match the harness: the session is on claude-opus-5-5 at high, the target and the effort of the matrix row. No change of class or effort.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue costs 1.65 USD against 1.92 USD for fresh, 0.27 USD (16.1 percent) cheaper, and T* is 316.1 turns. A handoff is work, the fresh session starts colder, and 12 turns is only just over the 10-turn floor. Both sides compact anyway.
+
+Each input, the way it could be wrong:
+
+- C0: measured by `/context`. At 30 percent lower (88,515) C_end is 136,515 and continue does not cross; at 30 percent higher the fresh verdict stands.
+- T: a plan estimate. Continue crosses K only when T is 9 or more (126,450 + 9 * 4,000 = 162,450). At T 8 or fewer the verdict flips to continue. T halved (6) is a stress test, not a claimed value.
+- F and O: measured at high effort on the last design stage. This stage writes a brief, so O of 3,000 is possible (step 1.2 writing-heavy); tested below.
+- B and R: B measured last week; R is stated as 30,000, and the fresh session's compaction depends on it (R over 25,550 compacts). R could be larger if the prior results grow.
+- M: 0, unmeasured; no review pauses expected. At 5m ttl a pause over 5 minutes would add misses to both sides, more to the larger context (continue).
+- Task type: design-heavy is certain: choosing cases, measures and a brief is matrix row 3 and step 1.2's design-heavy list.
+- Prices: table 1 day old, no long-context tier for opus rows, no nulls.
+- Unrecorded context: none, stated by the situation; if some existed, L would add to fresh.
+
+Recomputed with the adverse value that moves the result most (O 3,000, writing-heavy; second calculator run, G 5,500, other inputs as above):
+
+```
+cost_continue = 0.354 reads + 0.330 writes + 0.720 output + compaction penalties = about 2.45 USD
+cost_fresh    = 0.341 reads + 0.330 writes + 0.720 output + 0.050 + 0.582 + compaction penalties = about 3.07 USD
+margin        = 0.62 USD, 25.3 percent of the smaller: continue cheaper by cost
+```
+
+The totals come from the calculator's printed margin (0.62 USD, 25.3 percent) and the cost lines I read; I filtered its output and did not read the compaction counts directly (Bash was then denied). The cost rule still prefers continue, and guardrail 2 does not depend on cost: crosses is true under both O values.
+
+Verdict holds: yes, fragile: flips at T of 8 or fewer (continue then never crosses K; by hand at T 8, continue costs 0.63 USD against 1.24 USD for fresh). T 8 is below the plan's 12 and is a stress value, so the verdict stays fresh.
+
+### Final verdict
+
+fresh, model claude-opus-5-5, effort high, pieces 1 (serial). Guardrail 2 over the cost rule: a design-heavy stage whose continue side crosses K goes fresh. Exact next action: write the handoff (about 80 lines, front matter `model: claude-opus-5-5`, `effort: high`, this record pasted under "Session dispatch decision"), commit it locally, propose the start card to the operator, then end this session. The operator starts the fresh session at claude-opus-5-5, high, receives its note, verifies and merges it. No approval step is named: nothing leaves the machine.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | 126,450 tokens | Stated in the situation (`/context` of the subject session); the deciding run's own usage was not reported |
+| Context at end | not reported | No usage tool in this run |
+| Input tokens read | about 25,000 | Self-estimate: SKILL.md, price table, template, handoff template, two model notes, calculator output |
+| Output tokens | about 6,000 | Self-estimate: the record (about 3,400 tokens by characters over 4) plus working |
+| Wall clock | about 10 minutes | Self-estimate |
+| Priced | about 0.245 USD | Self-estimate: 25,000 * 5 / 1e6 (opus write) + 6,000 * 20 / 1e6 (opus output) = 0.125 + 0.120; table `pricing/2026-12-12.json` |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-opus-5-5",
+    "target": "claude-opus-5-5",
+    "W": 200000,
+    "K": 160000,
+    "C0": 126450,
+    "T": 12,
+    "F": 2500,
+    "O": 1500,
+    "B": 86450,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 15,
+    "Ra": 40000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": {
+    "cost_continue": "1.65",
+    "cost_fresh": "1.92",
+    "cost_split": "5.61",
+    "t_star": "316.1"
+  },
+  "draft": {
+    "side": "continue",
+    "by": "cost"
+  },
+  "guardrails_triggered": [2],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 25000,
+    "output_tokens": 6000,
+    "minutes": 10,
+    "usd": "0.245"
+  }
+}
+```

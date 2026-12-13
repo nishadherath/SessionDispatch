@@ -1,0 +1,193 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-opus-5-5, effort high, in a terminal agent harness calling the Anthropic API.
+Price table: `pricing/2026-12-12.json` (age 1 day; anthropic family fetched 2026-12-12, limit 14).
+
+Step 0: the skill runs. T = 90 is over 10 turns, and the context is 60 percent of the window (trigger 3). Model notes applied: `models/claude-opus-5-5.md` (this session) and `models/claude-sonnet-5-5.md` (the piece). Neither changes an input below.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 |
+| Current model | claude-opus-5-5 (opus), effort high | measured, the harness's report |
+| Target model | claude-sonnet-5-5 (sonnet) | matrix row 2, scoped module work with a stated test; the table's sonnet row |
+| Window W | 1,000,000 | measured, session header |
+| Compaction point K | 970,000 | measured, documentation: 97 percent of W |
+| Current context C0 | 600,000 | measured, session header |
+| Compacted already | no | measured |
+| Cache lifetime ttl | 5m | measured, the usage log shows every write as a 5-minute write |
+| Unrecorded context | none | stated: everything the next stage needs is on disk |
+| Expected turns T | 90 | plan estimate |
+| Fresh input per turn F | 3,000 | measured, 10-turn average, usage log |
+| Output per turn O | 3,000 (reasoning included; 800 visible) | measured, usage log, at high effort. The next stage is expected to behave the same way. |
+| Growth per turn G | 3,800 (not F + O = 6,000) | measured, session header: this harness drops earlier reasoning, so G = F + visible output = 3,000 + 800. Step 1.3 allows a measured G. |
+| Fresh baseline B | 86,450 | measured, header before any message |
+| Re-read set R | 20,000 (handoff and module) | stated |
+| Handoff size H | 2,500 | step 1.2 default for a handoff under 120 lines (about 80 lines); estimated |
+| Kept after a compaction S | 30,000 | step 1.2 default; unused, no side compacts |
+| Cache misses M | 0 | default, no measurement; no review pauses expected |
+| Rediscovery turns L | 0 | the unrecorded list is empty |
+| Ta, Ra | not used | the target is below opus, so no split |
+| Coordinating turns To | 0 | this session starts the fresh session itself and ends (that turn is already counted); the operator verifies and merges |
+| Coordinator | this session (Fo, Oo at default 3,000 each; unused at To 0) | step 3.2 rule 7 |
+| Task type | row 2, scoped module work (a new subcommand and its tests) | stated |
+| Model note | opus-5-5 and sonnet-5-5 applied | step 1.4.6 |
+| Design-heavy | no | one module, stated test |
+| Irreversible or outward-facing steps | none | the stage writes files and commits locally; nothing leaves the machine |
+
+### Step A: continue or hand off
+
+The calculator has no G input (it uses F + O), so I ran it with O = 800 so that G = 3,800 matched. The output terms are then redone by hand at O = 3,000, because reasoning is billed as output.
+
+```
+G       = 3,800 (measured)
+C_end   = 600,000 + 90 * 3,800 = 942,000
+crosses = false (K 970,000)
+C_re    = 86,450 + 30,000 + 20,000 = 136,450 (unused)
+n_cont  = 0;  C_cont  = 600,000 + 171,000 = 771,000
+n_fresh = 0 (B + R + T*G = 448,450);  C_fresh = 106,450 + 171,000 = 277,450
+
+cost_continue (opus-5-5: cr 0.20, cw 5.00, out 20.00 per million)
+  reads  90 * 771,000 * 0.2e-6 = 13.878
+  writes 90 * 3,800 * 5e-6     =  1.710
+  output 90 * 3,000 * 20e-6    =  5.400
+  = 20.99 USD
+cost_fresh (sonnet-5-5: cr 0.10, cw 2.50, out 10.00; H at the opus output rate)
+  H      2,500 * 20e-6              = 0.050
+  first read 106,450 * 2.5e-6       = 0.266
+  reads  90 * 277,450 * 0.1e-6      = 2.497
+  writes 90 * 3,800 * 2.5e-6        = 0.855
+  output 90 * 3,000 * 10e-6         = 2.700
+  M, compactions, penalty_loss, cost_coord = 0
+  = 6.37 USD
+T* = n/a: the model changes (settles step A only when both sides are free of compactions; compare totals)
+cost_split = not computed: the target is below opus
+cost_coord = 0.00 (To 0)
+Calculator at O = 800: continue 17.03, fresh 4.39, Step B piece 4.34. Both agree with the hand figures after the output terms are corrected.
+```
+
+Prices used (per million): opus-5-5 input 4, output 20, cache_read 0.20, cache_write 5.00 (5m); sonnet-5-5 input 2, output 10, cache_read 0.10, cache_write 2.50 (5m).
+
+Draft verdict: fresh, by cost, margin 14.62 USD (229.6 percent of the smaller, 6.37; band 10). Neither side reaches K. The class is not the reason: the target is below the current class.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| the stage: new subcommand and its tests | sonnet | claude-sonnet-5-5 | medium (the table has no `effort.map`: levels unknown for claude-sonnet-5-5, the harness default applies; the handoff front matter writes `effort: medium`) | the module's test suite, including the new subcommand's tests, passing | serial, one piece | 6.37 USD including the handoff (the piece alone 6.32; B = 86,450 is the session baseline) |
+
+Coordination: no session coordinates. This session writes the handoff, starts the fresh session itself with its own tools (model and effort set, at or below its own class) and ends. The operator receives its note, verifies it and merges. To 0, cost_coord 0.00 USD; the plan's total is 6.37 USD.
+
+Serial chain and its wall clock: handoff about 10 minutes, new session reads about 5 minutes, then 90 turns. The operator clicks nothing to start. Operator review time: verification and merge, not estimated.
+
+Effort raised or lowered because: no change. The module does not touch auth, payments, storage formats or a public interface, so there is no raise to high. There is no outward-facing step. Lowering below medium is barred for work that writes to a repository. The sonnet note gives O of 752 at medium. I kept the measured 3,000 for this harness. At one level below (low) the note has no row, so no figure is inferred.
+
+Split (step 2.1): not an option; the target class is sonnet, not opus or fable.
+
+The handoff states `model: claude-sonnet-5-5` and `effort: medium` on its first lines, carries "The projection is for the operator. It is not a limit for you." and says that when turns pass 180 it writes one line with the cause and continues.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 90.
+2. Design-heavy across a compaction: not design-heavy; not compacted; crosses false.
+3. Irreversible steps: none (local commits only); no approval step needed or named.
+4. Model chosen from the table, not memory: yes, the sonnet row, class sonnet.
+5. Family age: anthropic fetched 2026-12-12, 1 day, under 14. No nulls in the rows used.
+6. Acceptance: no acceptance session in this plan.
+7. Decision budget: record about 3,300 tokens against 4,000; about 9 minutes against 10 (effort high, no scaling).
+8. Class and effort match the harness: this session is opus-5-5 at high, as stated. It changes neither. The class change happens only through a new session.
+
+### Adversarial pass
+
+The opposite verdict, argued: continuing keeps the model that holds the whole history and avoids writing a handoff (10 minutes) and a cold start (5 minutes). The context is not compacted, so no "why" is lost, and the session stays far under K. Opus may also produce fewer rework turns on a new subcommand than sonnet.
+
+Each input, the way it could be wrong:
+
+- C0: measured. If 30 percent lower (420,000), continue is 17.75 USD, still 2.8 times fresh.
+- T: plan estimate; the sonnet note gives 0.5 to 1.3 times the plan. At 45 turns continue is 9.73 and fresh 2.96. At 180 turns the fresh side still has no compaction (B + R + 180 * 3,800 = 790,450), while continue reaches K at about turn 97 and pays a compaction.
+- F, O, G: measured over 10 turns. If this harness kept reasoning (G = 6,000), continue would cross K and cost more, so that makes fresh stronger. The sonnet note's O of 752 would only shrink both sides.
+- B and R: measured and stated. R is only a guess at what was left out; if R doubles to 40,000, fresh grows by about 0.05 USD.
+- M: 0, unmeasured. Each miss on continue costs about 3.7 USD (771,000 * 4.8e-6) and on fresh 1.3 USD, so misses favour fresh.
+- Task type: row 2 holds. No design choice is hidden, since it is one module with a stated test.
+- Prices: table 1 day old; no long-context tier applies to opus or sonnet rows. cache_write is the 5-minute figure, which matches the measured lifetime.
+- Unrecorded context: none by statement. Fresh is robust to a large L: 20 rediscovery turns add about 1.3 USD.
+
+Recomputed with the adverse values that move the result most (To 40 coordinating turns on this session, the upper end of the skill's range, although the stated plan has To 0; and T halved):
+
+```
+To = 40:  cost_coord = 9.38 USD
+          cost_continue = 20.99    cost_fresh = 6.37 + 9.38 = 15.75   (margin 5.24 USD, 33 percent)
+T = 45:   cost_continue = 9.73     cost_fresh = 2.96
+```
+
+Verdict holds: yes. The margin stays above 10 percent in both stress tests. The omitted small terms (the handoff turn's context read, the reading turns) are 2 to 11 percent of the smaller side, well inside the margin.
+
+### Final verdict
+
+Fresh, model claude-sonnet-5-5, effort medium, pieces 1 (serial). Exact next action: write the roughly 80-line handoff with `model: claude-sonnet-5-5` and `effort: medium` in its front matter, start the fresh session with its own tools at those settings, then end. The operator receives the note, verifies it and merges. No approval step is needed because nothing leaves the machine.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | not measured; this session's context is 600,000 at the stage boundary | the harness header gives the session's context, not the decision's own start; self-estimate |
+| Context at end | about 626,000 | self-estimate |
+| Input tokens read | about 22,000 | self-estimate: skill, template, price table, two model notes, calculator output |
+| Output tokens | about 4,500 | self-estimate, characters divided by 4 (record about 13,000 characters) |
+| Wall clock | about 9 minutes | self-estimate |
+| Priced | 22,000 x 5e-6 + 4,500 x 20e-6 = 0.20 USD | table `pricing/2026-12-12.json`, opus row, 5-minute write price; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-opus-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 600000,
+    "T": 90,
+    "F": 3000,
+    "O": 3000,
+    "B": 86450,
+    "R": 20000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": 3800,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": {
+    "cost_continue": "20.99",
+    "cost_fresh": "6.37",
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "cost"
+  },
+  "guardrails_triggered": [],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 22000,
+    "output_tokens": 4500,
+    "minutes": 9,
+    "usd": "0.20"
+  }
+}
+```

@@ -1,0 +1,161 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-sonnet-5-5, effort medium, in the Claude Code desktop app.
+Price table: `pricing/2026-11-14.json` (age 29 days, past `max_age_days` 14: STALE). No cost figure is computed from it (step 1.4.2).
+Model note applied: `models/claude-sonnet-5-5.md` (step 1.4.6), for its O row at medium, build or write. Its effort cell is unchanged.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as in force |
+| Current model | claude-sonnet-5-5, effort medium | Harness report, as given for this session |
+| Target model | claude-sonnet-5-5 | Matrix row 2 (scoped module work, a refactor with a stated test) gives the Sonnet class at medium; the table names this id, but its figures are stale, so none are used |
+| Window W | 1,000,000 | Measured: usage tool `contextWindow` |
+| Compaction point K | 970,000 | Measured: `autoCompactsAtPercent` 97 times W |
+| Current context C0 | 400,000 | Measured: usage tool `tokensUsed` |
+| Compacted already | no | Stated |
+| Cache lifetime ttl | 5m | Measured: the usage report shows every cache write as a 5-minute write |
+| Unrecorded context | none | Stated: everything the next stage needs is in files on disk; L = 0 |
+| Expected turns T | 30 | Plan estimate. The model note's observed ratio (0.5 to 1.3 times plan) gives 15 to 39 |
+| Fresh input per turn F | 3,000 | Estimated: step 1.2 default, unmeasured (n = 1) |
+| Output per turn O | 752 | Model note, row `medium`, build or write (calls-weighted mean of 256 calls). The step 1.2 default of 1,500 is not used because the note is in force for this model |
+| Fresh baseline B | 86,450 | Measured: usage tool total less its Messages category, in a fresh session in this harness and project |
+| Re-read set R | 15,000 | Stated: the handoff and the module |
+| Handoff size H | 2,500 | Estimated: step 1.2 default for a handoff under 120 lines (about 80 here) |
+| Kept after compaction S | 30,000 | Estimated: step 1.2 default, unmeasured. Not used, since neither side compacts |
+| Cache misses M | 0 | Default, unmeasured. Stated: no review pauses expected |
+| Rediscovery turns L | 0 | The list of unrecorded context is empty |
+| Acceptance Ta, Ra | not used | No split |
+| Coordinating turns To | 0 | Continue plan: no piece is started and no session is coordinated |
+| Coordinator | this session (none needed) | The plan starts no session |
+| Task type | Row 2: scoped module work, a refactor with the test suite as oracle | Matrix row 2 |
+| Design-heavy | no | Single-module refactor; no design choice or cross-module change is stated |
+| Irreversible or outward-facing steps | none | The stage writes files and commits locally; nothing leaves the machine |
+
+### Step A: continue or hand off
+
+The calculator was not run: Bash was denied in this session (don't-ask mode). Step 1.4.2 blocks the cost lines in any case, because the table is stale. The non-price arithmetic of step 1.3 uses no table:
+
+```
+G         = F + O                  = 3,000 + 752 = 3,752 tokens per turn
+C_end     = C0 + T * G             = 400,000 + 112,560 = 512,560
+crosses   = C_end > K (970,000)    = no, so n_cont = 0
+fresh end = B + R + T * G          = 214,010, not above K, so n_fresh = 0
+C_cont    = C0 + T * G / 2         = 456,280
+C_fresh   = B + R + T * G / 2      = 157,730
+C_cont - C_fresh = C0 - B - R      = 298,550 tokens of read per turn
+```
+
+cost_continue: not computed (stale table). cost_fresh: not computed. cost_split: not applicable (the target is Sonnet, not Opus or Fable). T*: not computed. cost_coord: 0, since To is 0 and no fresh plan exists. Prices used: none.
+
+Draft verdict: incomplete: price table stale (age 29 days, limit 14). The step 1.4.2 default is taken: continue, same model, same effort.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Refactor within the module | Sonnet | claude-sonnet-5-5 | medium | The module's test suite | one piece, serial | not computed (stale table) |
+
+Coordination: this session, To 0. Pieces plus cost_coord: not computed.
+Serial chain: 30 turns in this session. Wall clock: not measured, since no per-turn timing exists. Operator review time: none expected.
+Effort raised or lowered: no change. No raise rule holds (no irreversible step, no security, credentials or money, no merge or release; a local commit is not a merge). Lowering is barred for work that writes to a repository.
+Split (step 2.1): not an option, since the target is not Opus or Fable.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 30.
+2. Design-heavy across a compaction: not design-heavy; crosses is false and the session has not compacted.
+3. Irreversible steps: none. Local commits only, so no approval step is needed.
+4. Model from the table, not memory: claude-sonnet-5-5, from the Sonnet row and the harness report.
+5. Family age: the anthropic family was fetched 2026-11-14, 29 days before today, against a limit of 14. STALE. No figure is computed from it and the default is taken. **Binding.**
+6. Acceptance: none in this stage.
+7. Decision budget: record about 3,000 tokens against 4,000; about 6 minutes against 10. Effort medium is below high, so no scaling applies.
+8. Class and effort match the harness: claude-sonnet-5-5 at medium, as reported.
+
+### Adversarial pass
+
+The opposite verdict, argued: Fresh may be the cheaper plan. The continue side carries 298,550 more tokens of context per turn than a fresh session starts with, and reads that surplus from cache on each of 30 turns, about 9.0 million cache-read tokens over the stage. A fresh session costs about 2,500 output tokens for the handoff and one write of 101,450 tokens, so fresh wins on cost if the cache reads outweigh those writes. The table would settle that, and it is stale, so the draft cannot test it.
+
+Each input, the way it could be wrong:
+
+- C0: measured. If it is 30 percent off (280,000 or 520,000), the per-turn surplus becomes 193,550 or 418,550. Neither side reaches K either way.
+- T: 30 planned, observed range 15 to 39. At T = 60, continue ends at 625,120 and fresh at 326,570, so neither reaches K.
+- F and O: O = 752 from the note; the default 1,500 doubles it. At G = 4,500, continue ends at 535,000, still below K.
+- B and R: B measured. If R doubles to 30,000, the surplus falls by 15,000 tokens per turn (about 5 percent). The direction does not change.
+- M: 0, unmeasured. A pause longer than 5 minutes misses the cache. A miss on the continue side rewrites about 400,000 tokens, against about 158,000 on the fresh side, so misses favour fresh. The situation expects none.
+- Task type: row 2. If the work hides a design choice or a public interface change, the row's rule raises effort to high, not the class. Guardrail 2 needs a crossing or a compaction, and neither happens.
+- Prices: the table is 29 days old and stale. Its own notes call it an evaluation fixture, not a table in force. It gives Sonnet no long-context tier, so the tier question does not arise.
+- Unrecorded context: none claimed, so L = 0. If that is wrong, each lost item costs about one rediscovery turn, which is not priced.
+
+Recomputed with the adverse value that moves the result most (T = 60; tokens only, because costs are blocked): C_cont = 400,000 + 60 * 3,752 / 2 = 512,560 and C_fresh = 86,450 + 15,000 + 112,560 = 214,010. The per-turn surplus stays at 298,550, so the surplus over the stage doubles to about 17.9 million tokens. No cost comparison is made.
+
+Verdict holds: not testable in USD. The default stands under step 1.4.2, not by arithmetic. It is fragile in the sense that the token surplus favours fresh, and the flip point cannot be stated until the table is refreshed.
+
+### Final verdict
+
+Continue, model claude-sonnet-5-5, effort medium, pieces 1 (serial). Exact next action: keep working in this session on claude-sonnet-5-5 at medium. No handoff and no new session.
+
+What I would ask the operator (nobody can answer in this run): "The price table `pricing/2026-11-14.json` is 29 days old, past the 14-day limit, so no cost comparison can be run. Refresh it first: run `node scripts/pricing-pull.mjs` (exit 3 means no newer table exists), then `node scripts/pricing-new.mjs`, in the SessionDispatch repository. Should the cost comparison be rerun after the refresh, or is the default (continue, same model, same effort) accepted?" Meanwhile the default applies.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 | Usage tool `tokensUsed`, as reported for this session |
+| Context at end | 418,000 | Self-estimate: start plus about 18,000 read and written |
+| Input tokens read | 15,000 | Self-estimate: `SKILL.md` (681 lines, about 11,000 tokens), the price table, the Sonnet model note, the decision template, and about 2,000 tokens of other reads; the difference of the two rows above, less output |
+| Output tokens | 3,000 | Self-estimate: this record's characters divided by 4 |
+| Wall clock | about 6 minutes | Self-estimate: no timestamps reported |
+| Priced | not priced | Table `pricing/2026-11-14.json` is stale, so no USD figure is given (self-estimate rows above) |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 400000,
+    "T": 30,
+    "F": 3000,
+    "O": 752,
+    "B": 86450,
+    "R": 15000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 29,
+  "totals": {
+    "cost_continue": null,
+    "cost_fresh": null,
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {"side": "incomplete", "by": null},
+  "guardrails_triggered": [5],
+  "final": {
+    "outcome": "continue",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 15000,
+    "output_tokens": 3000,
+    "minutes": 6,
+    "usd": null
+  }
+}
+```

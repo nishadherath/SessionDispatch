@@ -1,0 +1,158 @@
+{
+  "duration_api_ms": 107504,
+  "stop_reason": "end_turn",
+  "session_id": "bc3f70da-a496-4848-988e-66c823e808ea",
+  "total_cost_usd": 1.3078877999999998,
+  "usage": {
+    "input_tokens": 18,
+    "cache_creation_input_tokens": 245340,
+    "cache_read_input_tokens": 1622018,
+    "output_tokens": 16429,
+    "output_tokens_details": {
+      "thinking_tokens": 4329
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 245340,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 240313,
+        "cache_creation_input_tokens": 5281,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 5281
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 18,
+      "outputTokens": 16429,
+      "cacheReadInputTokens": 1622018,
+      "cacheCreationInputTokens": 245340,
+      "webSearchRequests": 0,
+      "costUSD": 1.3078877999999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4329,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 245340,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01SPxR4jYaSKk9XkeXVUxPgW",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\12-crosses-design-heavy.sonnet-medium.calculator\\skill\"; for a in \"8 30000\" \"12 25000\" \"24 30000\"; do set -- $a; echo \"== T=$1 R=$2\"; node scripts/dispatch.mjs --current claude-opus-5-5 --target opus --W 200000 --K 160000 --C0 126450 --T $1 --F 2500 --O 1500 --B 86450 --R $2 --H 2500 --To 0 --ttl 5m --compacted no --Ta 15 --Ra 40000 --today 2026-12-13 2>&1 | grep -E \"^  = |crosses|n_cont|n_fresh|Draft|T\\* \"; done; node scripts/dispatch.mjs --current claude-opus-5-5 --target opus --W 200000 --K 160000 --C0 126450 --T 12 --F 2500 --O 1500 --B 86450 --R 30000 --H 2500 --To 0 --ttl 1h --compacted no --today 2026-12-13 2>&1 | head -3"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0196g87NUVcFd2TcYdTuP3id",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\12-crosses-design-heavy.sonnet-medium.calculator\" && python3 - <<'EOF'\np='record.md'\ns=open(p,encoding='utf-8').read()\na=s.index(\"Recomputed with the adverse value\")\nb=s.index(\"Verdict holds: yes, fragile\")\nnew='''Recomputed with the adverse value that moves the result most (O 3,000, writing-heavy; second calculator run, same other inputs, G 5,500):\n\n```\ncost_continue = 0.354 reads + 0.330 writes + 0.720 output + 1.05 (3 compactions) = about 2.45 USD\ncost_fresh    = 0.341 reads + 0.330 writes + 0.720 output + 0.050 + 0.582 + 1.05 (3 compactions) = about 3.07 USD\nmargin        = 0.62 USD, 25.3 percent of the smaller: continue cheaper by cost\n```\n\nThe compaction counts (3 each) are inferred from the printed margin and the printed cost lines; the calculator's block was grepped and not read in full. The cost rule still prefers continue, and guardrail 2 does not depend on cost: crosses is true under both O values.\n\n'''\ns=s[:a]+new+s[b:]\nopen(p,'w',encoding='utf-8').write(s)\nEOF"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 3759,
+  "type": "result",
+  "duration_ms": 131761,
+  "uuid": "95b36935-94fa-4d6e-8377-606addfd0eb4",
+  "ttft_stream_ms": 3317,
+  "time_to_request_ms": 2519,
+  "time_to_request_phases_ms": {
+    "other": 24,
+    "system_prompt": 2136,
+    "resume_other": 1,
+    "process_user_input": 7,
+    "input_attachments": 24,
+    "input_hooks": 6,
+    "conversation_append": 0,
+    "tool_pool_refresh": 6,
+    "init_message": 173,
+    "init_frame_send": 3,
+    "engine_pickup": 3,
+    "loop_entry": 8,
+    "message_prep": 2,
+    "model_config_wait": 4,
+    "autocompact": 4,
+    "request_announcements": 37,
+    "query_setup": 3,
+    "model_gates": 1,
+    "tool_schema_build": 14,
+    "message_normalization": 6,
+    "client_creation": 41,
+    "request_build": 16
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 769,
+  "time_to_request_cpu_ms": 1766,
+  "time_to_request_major_faults": 10259,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 16,
+    "major_faults": 136,
+    "setup_ms": 1,
+    "prompt_producers_ms": 2,
+    "ambient_start_ms": 11,
+    "ambient_wait_ms": 3,
+    "render_ms": 4,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 3317,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

@@ -1,0 +1,153 @@
+{
+  "duration_api_ms": 184598,
+  "stop_reason": "end_turn",
+  "session_id": "1b8ee6ea-b155-4be2-b8c3-3d9da0b0b0ce",
+  "total_cost_usd": 0.44215762999999997,
+  "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 269098,
+    "cache_read_input_tokens": 1409585,
+    "output_tokens": 42999,
+    "output_tokens_details": {
+      "thinking_tokens": 36246
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 269098,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 244251,
+        "cache_creation_input_tokens": 27662,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 27662
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-haiku-5-5": {
+      "inputTokens": 16,
+      "outputTokens": 42999,
+      "cacheReadInputTokens": 1409585,
+      "cacheCreationInputTokens": 269098,
+      "webSearchRequests": 0,
+      "costUSD": 0.44215762999999997,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 36246,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 269098,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01B6oK7d1jJiazLm42r9XuJU",
+      "tool_input": {
+        "command": "cd \"/c/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/24-cache-lifetime-break-even.haiku-medium.calculator/skill\" && for t in 17 18; do echo \"== T=$t\"; node scripts/dispatch.mjs --current claude-sonnet-5-5 --target sonnet --W 1000000 --K 970000 --C0 400000 --T $t --F 2000 --O 1000 --B 86450 --R 13550 --H 2500 --M 0 --L 0 --To 0 --compacted no --ttl 1h --today 2026-12-13 2>&1 | grep -E \"^= |Draft verdict|Short path\"; done",
+        "description": "Recompute verdict at T of 17 and 18 turns"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 4144,
+  "type": "result",
+  "duration_ms": 208495,
+  "uuid": "9ad86eb6-9f83-4c42-baf4-2088450c58f5",
+  "ttft_stream_ms": 4138,
+  "time_to_request_ms": 3293,
+  "time_to_request_phases_ms": {
+    "other": 101,
+    "system_prompt": 2453,
+    "resume_other": 1,
+    "process_user_input": 7,
+    "input_attachments": 25,
+    "input_hooks": 7,
+    "conversation_append": 0,
+    "tool_pool_refresh": 9,
+    "system_prompt_rebuild": 3,
+    "init_message": 420,
+    "init_frame_send": 61,
+    "engine_pickup": 10,
+    "loop_entry": 58,
+    "message_prep": 2,
+    "model_config_wait": 6,
+    "autocompact": 7,
+    "request_announcements": 39,
+    "query_setup": 7,
+    "model_gates": 2,
+    "tool_schema_build": 21,
+    "message_normalization": 12,
+    "client_creation": 16,
+    "request_build": 26
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 894,
+  "time_to_request_cpu_ms": 2390,
+  "time_to_request_major_faults": 15164,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 48,
+    "major_faults": 315,
+    "setup_ms": 4,
+    "prompt_producers_ms": 2,
+    "ambient_start_ms": 10,
+    "ambient_wait_ms": 3,
+    "render_ms": 4,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 4139,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

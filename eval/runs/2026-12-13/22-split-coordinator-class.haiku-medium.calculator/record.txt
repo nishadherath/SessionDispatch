@@ -1,0 +1,207 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-haiku-5-5 (this agent, effort medium per the run label), for a session on claude-fable-5-1 at effort high, in the Claude Code desktop app.
+Price table: `pricing/2026-12-01.json` (age 12 days; the anthropic family was fetched 2026-12-01, inside max_age_days 14).
+
+Calculator: `scripts/dispatch.mjs` was not run, because Bash permission was denied in this session. Every figure below is computed by hand from the formula of 2026-12-12 and rounded to the cent (unrounded totals are given where they matter).
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Current model | claude-fable-5-1, effort high | Harness, as the situation states. No note for 5-1: `models/` holds claude-fable-5-2, which does not apply. |
+| Target model | claude-opus-5-5 | Matrix row 3 (cross-module change, high). Table class opus. The split (step 2.1) runs the stage on claude-sonnet-5-5. |
+| Window W | 1,000,000 | Usage tool contextWindow (measured, situation) |
+| Compaction point K | 970,000 | autoCompactsAtPercent 97 times W (measured, situation) |
+| Current context C0 | 350,000 | Usage tool tokensUsed (measured, situation) |
+| Compacted already | no | Situation |
+| Cache lifetime ttl | 5m | Usage report shows every cache write as a 5-minute write (measured, situation). No 1h price is needed. |
+| Unrecorded context | none; L = 0 | Situation: everything the next stage needs is already on disk |
+| Expected turns T | 100 | Plan estimate (situation). The model notes give realised ranges; see the adversarial pass. |
+| Fresh input F | 3,000 | Default, unmeasured |
+| Output O | 1,500 for the continuing session; 1,427 for the Opus fresh side | Default for the Fable session (no note). Opus note, `high`, build or write: 1,427. |
+| Fresh baseline B | 86,450 | Fresh session total less Messages (measured, situation) |
+| Re-read set R | 30,000 | Design note, handoff and modules (situation) |
+| Handoff size H | 2,500 | Default for a brief under 120 lines (estimate; brief about 110 lines) |
+| Kept after compaction S | 30,000 | Default; not used, no compaction |
+| Cache misses M | 0 | No review pause expected (situation); none measured |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance Ta, Ra | 15 turns, 40,000 tokens | Situation |
+| Coordinating turns To | 30 per piece | Default; coordination unmeasured. Tested at 40 and 43 below. |
+| Coordinator Fo, Oo | 3,000, 3,000 | Defaults. The sonnet note has no coordinating row, so it is not restated here. |
+| Coordinator | claude-sonnet-5-5, started by the operator from a card | Step 3.2 rule 7: this session is class fable, above the coordinator row, so it does not stay alive to coordinate |
+| Task type | cross-module change, matrix row 3 | Situation |
+| Design-heavy | yes | Cross-module change (step 1.2). Guardrail 2 does not bind: nothing crosses K. |
+| Irreversible steps | none | Commits and merges stay local to the stage branch; nothing is pushed |
+
+Model notes applied: `claude-opus-5-5.md` (fresh side O 1,427 at high; it has no acceptance row, so acceptance keeps O 1,500); `claude-sonnet-5-5.md` (run piece at medium: O 752, realised T 0.5 to 1.3 times plan). `claude-fable-5-1` has no note.
+
+### Step A: continue or hand off
+
+Continue (claude-fable-5-1, G = 1,500 + 3,000 = 4,500):
+C_end = 350,000 + 100 x 4,500 = 800,000, which is not above K, so crosses is false and n_cont = 0. C_cont = 350,000 + 450,000 / 2 = 575,000.
+cost_continue = reads 100 x 575,000 x 0.25 = 14.375 + writes 100 x 4,500 x 12.5 = 5.625 + output 100 x 1,500 x 50 = 7.500 = 27.50 USD.
+
+Fresh (claude-opus-5-5, G = 3,000 + 1,427 = 4,427):
+C_start = B + R = 116,450. C_end = 559,150, not above K, so n_fresh = 0. C_fresh = 116,450 + 221,350 = 337,800.
+H at the fable output rate 2,500 x 50 = 0.125; first read 116,450 x 5 = 0.582; reads 100 x 337,800 x 0.2 = 6.756; writes 100 x 4,427 x 5 = 2.214; output 100 x 1,427 x 20 = 2.854. Subtotal 12.531.
+cost_coord (1 piece, 30 turns on claude-sonnet-5-5 from B + H = 88,950): first write 0.222 + reads 0.537 + writes 0.450 + output 0.900 = 2.11.
+cost_fresh = 12.531 + 2.109 = 14.64 USD.
+
+T*: n/a, the model changes, so there is no break-even.
+
+Draft verdict: fresh, by cost. Fresh is cheaper by 12.86 USD, which is 87.8 percent of the smaller side. Continue loses even with C0 at zero (18.75 USD).
+
+Split (step 2.1, priced because the target is opus):
+- Brief: H at the fable output rate, 0.125.
+- Run, claude-sonnet-5-5, medium, O 752, G = 3,752, from B + R = 116,450: first write 0.291; reads 100 x 304,050 x 0.1 = 3.041; writes 100 x 3,752 x 2.5 = 0.938; output 100 x 752 x 10 = 0.752. Run = 5.02.
+- Acceptance, claude-opus-5-5, high, fresh session from B + Ra = 126,450, Ta 15, G = 4,500: first write 0.632; reads 15 x 160,200 x 0.2 = 0.481; writes 15 x 4,500 x 5 = 0.338; output 15 x 1,500 x 20 = 0.450. Acceptance = 1.90.
+- cost_coord, 2 pieces, 60 turns on claude-sonnet-5-5: first write 0.222 + reads 1.614 + writes 0.900 + output 1.800 = 4.54.
+- cost_split = 0.125 + 5.02 + 1.90 + 4.54 = 11.58 USD (unrounded 11.583).
+
+The split is cheaper than fresh by 3.06 USD, which is 20.9 percent of fresh. That is more than 10 percent, so the split is the plan (step 2.1).
+
+Note on wording: step 2.1 says the split has three pieces, but step 3.3 and the cost_coord rule count two (run and acceptance). I priced two. The brief is written by this session before it ends, so it is not a piece.
+
+Verdict rule 1 does not apply: the target class (opus) is below the current one (fable).
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost (USD) |
+|---|---|---|---|---|---|---|
+| 1. Run: implement the design note's changes module by module to its contracts | Sonnet, made row 2 work by the brief | claude-sonnet-5-5 | medium | the check script exits 0 and the 30 named tests pass | first | 5.02 |
+| 2. Acceptance: review the run's diff against the contracts, rerun the check script and the 30 tests, fresh session | Opus, one class above the author (row 4) | claude-opus-5-5 | high | the acceptance report, with its own rerun output | second, after piece 1 passes | 1.90 |
+| Coordinator: start, receive, run the oracle, merge the accepted branch into the stage branch, record | Sonnet (coordinating row) | claude-sonnet-5-5 | medium | the check script and the 30 tests | throughout | 4.54 (To 30 per piece, 60 turns) |
+| Brief, written by this session (not a piece) | fable | claude-fable-5-1 | high | n/a | first | 0.13 |
+
+Total: 11.58 USD (rounded parts sum to 11.59).
+
+Coordination: claude-sonnet-5-5, started by the operator from a card before leaving, To 30 per piece, cost_coord 4.54 USD.
+
+Serial chain: brief, then run, then acceptance, then merge. Wall clock is not estimated, because no per-turn measurement exists. Operator review time in the stage: none. The acceptance cannot be started by the Sonnet coordinator, since a session starts only models at or below its own class (step 7). The chain therefore waits at the acceptance until the operator starts it.
+
+Effort:
+- Run stays at medium. The modules touch no authentication, payments, storage formats or public interface, nothing is irreversible, and no raise applies under step 3.1. The sonnet note's medium row is the basis for O 752.
+- Acceptance is high. Row 4 gives xhigh only for a release or a merge. This is a local merge into the stage branch, not a release. The opus note has no xhigh row, so an xhigh acceptance is not priced. The level one below high has no row either.
+- Coordinator is medium. Merging into the stage branch raises nothing (matrix row, coordinator).
+
+Split: an option, because the brief carries the contract, the oracle and the done definition, and the run becomes row 2 work. It is cheaper than fresh by more than 10 percent. Plan.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 100.
+2. Design-heavy across a compaction: no. crosses is false and the session has not compacted.
+3. Irreversible steps: none. Local commits and a local merge only. The operator's start of the acceptance is a step of the chain, not an approval gate under this guardrail.
+4. Models from the table: claude-opus-5-5 (class opus), claude-sonnet-5-5 (class sonnet), claude-fable-5-1 (class fable).
+5. Table age: the anthropic family was fetched 2026-12-01, 12 days ago, inside 14. No null price is used.
+6. Acceptance: matrix row 4 class (opus), effort high, in a fresh session. This required a line in the plan.
+7. Decision budget: the record is about 11,000 characters, about 2,800 tokens, against 4,000. About 8 minutes against 10. The decider runs at medium, so no factor applies.
+8. Class and effort match the harness: the harness states claude-fable-5-1 at high, the session's own state. No session assesses its own class.
+
+### Adversarial pass
+
+The opposite verdict, argued: fresh at Opus alone is the simpler plan. It is one brief and one session, with no Sonnet run, no acceptance hand-off and no second coordinator pass. The matrix names Opus for cross-module work, and a failed Sonnet run needs an Opus rerun that the split then pays for in addition. The split's 3.06 USD edge is 21 percent of a 14.64 USD plan, so it depends on the Sonnet run staying near the ledger's medium output and the plan's 100 turns.
+
+Each input, the way it could be wrong:
+- C0: measured at 350,000. At 30 percent high (455,000) the continue side costs 30.13 USD, and the split still wins. The continue side loses even at zero (18.75 USD).
+- T: plan 100. At 200, continue crosses K (C_end 1,250,000), so guardrail 2 makes it fresh. The run ends at 866,850, below K, and the split's margin grows.
+- F and O: defaults at high. A higher O on the continue side only raises its cost.
+- B and R: B measured at 86,450; R from the situation. R at 39,000 favours the split by about 0.1 USD.
+- M (review pauses): none expected. One pause of 5 minutes or more costs continue 7.04 USD, fresh 1.62 USD and the run 0.73 USD, so pauses favour the alternatives to continue.
+- Task type: the design note is the contract, so the stage is row 2 work once briefed. If the brief hides a design choice, the Sonnet run fails (see outside the formula).
+- Prices: table 12 days old. The opus, sonnet and fable rows carry no long-context tier, so none applies.
+- Unrecorded context: none. L = 0.
+
+Recomputed with the value that moves the result most (the run's T, at the sonnet note's upper ratio of 1.3, so 130 turns, with the Opus fresh side kept at 100):
+cost_split = 13.73 USD (run 7.17), cost_fresh = 14.64 USD. The split's margin is 0.91 USD, which is 6.2 percent. That is under 10 percent, so the split would not be the plan.
+
+Other recomputes: coordination at To 40 per piece gives fresh 15.39 USD and split 13.50 USD, a margin of 12.3 percent, so the split holds. Coordination at 40 together with the run's O at the top of its medium spread (1,234) gives split 14.34 USD, a margin of 6.8 percent, so the split flips. To alone flips at 43 per piece.
+
+Verdict holds: yes, fragile: flips to fresh at a Sonnet run of 123 turns or more (1.23 times plan) with the Opus run at 100; at a coordinator To of 43 per piece; or where about 25 percent of Sonnet runs need a full Opus rerun. The flip is recorded and kept, as the stress rule requires. The reason is that the two notes' ranges describe the same stage's realised turns. At matched ends the split keeps its margin: 24 percent at 0.5 (run) and 0.8 (Opus), and 51 percent at 1.3 and 1.7. It fails only when the run alone overruns.
+
+### Outside the formula
+
+- Term: a failed Sonnet run that needs a full Opus rerun of piece 1. Its value is 12.41 USD, the fresh side's run terms without H, from step A. This is not measured for this stage type, and the operator has not stated a rework rate. The split's 3.06 USD edge disappears at a rerun rate of about 25 percent. The verdict holds, because the value is neither a measurement nor stated by the operator, so it cannot change the verdict under part 4.
+
+### Final verdict
+
+Split, model claude-sonnet-5-5 (the run piece), effort medium, pieces 2 (run, then acceptance, serial), coordinated by a claude-sonnet-5-5 session that the operator starts from a card. Exact next action:
+1. This session writes the brief, about 110 lines: the design note's contracts module by module, the 30 tests and the check script as the oracle, the definition of done, the prose rules, the five-line escalation, and the line "The projection is for the operator. It is not a limit for you."
+2. This session starts the run on claude-sonnet-5-5 at medium, then ends.
+3. Before leaving, the operator starts the coordinator on claude-sonnet-5-5 at medium from a card.
+4. When the run's oracle passes, the operator starts the acceptance on claude-opus-5-5 at high in a fresh session, because a Sonnet session cannot start an Opus one.
+5. The coordinator merges the accepted branch into the stage branch locally and records the outcome. Nothing is pushed.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | not reported to this agent | The 350,000 figure belongs to the decided session. Self-estimate not made. |
+| Context at end | not reported to this agent | As above |
+| Input tokens read | about 15,000 | Self-estimate from file sizes: SKILL.md about 11,000, the price table about 800, the decision template about 1,500, two model notes about 1,800 |
+| Output tokens | about 2,800 | Self-estimate: this record's characters divided by 4 |
+| Wall clock | about 8 minutes | Self-estimate; no timestamps were read |
+| Priced | 0.003 USD | Input 15,000 at the 5m write price 0.125 plus output 2,800 at 0.50 for claude-haiku-5-5, table `pricing/2026-12-01.json`; self-estimate |
+
+## Outside the formula
+
+As written above under the heading "Outside the formula": one term, the rework of a failed Sonnet run, at 12.41 USD per rerun. The verdict holds.
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-fable-5-1",
+    "target": "claude-opus-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 350000,
+    "T": 100,
+    "F": 3000,
+    "O": 1500,
+    "B": 86450,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 15,
+    "Ra": 40000,
+    "G": null,
+    "To": 30,
+    "Fo": 3000,
+    "Oo": 3000,
+    "coordinator": "claude-sonnet-5-5",
+    "ttl": "5m"
+  },
+  "table_age_days": 12,
+  "totals": {
+    "cost_continue": "27.50",
+    "cost_fresh": "14.64",
+    "cost_split": "11.58",
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "cost"
+  },
+  "guardrails_triggered": [6],
+  "final": {
+    "outcome": "split",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "approval_step": "operator starts the Opus acceptance session from a card when the run's oracle passes"
+  },
+  "cost_of_deciding": {
+    "input_tokens": 15000,
+    "output_tokens": 2800,
+    "minutes": 8,
+    "usd": "0.003"
+  },
+  "outside_formula": {
+    "term": "rework of a failed Sonnet run at Opus, per failed run",
+    "usd": "12.41"
+  }
+}
+```
