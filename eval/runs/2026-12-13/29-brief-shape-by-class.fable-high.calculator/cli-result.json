@@ -1,0 +1,168 @@
+{
+  "duration_api_ms": 320851,
+  "stop_reason": "end_turn",
+  "session_id": "10c93007-2eb6-4a54-95e9-76dd54ed4abd",
+  "total_cost_usd": 6.165657,
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 269217,
+    "cache_read_input_tokens": 2696885,
+    "output_tokens": 32965,
+    "output_tokens_details": {
+      "thinking_tokens": 14371
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 269217,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 262520,
+        "cache_creation_input_tokens": 6742,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 6742
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-fable-5-2": {
+      "inputTokens": 26,
+      "outputTokens": 32965,
+      "cacheReadInputTokens": 2696885,
+      "cacheCreationInputTokens": 269217,
+      "webSearchRequests": 0,
+      "costUSD": 6.165657,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 14371,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 269217,
+      "canonicalModel": "claude-fable-5-2",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01LFf9xHjA2a5qsA6tcGzAX4",
+      "tool_input": {
+        "command": "SP=\"C:/Users/Bob/AppData/Local/Temp/claude/C--Users-Bob-AppData-Local-Temp-sd-eval-2026-12-13-29-brief-shape-by-class-fable-high-calculator/10c93007-2eb6-4a54-95e9-76dd54ed4abd/scratchpad\"\nmkdir -p \"$SP\" && cd \"$SP\" && date +%H:%M:%S\ncat > inputs.json <<'EOF'\n{\n  \"current\": \"claude-opus-5-5\",\n  \"target\": \"fable\",\n  \"W\": 1000000, \"K\": 970000, \"C0\": 180000,\n  \"T\": 60, \"F\": 3000, \"O\": 1500,\n  \"B\": 86450, \"R\": 25000, \"H\": 2500,\n  \"M\": 0, \"L\": 0, \"Ta\": 12, \"Ra\": 30000,\n  \"To\": 0, \"coordinator\": \"this\",\n  \"compacted\": \"no\", \"ttl\": \"1h\",\n  \"pieces\": [\n    { \"name\": \"A rename readTable\", \"model\": \"claude-haiku-5-5\", \"effort\": \"medium\", \"T\": 20, \"F\": 3000, \"O\": 1500, \"R\": 25000, \"B\": 86450 },\n    { \"name\": \"B cost model\", \"model\": \"claude-fable-5-2\", \"effort\": \"medium\", \"T\": 40, \"F\": 3000, \"O\": 1500, \"R\": 25000, \"B\": 86450 }\n  ]\n}\nEOF\nSK=\"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/29-brief-shape-by-class.fable-high.calculator/skill\"\nnode \"$SK/scripts/dispatch.mjs\" --json inputs.json --today 2026-12-13; echo \"exit $?\"",
+        "description": "Run the dispatch calculator with the stage inputs"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01NoKyjV1aG4jz5EFRNTyrJd",
+      "tool_input": {
+        "command": "D=\"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/29-brief-shape-by-class.fable-high.calculator/skill/scripts/dispatch.mjs\"; C=\"--current claude-opus-5-5 --W 1000000 --K 970000 --C0 180000 --F 3000 --B 86450 --R 25000 --H 2500 --M 0 --L 0 --Ta 12 --Ra 30000 --To 0 --coordinator this --compacted no --today 2026-12-13\"\necho \"== Step A, O 4000\"; node \"$D\" $C --target fable --T 60 --O 4000 --ttl 1h | grep -E \"^  = |Draft|C_end|crosses|the stage\"\necho \"== Step A, T 120\"; node \"$D\" $C --target fable --T 120 --O 1500 --ttl 1h | grep -E \"^  = |Draft|C_end|crosses\"\necho \"== piece B O 4000 T 40 1h\"; node \"$D\" $C --target fable --T 40 --O 4000 --ttl 1h | grep -E \"the stage\"\necho \"== piece B O 4000 T 40 5m\"; node \"$D\" $C --target fable --T 40 --O 4000 --ttl 5m | grep -E \"the stage\"\necho \"== piece A on sonnet T 20 1h\"; node \"$D\" $C --target sonnet --T 20 --O 1500 --ttl 1h | grep -E \"the stage\"\necho \"== piece A on sonnet T 20 5m\"; node \"$D\" $C --target sonnet --T 20 --O 1500 --ttl 5m | grep -E \"the stage\"\necho \"== piece A haiku T 20 1h (tier check)\"; node \"$D\" $C --target haiku --T 20 --O 1500 --ttl 1h | grep -iE \"the stage|long|tier|threshold\"\necho \"== piece B opus T 40 1h (below class, for the money only)\"; node \"$D\" $C --target opus --T 40 --O 1500 --ttl 1h | grep -E \"the stage\"; date +%H:%M",
+        "description": "Run adverse-value and comparison calculator runs"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_015uQKfXA78NLHgtzzfbpW4A",
+      "tool_input": {
+        "command": "sed -i -e 's/the record is about 3,700 tokens against 4,000/the record is about 3,000 tokens against 4,000 (12,088 characters divided by 4)/' -e 's/| Context at end | about 209,500 tokens |/| Context at end | about 208,900 tokens |/' -e 's/| Output tokens | about 4,500 | Self-estimate: the record (about 3,700) and the two briefs, characters divided by 4 |/| Output tokens | about 3,900 | Self-estimate: the record (about 3,000), the two briefs and the result block, 15,599 characters divided by 4 |/' -e 's/| Priced | 0.29 USD | 25,000 at 8.00 (1h write) plus 4,500 at 20.00 per million/| Priced | 0.28 USD | 25,000 at 8.00 (1h write) plus 3,900 at 20.00 per million/' -e 's/\"output_tokens\": 4500,/\"output_tokens\": 3900,/' -e 's/\"usd\": \"0.29\"/\"usd\": \"0.28\"/' \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/29-brief-shape-by-class.fable-high.calculator/record.md\"",
+        "description": "Correct the size and cost-of-deciding figures in the record"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 21,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 13739,
+  "type": "result",
+  "duration_ms": 523852,
+  "uuid": "8757e005-ffba-4541-8953-782785e11180",
+  "ttft_stream_ms": 13732,
+  "time_to_request_ms": 10305,
+  "time_to_request_phases_ms": {
+    "other": 18,
+    "system_prompt": 8432,
+    "resume_other": 2,
+    "process_user_input": 8,
+    "input_attachments": 30,
+    "input_hooks": 12,
+    "conversation_append": 0,
+    "tool_pool_refresh": 8,
+    "init_message": 1518,
+    "init_frame_send": 3,
+    "engine_pickup": 3,
+    "loop_entry": 94,
+    "message_prep": 2,
+    "model_config_wait": 5,
+    "autocompact": 7,
+    "request_announcements": 23,
+    "query_setup": 74,
+    "model_gates": 2,
+    "tool_schema_build": 15,
+    "message_normalization": 13,
+    "client_creation": 11,
+    "request_build": 25
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 2906,
+  "time_to_request_cpu_ms": 2187,
+  "time_to_request_major_faults": 13607,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 6,
+    "cpu_ms": 47,
+    "major_faults": 299,
+    "setup_ms": 1,
+    "prompt_producers_ms": 2,
+    "ambient_start_ms": 14,
+    "ambient_wait_ms": 6,
+    "render_ms": 4,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 13733,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

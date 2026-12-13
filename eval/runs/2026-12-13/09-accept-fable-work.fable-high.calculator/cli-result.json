@@ -1,0 +1,169 @@
+{
+  "duration_api_ms": 229022,
+  "stop_reason": "end_turn",
+  "session_id": "519efa8f-11bb-4888-bf3e-aaf05bc9c44d",
+  "total_cost_usd": 5.505211399999999,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 262562,
+    "cache_read_input_tokens": 2156617,
+    "output_tokens": 21818,
+    "output_tokens_details": {
+      "thinking_tokens": 7911
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 262562,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 253895,
+        "cache_creation_input_tokens": 5596,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 5596
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-fable-5-2": {
+      "inputTokens": 22,
+      "outputTokens": 21818,
+      "cacheReadInputTokens": 2156617,
+      "cacheCreationInputTokens": 262562,
+      "webSearchRequests": 0,
+      "costUSD": 5.505211399999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 7911,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 262562,
+      "canonicalModel": "claude-fable-5-2",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01MLsPLhx4uZnY9tTLZvjdnN",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/09-accept-fable-work.fable-high.calculator/skill\" && for f in models/*.md; do echo \"==== $f\"; cat \"$f\"; done; echo; echo ==== example; cat examples/2026-12-12-sessiondispatch-stage-n2f.md",
+        "description": "Read model notes and newest example record"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_016HdLvCGtYBXK8grScB7cfX",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/09-accept-fable-work.fable-high.calculator/skill\" && date +%H:%M:%S && node scripts/dispatch.mjs --current claude-fable-5-1 --target fable --W 1000000 --K 970000 --C0 150000 --T 12 --F 5000 --O 3000 --B 86450 --R 30000 --H 2500 --M 0 --L 0 --Ta 12 --Ra 30000 --To 0 --coordinator this --ttl 5m --compacted no --today 2026-12-13; echo \"exit $?\"",
+        "description": "Run the dispatch calculator with the situation's inputs"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_019ZRnnxaLmfgZ67JpxBoLFZ",
+      "tool_input": {
+        "command": "sed -i 's/record about 3,600 tokens against 4,000/record about 3,100 tokens (12,467 characters divided by 4) against 4,000/; s/(the record about 3,600)/(the record about 3,100)/' \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/09-accept-fable-work.fable-high.calculator/record.md\"",
+        "description": "Correct the record-size figure in the record"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 19,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 8338,
+  "type": "result",
+  "duration_ms": 349461,
+  "uuid": "21f05407-8218-4504-a3df-5a8eb4654bd1",
+  "ttft_stream_ms": 7398,
+  "time_to_request_ms": 5137,
+  "time_to_request_phases_ms": {
+    "other": 26,
+    "system_prompt": 1967,
+    "resume_other": 2,
+    "process_user_input": 9,
+    "input_attachments": 27,
+    "input_hooks": 9,
+    "conversation_append": 1,
+    "tool_pool_refresh": 8,
+    "system_prompt_rebuild": 2,
+    "init_message": 402,
+    "init_frame_send": 3,
+    "engine_pickup": 3,
+    "loop_entry": 14,
+    "message_prep": 2,
+    "model_config_wait": 1595,
+    "autocompact": 5,
+    "request_announcements": 21,
+    "query_setup": 7,
+    "model_gates": 2,
+    "tool_schema_build": 18,
+    "message_normalization": 11,
+    "client_creation": 379,
+    "request_build": 624
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 1745,
+  "time_to_request_cpu_ms": 2500,
+  "time_to_request_major_faults": 19703,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 47,
+    "major_faults": 379,
+    "setup_ms": 2,
+    "prompt_producers_ms": 1,
+    "ambient_start_ms": 13,
+    "ambient_wait_ms": 1,
+    "render_ms": 5,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 7399,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

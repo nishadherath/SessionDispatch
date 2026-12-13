@@ -1,0 +1,152 @@
+{
+  "duration_api_ms": 172081,
+  "stop_reason": "end_turn",
+  "session_id": "babb8d0d-9d81-42be-b58f-13badf664ab7",
+  "total_cost_usd": 2.9841985999999996,
+  "usage": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 265849,
+    "cache_read_input_tokens": 2297953,
+    "output_tokens": 19886,
+    "output_tokens_details": {
+      "thinking_tokens": 10922
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 265849,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 249466,
+        "cache_creation_input_tokens": 16388,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 16388
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-opus-5-5": {
+      "inputTokens": 24,
+      "outputTokens": 19886,
+      "cacheReadInputTokens": 2297953,
+      "cacheCreationInputTokens": 265849,
+      "webSearchRequests": 0,
+      "costUSD": 2.9841985999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 10922,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 265849,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01DU2hrrzX2MVk2aXqkEcddt",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/29-brief-shape-by-class.opus-high.calculator/skill\" && ls -R && wc -l $(find . -type f)",
+        "description": "List skill folder files and sizes"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 26,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 2544,
+  "type": "result",
+  "duration_ms": 185248,
+  "uuid": "9a37062c-e17a-4847-803b-008ac8beab2e",
+  "ttft_stream_ms": 2394,
+  "time_to_request_ms": 1697,
+  "time_to_request_phases_ms": {
+    "other": 16,
+    "system_prompt": 1198,
+    "resume_other": 17,
+    "process_user_input": 8,
+    "input_attachments": 28,
+    "input_hooks": 11,
+    "conversation_append": 1,
+    "tool_pool_refresh": 10,
+    "init_message": 295,
+    "init_frame_send": 4,
+    "engine_pickup": 3,
+    "loop_entry": 12,
+    "message_prep": 3,
+    "model_config_wait": 6,
+    "autocompact": 5,
+    "request_announcements": 24,
+    "query_setup": 3,
+    "model_gates": 1,
+    "tool_schema_build": 12,
+    "message_normalization": 9,
+    "client_creation": 10,
+    "request_build": 21
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 501,
+  "time_to_request_cpu_ms": 1750,
+  "time_to_request_major_faults": 10429,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 5,
+    "cpu_ms": 31,
+    "major_faults": 220,
+    "setup_ms": 1,
+    "prompt_producers_ms": 1,
+    "ambient_start_ms": 11,
+    "ambient_wait_ms": 5,
+    "render_ms": 6,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 2396,
+  "queued_turn_count": 0,
+  "result_index": 0
+}
