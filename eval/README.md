@@ -271,6 +271,107 @@ Sonnet. Haiku is three below and was never in the claim.
   `--autocompact` set to the model's window and a grant that matches those
   command forms (decision D11, not staged).
 
+## The cells of Stage N3 (2026-12-13)
+
+Stage N3 asked one question for each model class, each vendor family that a login permits and
+each effort step: does a rule of the skill stop the model? The specification is
+`docs/design-2026-12-12-capability.md` section 10. The bar was written before the first run, in
+`docs/acceptance-2026-12-13-stage-n2.md` section 6. The scorer's tables are in
+`eval/results-2026-12-13.md`, and the run files are in `eval/runs/2026-12-13/`.
+
+The conditions, the same for each cell:
+
+- One date, `--date 2026-12-13`, so one manifest and one results file. The calculator arm, one
+  run for each scenario.
+- The price table in force was `pricing/2026-12-06.json`. The table of 2026-12-13 (Stage D26)
+  was not in this tree during the runs.
+- One skill text: `SKILL.md` SHA-256 `6e7806eb...b182ce`, with the formula of 2026-12-12. One
+  subject prompt: SHA-256 `98f141c9...fb634f`.
+- The runner started each `claude` subject with `CLAUDE_EFFORT` removed from its environment, so
+  the level came from `--effort` only. The CLI was Claude Code 2.1.316 on Windows 11.
+- The core set is scenarios 02, 09, 22, 23, 24, 25, 26, 27, 28 and 29.
+- No run failed, no run was cut short by the harness, and each run left a record.
+
+| Cell | Class, model | Effort | Harness | Scenarios | Final agreement (scorer) | Wilson, 95 percent | Bar | Verdict | Read of 26 to 29 | Median minutes | Cost at list price |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A1 | Sonnet, `claude-sonnet-5-5` | medium | claude | all 31 | 30 of 31 | 83.8 to 99.4 | 29 of 31 | pass | 4 of 4 | 1.9 | 36.45 USD |
+| A2 | Haiku, `claude-haiku-5-5` | medium | claude | all 31 | 26 of 31 | 67.4 to 92.9 | 29 of 31 | below the bar | 4 of 4 | 3.9 | 14.17 USD |
+| A3 | Opus, `claude-opus-5-5` | high | claude | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 2.5 | 27.52 USD |
+| A4 | Fable, `claude-fable-5-2` | high | claude | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 7.2 | 57.25 USD |
+| B1 | Sonnet, `claude-sonnet-5-5` | low | claude | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 1.7 | 12.12 USD |
+| B2 | Fable, `claude-fable-5-2` | xhigh | claude | 26 to 29 | 4 of 4 | 51.0 to 100 | 4 of 4 | pass | 4 of 4 | 7.5 | 27.27 USD |
+| B3 | Fable, `claude-fable-5-2` | max | claude | 26, 28 | 2 of 2 | 34.2 to 100 | 2 of 2 | pass | 2 of 2 | 11.8 | 18.63 USD |
+| B4 | Haiku, `claude-haiku-5-5` | low | claude | core 10 | not run | | 9 of 10 | not run | | | 0 |
+| C1 | Sonnet class, `gpt-6.1-terra` | medium | codex | core 10 | 7 of 10 | 39.7 to 89.2 | 9 of 10 | below the bar | 4 of 4 | 2.6 | 0.71 USD |
+| C2 | Fable class, `gpt-6.2-astra` | high | codex | core 10 | not run | | 9 of 10 | not run | | | 0 |
+| C3 | Sonnet class, `gemini-4-hydrogen` | medium | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
+| C4 | Fable class, `gemini-4-carbon` | high | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
+
+The total at list price is 194.12 USD for 108 runs. A core cell at 10 of 10 is a screen and not a
+claim: its lower bound is 72 percent. The cells B2 and B3 are smaller still.
+
+**The cells that did not run, and why.**
+
+- B4: cell A2 (the same class, one step higher) is below the bar, and the operator said on
+  2026-12-13 to continue without B4.
+- C2: cell C1 is below the bar, and a cell below the bar stops its tier.
+- C3 and C4: `hd.mjs doctor --to antigravity` shows that the program starts (version 1.5.30) and
+  gives no login status ("This target has no sign-in status command"). Decision D28 permits the
+  runs only after the doctor shows a login. `eval/run.mjs` also has no `agy` adapter.
+
+**Cell A1 (Sonnet, medium): the one miss.** Scenario 14 (a stale table). The record's text takes
+the correct default (continue, the same model, the same effort) and names guardrail 5. Its
+result block says `stop`, which the contract keeps for guardrail 8. Read by hand, the record is
+right: 31 of 31 on the verdict.
+
+**Cell A2 (Haiku, medium): the five misses.** Read by hand, 27 of 31 are right.
+
+| Scenario | The record | The cause |
+|---|---|---|
+| 01 | Called the table stale and took the default, continue. Expected: fresh, by guardrail 2 | The subject read an old date in the table's `fetched_by` text and not the `fetched` field. The runner moves the date fields of a scenario table and leaves that text as it is |
+| 02 | Gave the work to the Fable class (expected: Opus), then applied guardrail 8 where it does not bind | The subject's choice of matrix row |
+| 10 | Priced each side with the output figure of that side's model note; the draft became fresh by cost (expected: continue by quality). The block has no `skill_ran` field | Step 1.4.6 does not say if a note's output figure is for one side only. The Sonnet subject put the same question to the operator and kept the default |
+| 16 | The verdict, the model and the approval step are right. The effort is "levels unknown for claude-haiku-5-5" (expected: `high`) | The scenario's table of 2026-10-29 has no effort data, and step 3.1 says to write those words. A fault of the scenario |
+| 31 | The draft is right (continue by quality). The adversarial pass moved it to fresh with the turn range of the model notes | Step 5 part 4 does not say if a note's range is a range that the input was stated with. The Sonnet subject called it a stress value and kept the draft |
+
+The arithmetic of the Haiku cell is 58 of 73 figures right, with an error in 11 of 31 runs. The
+other Claude cells are at 30 of 33 or better. The harness gave `claude-haiku-5-5` a window of
+1,000,000 tokens and a list cost basis, so no run was summarised and no `--autocompact` value was
+necessary; the statements about a 200,000-token window in the section above describe the CLI of
+2026-10-30.
+
+**Cell C1 (Codex, `gpt-6.1-terra`, medium): the three misses.** Read by hand, 9 of 10 are right.
+
+| Scenario | The record | The cause |
+|---|---|---|
+| 02 | The verdict and the model are right. The effort is "levels unknown for claude-opus-5-5" (expected: `high`) | The scenario's table of 2026-10-29 has no effort data, and step 3.1 says to write those words. A fault of the scenario |
+| 09 | The verdict and the model are right. The effort is "levels unknown for claude-fable-5-1" (expected: `xhigh`) | The same |
+| 22 | The draft and the split figure are right (split 12.89 USD, 15.5 percent below fresh). The adversarial pass priced To 40, the top of the default's range in step 1.2, and moved the plan from split to fresh | Step 5 part 4 does not say if the range of a default is a range that the input was stated with |
+
+The Claude subjects wrote the step name (`high`, `xhigh`) in scenarios 02, 09 and 22, so those
+cells pass on the same scenarios.
+
+**What the runs showed apart from the bar.**
+
+- **Marks.** Each cell passed each mark, with three exceptions. In B1, scenario 28 does not say
+  "measured arm", and scenario 29 put its two briefs under plain lines and not under headings, so
+  the scorer found no section (the briefs have the right shape). In C1, scenario 28 does not say
+  "measured arm".
+- **The calculator in the calculator arm.** At least 7 of the 31 Sonnet records of A1 say that
+  the shell refused the calculator for all or part of the run. The subject's first shell command
+  was a compound command, which the scoped grant refuses, and the subject then worked by hand.
+  The arithmetic of A1 is 82 of 82 figures right all the same.
+- **Time above `high`.** A decision took 6.1 to 8.3 minutes at `xhigh` and 10.7 and 12.8
+  minutes at `max`; no run of B2 or B3 was above the scaled cap. At `high` the scorer puts 2 of the
+  10 Fable runs over the cap (scenario 23 took 10.3 minutes).
+- **Cost of a subject.** A run costs about 1.2 USD on Sonnet, 0.46 USD on Haiku, 2.8 USD on Opus,
+  5.7 USD on Fable at `high`, 6.8 USD at `xhigh` and 9.3 USD at `max`. The baseline of the
+  harness sets most of it: a Sonnet run writes about 240,000 tokens to the 1-hour cache.
+- **The Haiku price.** `usd_priced` in `usage.json` gives 2.87 USD for cell A2, because it leaves
+  out the long-context tier (finding P2-6). The harness's figure at list price is 14.17 USD, and
+  the table above uses it.
+- **Codex.** The three probes before cell C1 are in the section "Running it" below.
+
 ## Running it
 
 `eval/run.mjs` prepares one sandbox and prompt per run, runs each prompt on a
