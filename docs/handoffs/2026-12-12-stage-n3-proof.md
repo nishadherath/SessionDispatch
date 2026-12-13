@@ -2,7 +2,7 @@
 stage: "Stage N3: the proof by evaluation (acceptance of Stage N2, then the cells)"
 model: claude-fable-5-2
 effort: high
-status: ready
+status: done
 created: 2026-12-12
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---
@@ -62,8 +62,8 @@ The projection is for the operator. It is not a limit for you. When the turns pa
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| N3 session | 39.86 | 100 | pending | pending | `node scripts/session-cost.mjs <transcript>` |
-| N3 runs, tiers A to C | 110 (estimate) | 142 runs | pending | pending | the `usage.json` of each run |
+| N3 session | 39.86 | 100 | 190 (plus 213 in five sub-agents) | 44.885 (session 30.449, sub-agents 14.436) | `node scripts/session-cost.mjs 8223703f-80aa-4165-a62e-0338048f06dd` |
+| N3 runs, tiers A to C | 110 (estimate), then 200 to 260 with the operator's yes | 142 runs | 118 runs in nine cells | 200.32 | the `usage.json` of each run; `eval/results-2026-12-13.md` |
 
 ## Time projection
 6 to 12 hours of wall clock for the three tiers (142 runs in series at 2 to 5 minutes each, plus the acceptance and the test runs); an estimate. Operator review: about 45 minutes (the acceptance record and the results file).

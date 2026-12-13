@@ -7,7 +7,10 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-13, sixty-seventh update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-13, sixty-eighth update, by the coordinating session (claude-fable-5-2, high).
+Done since the last update: Stage N3. Its branch is merged into `main`. The acceptance of Stage N2 and Stage M3b: accepted with 53 findings (3 high, all fixed; 21 medium; 29 low), `docs/acceptance-2026-12-13-stage-n2.md`. The cells: nine ran, 118 runs, 200.32 USD at list price of the ceiling of 260 USD. Seven cells pass. Haiku at `medium` (26 of 31) and the Sonnet-class model through Codex at `medium` (7 of 10) are below the bar. Cell C2 (`gpt-6.2-astra`, `high`, Codex) gave 10 of 10. B4 and the two Antigravity cells did not run. The class floor paragraph of `SKILL.md` has the figures. The coordinating session counted each score and each cost again from the run files: all agree. Measured for the N3 session: 190 calls, 44.885 USD against 39.86 USD projected.
+Next: the tag `v1.3.0`, the push, the read of the remote, the removal of the merged worktrees and branches; then the text stage of D30.
+The sixty-seventh update, of 2026-12-13, by the coordinating session (claude-fable-5-2, high), follows.
 The classes of D29 are on `origin` at `b3a5e9d` and in the four installed copies: 267 of 267 tests, gate exit 0 in UTC.
 Stage N3, from its report and from this session's own count of the run files: 108 runs; A1 Sonnet `medium` 30 of 31 (pass), A2 Haiku `medium` 26 of 31 (below the bar of 29), A3 Opus `high` 10 of 10, A4 Fable `high` 10 of 10, B1 Sonnet `low` 10 of 10, B2 Fable `xhigh` 4 of 4, B3 Fable `max` 2 of 2, C1 `gpt-6.1-terra` `medium` on Codex 7 of 10 (below the bar of 9). 194.12 USD at list price of the ceiling of 260 USD (the Haiku cell is 2.87 USD in the usage files and 14.17 USD with the long-context price, N3's correction, not yet recomputed here). B4 did not run (the operator in the N3 session: "Yes, without B4"). C3 and C4 did not run (no Antigravity login status, no adapter in the runner).
 The operator on cell C2, 2026-12-13: "Yes, run C2". N3 runs it, then writes the class floor paragraph.
@@ -124,7 +127,7 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 
 | Stage | Session | Class, effort | Where | Estimate |
 |---|---|---|---|---|
-| N3: the proof by evaluation | started 2026-12-13 | fable, high, a session | `docs/handoffs/2026-12-12-stage-n3-proof.md`, own worktree | 39.86 USD; runs 200 to 260 USD (a rough estimate from one run; the design said 110); ceiling 260 USD; tier A runs, then B and C, 6 to 12 hours |
+| No stage is in progress | | | | |
 
 The four installed copies (claude, codex, zcode, opencode) and the Cline rule file were written with
 `node scripts/install.mjs --harness all` on 2026-11-12 in F10, from `main` at `e01c4da`;
@@ -138,14 +141,16 @@ On 2026-11-22 the operator decided the removal. The three files went from the Co
 
 ## To do
 
-From `docs/design-2026-12-12-capability.md` section 10 and from the reports of the stages. Stage N2 is built. The two first rows wait for the operator; the two last rows are low defects that any session can take.
+From `docs/design-2026-12-12-capability.md` section 10 and from the reports of the stages. Stage N2 is built and accepted, and Stage N3 is done. The rows 1 to 5 come from the findings of `docs/acceptance-2026-12-13-stage-n2.md` and from the causes in `eval/README.md`; each finding has its owner there.
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | The one-cell guard in `eval/run.mjs` and its test | Stage N3, as its first fix | less than 1 USD | permitted by the operator on 2026-12-13 |
-| 2 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
-| 3 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
-| 4 | The scorer takes S from the record; the calculator gives exit 3, not a stack trace, for a table with no 1-hour price (both low) | sonnet, medium | less than 2 USD | none |
+| 1 | Text stage (D30, after the tag `v1.3.0`): the verdict when the fresh side also compacts (A1), whether the range of a default is a stated range in step 5 part 4 (R7), a model note and the effort cell (P1-2), the two T factors of the Fable note (A3); a new worked example, a new result for scenario 30; version `v1.3.1` | opus, high | 5 to 10 USD (estimate; the brief gives the calculator's figure) | the tag |
+| 2 | Price stage: the calculator applies the table rules on load (P4-1, P1-6, and the `max_age_days` defect), two pulls at one time (P4-2), `check-pricing.mjs --age` validates (P4-3), exit 3 for a table with no 1-hour price | sonnet, high | 2 to 4 USD (estimate) | none |
+| 3 | Runner stage: the retry of a harness-limited run (P2-2), a second `prepare` (P2-3), the withheld-name list (P2-4), the tests of the runner (P2-5), the long-context price in `usd_priced` (P2-6), a run with no record in n (P3-2), the scorer takes S from the record, an Antigravity adapter | sonnet, high | 4 to 8 USD (estimate) | none; the adapter needs an Antigravity login |
+| 4 | Gate and scenarios: a gate check of the Model and effort section of each adapter (P1-1); scenarios 02 and 09 get a table with effort data (R6); the two model notes follow the ledger (P1-3, P1-4) | sonnet, medium | 2 to 3 USD (estimate) | row 1 for the notes |
+| 5 | The cells that did not run: Haiku at `low`; the Codex Sonnet-class cell again after rows 1 and 4; the Antigravity cells | fable, high, as coordinator | 5 to 20 USD of runs (estimate) | rows 1, 3 and 4; the operator's yes for the runs |
+| 6 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 

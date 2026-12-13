@@ -2,6 +2,26 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-13: Stage N3, the proof by evaluation (`eval/results-2026-12-13.md`).
+  Nine cells, 118 runs, formula 2026-12-12, calculator arm, one run for each
+  scenario. Pass: Sonnet at `medium` (30 of 31) and `low` (10 of 10), Opus at
+  `high` (10 of 10), Fable at `high` (10 of 10), `xhigh` (4 of 4) and `max`
+  (2 of 2), and through Codex the Fable-class model at `high` (10 of 10).
+  Below the bar: Haiku at `medium` (26 of 31) and through Codex the
+  Sonnet-class model at `medium` (7 of 10; 9 of 10 by hand). The class floor
+  paragraph of `SKILL.md` has these figures (design change C6). Not run:
+  Haiku at `low`, and the Antigravity cells.
+
+- 2026-12-13: Stage N3, the acceptance of Stage N2 and Stage M3b
+  (`docs/acceptance-2026-12-13-stage-n2.md`): accepted with 53 findings; the
+  3 high ones are fixed. `eval/run.mjs` `score` now scores a day that holds
+  several cells and gives the scorer each run's cell, its harness-limited
+  mark and its model note (the operator permitted the removal of the
+  one-cell guard). The briefs of scenarios 28 and 29 say that the split is
+  not an option. The subject prompt defines `final.effort` and the form of
+  `outside_formula.usd`. On Windows the Codex adapter of the runner names
+  the Windows sandbox, so a subject can run the calculator.
+
 - 2026-12-13: Decision D29. The 17 models of deepseek, kimi and glm in
   the table of 2026-12-13 have a class: the vendor's flagship models are
   `opus`; the flash models and the others are `sonnet`; none is `haiku` or
