@@ -2,6 +2,13 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-13: Version 1.3.0 (`package.json`; the tag `v1.3.0`). The work
+  since `v1.2.1`: formula 2026-12-12 (each compaction priced on each side),
+  the effort data and the level map, the rules for the top class and the
+  reasoning levels (design changes C1 to C10), the price automation, the
+  table of 2026-12-13 with six vendor families, and the proof by evaluation
+  of Stage N3. Open findings are in `docs/acceptance-2026-12-13-stage-n2.md`.
+
 - 2026-12-13: Stage N3, the proof by evaluation (`eval/results-2026-12-13.md`).
   Nine cells, 118 runs, formula 2026-12-12, calculator arm, one run for each
   scenario. Pass: Sonnet at `medium` (30 of 31) and `low` (10 of 10), Opus at
