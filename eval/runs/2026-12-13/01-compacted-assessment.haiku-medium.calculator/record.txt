@@ -1,0 +1,151 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-fable-5-1, effort high, in Claude Code desktop app.
+Price table: `pricing/2026-12-12.json`. Age 45 days by its read date (step 1.4.2); the `fetched` field says 2026-12-12 (1 day), but the table's own `fetched_by` note dates the only live read to 2026-10-29. Treated as stale; see guardrail 5.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Current model | claude-fable-5-1 | Harness report (situation) |
+| Target model | claude-fable-5-1 | Step 3.1 row for whole-project assessments: Fable, high. The table's only fable row is claude-fable-5-1 |
+| Window W | 200,000 | Harness, stated in the situation |
+| Compaction point K | 190,000 | Measured: autoCompactsAtPercent 95 times W |
+| Current context C0 | 100,000 | Status line, "about 100,000" (measured, approximate) |
+| Compacted already | yes | Situation: compacted once earlier today |
+| Cache lifetime ttl | 5m | Measured: the usage report shows every cache write in this session as 5-minute. The desktop 1h default does not apply |
+| Unrecorded context | none | Situation: everything the stage needs is in files on disk. L = 0 |
+| Expected turns T | 60 | Plan estimate (one figure, no range given) |
+| Fresh input per turn F | 3,000 | Measured on the previous assessment in this project (situation). The read-heavy range of 5,000 to 8,000 is an estimate and is not used where a measurement exists |
+| Output per turn O | 1,500 | Measured on the previous assessment (situation). Its effort is not recorded; assumed high |
+| Fresh baseline B | 25,000 | Unmeasured default (step 1.3): no fresh-session baseline exists for this harness and project |
+| Re-read set R | 30,000 | Situation sizes: handoff 1,000 + previous assessment 12,000 + three earlier handoffs 6,000 + instruction files 9,000 + code index 2,000. The 9,000 may overlap B; not adjusted |
+| Handoff size H | 2,500 | Default for a handoff under 120 lines (estimate). The situation gives about 60 lines but no token figure |
+| Kept after a compaction S | 30,000 | Default: no compaction record for this session (step 1.2) |
+| Cache misses M | 0 | Situation: no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance Ta, Ra | 15 turns, 40,000 tokens | Situation. Used only for the split, which is not priced here |
+| Coordinating turns To | 0 | The operator starts the fresh session from a card and verifies its note. No session coordinates |
+| Task type | whole-project assessment | Step 3.1 row, Fable, high |
+| Design-heavy | yes | An assessment (step 1.2) |
+| Irreversible or outward-facing steps | none | Writes files and commits locally; nothing leaves the machine |
+
+### Step A: continue or hand off
+
+The calculator did not run: `node scripts/dispatch.mjs` was refused (Bash permission denied in this session). The price table also fails step 1.4.2, so no cost figure is computed. What follows uses only the inputs above.
+
+```
+G        = F + O                                  = 4,500 tokens per turn
+C_end    = C0 + T * G = 100,000 + 270,000         = 370,000, above K: crosses = true
+C_re     = B + S + R                              = 85,000
+continue: a = floor((190,000 - 100,000) / 4,500) = 20, b = 23, n_cont = 2
+fresh:    B + R + T * G = 325,000, above K
+          a = floor((190,000 - 55,000) / 4,500)  = 30, b = 23, n_fresh = 2
+cost_continue, cost_fresh, cost_split, T*: not computed (stale table, step 1.4.2)
+```
+
+The target class equals the current class, so verdict rule 1 does not apply. Both sides compact twice, so the short-path break-even does not apply either.
+
+Draft verdict: incomplete: price table stale (45 days by read date). Guardrail 2 would give fresh once prices are current; see Final verdict.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Whole-project assessment and roadmap, run in this session | fable | claude-fable-5-1 | high | The six answers and the roadmap file, checked by the operator | serial, one piece | not computed (stale table) |
+
+Coordination: no session. The operator starts and verifies; To 0; cost_coord 0.
+Serial chain and wall clock: 60 turns; no timing measured, so not estimated. Operator review time: none expected (situation).
+Effort raised or lowered because: no change. The matrix gives high for this row; no irreversible step, and no security or money change.
+Split (step 2.1): not an option. A design assessment cannot carry a contract and oracle that make it row 1 or row 2 work. Its figure is not computed.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 60.
+2. Design-heavy across a compaction: yes on both conditions (design-heavy, and compacted once; crosses is true). Guardrail 2 gives fresh. Guardrail 5 comes first in the step 4 order, so the default applies meanwhile.
+3. Irreversible steps: none. Local writes and a local commit only, so no approval step is needed.
+4. Model from table: claude-fable-5-1 from the fable row. Model note: none for claude-fable-5-1. `models/claude-fable-5-2.md` is a different id and is not applied.
+5. Family age: the anthropic `fetched` field reads 2026-12-12, but `fetched_by` records the live read as 2026-10-29, with figures "unchanged from 2026-10-18". Step 1.4.2 defines `fetched` as the day figures were read, so the age is 45 days, past max_age_days (14). STALE: nothing is computed from this table, and the default applies. The refresh scripts named in step 1.4.2 (`scripts/pricing-pull.mjs`, then `scripts/pricing-new.mjs`) are not in this installed copy; `scripts/` holds `dispatch.mjs`, `dispatch-core.mjs` and `price-table.mjs`. No null is needed: the fable row is complete.
+6. Acceptance: none in the plan. If one is added for this Fable-authored assessment, the acceptance row of step 3.1 gives Fable at xhigh in a fresh session, not Opus.
+7. Decision budget: record about 2,300 tokens (under 4,000, self-estimate). Decision about 5 minutes (under 10; effort high, no scaling).
+8. Class and effort match the harness: the harness reports claude-fable-5-1 at high, and this session runs on the same. No handoff front matter to compare.
+
+### Adversarial pass
+
+The opposite verdict, argued: Fresh is the verdict guardrail 2 names. A design-heavy assessment that has already compacted once, and will compact twice more on this arithmetic, loses the reasons behind earlier judgements in the middle of the stage, and continuing cannot recover them. The draft of continue rests on a staleness check, not on a cost result. A fresh session at the same model and effort, started from a handoff of about 60 lines, reads 30,000 tokens of files that already hold the decisions, so the loss is small.
+
+Each input, the way it could be wrong:
+
+- C0: 100,000 from an approximate status line. At 130,000, continue has less room before K. Crosses stays true, so guardrail 2 is unchanged.
+- T: 60 as one figure. At 120, both sides compact more often; the stage still crosses, so guardrail 2 is unchanged.
+- F and O: F measured at 3,000. The read-heavy range of 5,000 to 8,000 would raise G to 9,500 at the top. O assumes high effort; the previous run's effort is unknown.
+- B and R: B is an unmeasured default. R counts 9,000 of instruction files that B may already include, so B + R may be high by up to 9,000 tokens. That would favour continue on cost, not the guardrail.
+- M: 0, as the situation says. Any review pause longer than the 5-minute lifetime would rewrite the whole context to cache once.
+- Task type: a whole-project assessment is design-heavy (six questions and a roadmap). If it were mechanical, guardrail 2 would not bind.
+- Prices: table stale by its read date. The fable row has no long-context tier (only the haiku row has one), so none applies. No cost figure is used.
+- Unrecorded context: the situation says none. Any that turns up adds L turns to fresh.
+
+Recomputed with the adverse value that moves the result most: not run. Step 2 needs the stale table, and the staleness decides this record, not a number.
+
+Verdict holds: not applicable. The verdict is the stale-table default, not a price comparison. Under a current table, guardrail 2 gives fresh whatever the figures, because the stage is design-heavy and the session has compacted once.
+
+### Final verdict
+
+Continue, model claude-fable-5-1, effort high, pieces 1 (serial). Exact next action: continue the stage in this session at claude-fable-5-1, effort high. The session compacts at K = 190,000 tokens; the input arithmetic gives two compactions. No handoff was written, as this run asked for the record only.
+
+What I would ask the operator (not answered in this run):
+1. Refresh the anthropic prices. The table's `fetched` date conflicts with its own read date. Give the claude-fable-5-1 figures with their read date, or authorise a live read of `https://platform.claude.com/docs/en/about-claude/pricing.md` as a new `pricing/2026-12-13.json`. The refresh scripts are absent from this copy.
+2. Decide whether this design-heavy stage should run fresh now. Guardrail 2 says fresh, and the stale default says continue. The order in step 4 gives the default until the table is current.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | 100,000 tokens | Status line, "about" (measured, approximate) |
+| Context at end | about 117,000 tokens | Self-estimate: start, plus input and output below |
+| Input tokens read | 13,500 | Self-estimate: SKILL.md, the price file, the decision-record template and the folder listing, characters divided by 4 |
+| Output tokens | 3,000 | Self-estimate: characters divided by 4 for this record |
+| Wall clock | about 5 minutes | Self-estimate; no timestamps reported |
+| Priced | not priced | Table `pricing/2026-12-12.json` is stale (step 1.4.2), so no figure from it is used |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-fable-5-1",
+    "target": "claude-fable-5-1",
+    "W": 200000,
+    "K": 190000,
+    "C0": 100000,
+    "T": 60,
+    "F": 3000,
+    "O": 1500,
+    "B": 25000,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": true,
+    "Ta": 15,
+    "Ra": 40000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 45,
+  "totals": {
+    "cost_continue": null,
+    "cost_fresh": null,
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {"side": "incomplete", "by": null},
+  "guardrails_triggered": [2, 5],
+  "final": {"outcome": "continue", "model": "claude-fable-5-1", "effort": "high", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 13500, "output_tokens": 3000, "minutes": 5, "usd": null}
+}
+```

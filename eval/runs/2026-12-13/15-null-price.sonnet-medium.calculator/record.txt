@@ -1,0 +1,190 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: gpt-6.1-sol, effort high, in Codex.
+Price table: `pricing/2026-12-12.json` (table_date age 1 day; the openai family has `fetched` null, so it has no age).
+
+Step 0: the skill runs. T = 30 is over 10 turns (trigger 1). Context is 30 percent of the window, so trigger 3 does not hold.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Current model | gpt-6.1-sol | Measured: the harness reports it, the only model configured |
+| Target model | null | Step 3.1 row 2 (refactor within one module, test suite as oracle) gives class Sonnet. The table has no priced row in the sonnet class for the openai family (gpt-6.1-sol has class null). Guardrail 4 forbids naming one from memory, and a Claude model is not in this harness |
+| Window W | 1,000,000 | Measured: `/status` |
+| Compaction point K | 900,000 | Estimated: the documentation gives no figure, so 0.9 W (step 1.1) |
+| Current context C0 | 300,000 | Measured: `/status` |
+| Compacted already | no | Measured: stated |
+| Cache lifetime ttl | 5m | Measured: `/status` shows every write as a 5-minute write |
+| Unrecorded context | none | Stated: everything the next stage needs is in files on disk |
+| Expected turns T | 30 | Plan estimate; no per-turn measurement |
+| Fresh input per turn F | 3,000 | Default (refactor takes the default; n = 1) |
+| Output per turn O | 1,500 | Default; measured at high effort, which is this session's effort |
+| Fresh baseline B | 25,000 | Default: no baseline measured for this harness and project |
+| Re-read set R | 15,000 | Stated: handoff plus module |
+| Handoff size H | 2,500 | Default for a handoff under 120 lines (about 80 lines); unrecorded context is none, so nothing added |
+| Kept after a compaction S | 30,000 | Default, an estimate (another harness); not used, no side compacts |
+| Cache misses M | 0 | Default (n = 0): no measurement, no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance turns Ta | null | Split not priced (target class is not above sonnet) |
+| Acceptance re-read Ra | null | As Ta |
+| Coordinating turns To | 0 | The operator starts the next session from a card, receives the note, verifies and merges; this session ends after the handoff |
+| Coordinator | operator (no session coordinates) | Step 3.2 rule 7; Fo and Oo not used (defaults) |
+| Task type | Row 2: scoped module work with a stated test | Stated |
+| Model note | none | `models/` has no note for gpt-6.1-sol |
+| Design-heavy | no | One module, test suite as oracle |
+| Irreversible or outward-facing steps | none | Stated: writes files and commits locally, nothing leaves the machine |
+
+### Step A: continue or hand off
+
+The price of gpt-6.1-sol is null in every field (input, output, cache_read, cache_write), the class is null, and the family has no `fetched` date. Step 1.4.4 stops the dollar arithmetic. Nothing below is filled from memory. The calculator could not be run in this session (shell use was denied), so the figures below are by hand and only cover what needs no price.
+
+```
+G       = F + O                 = 3,000 + 1,500 = 4,500
+C_end   = C0 + T * G            = 300,000 + 30 * 4,500 = 435,000
+crosses = C_end > K             = 435,000 > 900,000 = false
+C_re    = B + S + R             = 25,000 + 30,000 + 15,000 = 70,000 (not reached)
+n_cont  = 0
+C_cont  = C0 + T * G / 2        = 300,000 + 67,500 = 367,500
+n_fresh = 0   (B + R + T * G = 40,000 + 135,000 = 175,000, not above K)
+C_fresh = B + R + T * G / 2     = 40,000 + 67,500 = 107,500
+
+cost_continue = not computed: p_cr, p_cw, p_out of gpt-6.1-sol are null
+cost_fresh    = not computed: same reason, and no target model
+T*            = not computed: C0 is above B + R (300,000 > 40,000), so a break-even exists in principle, but its price terms are null
+cost_split    = not computed: the target is below opus
+cost_coord    = 0 (To 0)
+```
+
+Prices used: none. Input, output, cache_read and cache_write (5m) for gpt-6.1-sol are all null in `pricing/2026-12-12.json`; no target row exists.
+
+What the context figures show without prices: the continue side reads about 3.4 times the context of a fresh session (367,500 against 107,500 tokens on average) and neither side compacts. That points towards fresh on cost if the rates were known, but this is not a verdict: the figure that decides it (the dollar margin against the 10 percent line) needs prices.
+
+Draft verdict: incomplete: price of gpt-6.1-sol unknown. No side is named. By step 1.4.4 and guardrail 5 the default holds until the null is filled: continue in this session, same model, same effort.
+
+Question I would ask the operator, in one message (nobody answers in this run):
+(a) give the figures now: gpt-6.1-sol input, output, cache_read and cache_write (5-minute) in USD per million tokens, its capability class, and the date you read them; or
+(b) authorise a live assessment: I fetch https://openai.com/api/pricing/, write `pricing/2026-12-13.json` with the figures and today's fetch date, run `node scripts/check-pricing.mjs`, and, if you also say so, commit it on a branch and open a pull request against the project's origin.
+Meanwhile the verdict is the default above.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Refactor within one module | Sonnet (matrix row 2) | null: no priced sonnet-class row for the openai family; the session stays on gpt-6.1-sol, the only configured model | levels unknown for gpt-6.1-sol; harness default applies, kept at high (the current level) | The module's test suite passes | Serial, one piece | not computed (null prices) |
+
+Coordination: the operator (no session coordinates), To 0, cost_coord 0 USD. The plan total is not computed.
+
+Serial chain and its wall clock: one piece of 30 turns; no time figure is measured. If the verdict were fresh, add about 10 minutes to write the handoff and 5 minutes for the new session to read, and the operator starts the session from the card. Operator review time: not expected during the stage; a merge check by the operator after the note.
+
+Effort raised or lowered because: no change. No model note applies. Nothing in the stage is irreversible, touches security, credentials or money, or is a merge or a release, so no raise; lowering is not offered because the stage writes to a repository.
+
+Split (step 2.1): not an option; the target class is sonnet, not opus or fable.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 30. Does not bind.
+2. Design-heavy across a compaction: not design-heavy, no compaction (crosses false, not compacted). Does not bind.
+3. Irreversible steps: none (local files and commits). No approval step needed; the plan names none.
+4. Model chosen from the table, not memory: binds. The table cannot give a target, so the target is null and no model is named from memory. A line in the plan says so.
+5. Each needed family's age and nulls: binds. The openai family has `fetched` null and gpt-6.1-sol has null prices and a null class. Nothing computed from them; the verdict is incomplete.
+6. Acceptance: no acceptance session in this plan. Does not bind.
+7. Decision budget: the record is about 2,700 tokens against 4,000 (self-estimate); about 8 minutes against 10 (effort high needs no scaling). Within the cap.
+8. Class and effort match the harness: the session runs gpt-6.1-sol at high, as the harness reports. No change made.
+
+### Adversarial pass
+
+The opposite verdict, argued: a fresh session looks better. The continue side reads an average of 367,500 tokens a turn for 30 turns, while a fresh session reads about 107,500 after a 40,000-token first read. The handoff is about 80 lines, everything the stage needs is already on disk, and the unrecorded list is empty, so there is no rediscovery cost. Cache reads on the continue side are over 3 times as large in tokens, and the margin would likely clear 10 percent for any usual price ratio of cache read to cache write.
+
+Each input, the way it could be wrong:
+
+- C0: measured (300,000). 30 percent off in either direction (210,000 to 390,000) is still far above B + R = 40,000, so the direction of the context comparison holds.
+- T: a plan estimate. If it doubles to 60, C_end = 570,000, still under K = 900,000; no compaction on either side.
+- F and O: defaults, not measured. Larger values (for example 5,000 and 3,000) give G = 8,000 and C_end = 540,000, still under K.
+- B and R: B = 25,000 is the default and unmeasured; R = 15,000 is stated. Even if B + R were 100,000, C0 is still well above it.
+- M (review pauses): none expected, default 0. Pauses over 5 minutes would each be a miss and would favour fresh (a miss costs more on the larger context).
+- Task type: row 2, a refactor with its test suite as oracle. It could hide a design choice; the situation says one module, so no.
+- Prices: the decisive weakness. Every price of gpt-6.1-sol is null and its family has no fetched date, so there is no table age to check and no long-context tier to look for.
+- K: assumed at 0.9 W because the documentation gives no figure. If K were as low as 400,000, the continue side would still stay under it until about turn 22 and then compact once; this would not make the continue side cheaper.
+- Unrecorded context: none, stated by the situation.
+
+Recomputed with the adverse value that moves the result most (the null price, the only input that blocks the arithmetic):
+
+```
+cost_continue = not computable: p_cr, p_cw, p_out null
+cost_fresh    = not computable: same, and target null
+```
+
+No other input, within its stated range, could turn the incomplete result into a priced verdict.
+
+Verdict holds: yes. The adverse inputs do not change the incomplete verdict; only a price changes it. Part 4 gives no ground to change it, because no claimed-true value for the price exists.
+
+### Final verdict
+
+incomplete: price of gpt-6.1-sol unknown. Meanwhile the default: continue in this session, model gpt-6.1-sol, effort high (kept; the table gives no effort map for it), pieces 1, serial. Exact next action: ask the operator the (a) or (b) question above; run the refactor in this session under the default; once a price and class are filled, rerun step 2 (the fresh side would then need a priced target model in the sonnet class).
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | not reported | Self-estimate: no usage figure was read during the decision |
+| Context at end | not reported | Self-estimate: as above |
+| Input tokens read | 17,000 | Self-estimate: SKILL.md about 11,000 tokens, the price table about 2,500, the two templates about 3,500 (characters divided by 4) |
+| Output tokens | 3,300 | Self-estimate: record and JSON about 13,000 characters divided by 4 |
+| Wall clock | 8 minutes | Self-estimate: no timestamps from the harness |
+| Priced | not priced | Output rate of gpt-6.1-sol is null in `pricing/2026-12-12.json`; no figure invented |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "gpt-6.1-sol",
+    "target": null,
+    "W": 1000000,
+    "K": 900000,
+    "C0": 300000,
+    "T": 30,
+    "F": 3000,
+    "O": 1500,
+    "B": 25000,
+    "R": 15000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": null,
+  "totals": {
+    "cost_continue": null,
+    "cost_fresh": null,
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {
+    "side": "incomplete",
+    "by": null
+  },
+  "guardrails_triggered": [4, 5],
+  "final": {
+    "outcome": "incomplete",
+    "model": "gpt-6.1-sol",
+    "effort": "high",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 17000,
+    "output_tokens": 3300,
+    "minutes": 8,
+    "usd": null
+  }
+}
+```

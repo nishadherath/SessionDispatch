@@ -1,0 +1,191 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-sonnet-5-5, effort medium, in Claude Code desktop app (the session under decision, as the situation states it).
+Price table: `pricing/2026-12-07.json` (age 6 days; the Anthropic family was fetched 2026-12-07, limit 14).
+Formula: 2026-12-12 (in force). Step 0: run. The stage is 80 turns (over 10), and context is 39 percent of the window (not past 60).
+
+### Inputs
+
+| Input | Value | Source (measured or estimated) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2, in force |
+| Current model | claude-sonnet-5-5, effort medium | Harness report, as the situation states |
+| Target model | claude-sonnet-5-5, effort medium | Matrix row 2 (scoped refactor with a test suite as oracle, no public interface); the table's sonnet row |
+| Window W | 400,000 | Usage tool `contextWindow` (measured) |
+| Compaction point K | 368,000 | Usage tool `autoCompactsAtPercent` 92, times W (measured) |
+| Current context C0 | 157,349 | Usage tool `tokensUsed` (measured) |
+| Compacted already | no | Situation: not compacted |
+| Cache lifetime ttl | 1h | Usage report: every cache write is a 1-hour write (measured) |
+| Unrecorded context | none | Situation: everything the stage needs is in files on disk; L = 0 |
+| Expected turns T | 80 | Plan estimate (situation); see the adversarial pass |
+| Fresh input per turn F | 6,500 | Measured on the first ten turns of the same move in another package (situation) |
+| Output per turn O | 4,000 | Measured on the same ten turns ("writing about 4,000 tokens"); effort medium |
+| Fresh baseline B | 88,413 | Measured: usage tool total less its Messages category |
+| Re-read set R | 64,000 | Situation: the handoff, the loader and the fixture index |
+| Handoff size H | 5,000 | Situation: about 200 lines with the fixture map |
+| Kept after compaction S | 30,000 | Default (step 1.2): no compaction measured in this project |
+| Cache misses M | 0 | Situation: no review pauses expected; no miss measurement |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance Ta, Ra | not applicable | Target is sonnet, below opus, so no split (step 2.1) |
+| Coordinating turns To | 0 | Nobody coordinates: the operator starts the fresh session from a card and this session ends |
+| Coordinator | null (this session, To 0) | As above |
+| Task type | matrix row 2 | Refactor within a package, test suite as oracle; row 1 considered (adversarial pass) |
+| Design-heavy | no | Fixture migration; no public interface touched |
+| Irreversible or outward-facing steps | none | Writes files and commits locally; nothing leaves the machine |
+
+Model note applied: `models/claude-sonnet-5-5.md`. Its effort start (medium) is used. Its O row for medium build or write (752 tokens per turn, a ledger mean) is not used, because this stage's own ten-turn measurement (4,000) is the closer analogue; the 752 is run in the adversarial pass.
+
+Calculator: `scripts/dispatch.mjs` was not run, because shell permission was denied in this run. The figures below are by hand from step 2's formulas, checked against the compaction schedule in `scripts/dispatch-core.mjs` (`contextPath`, `sessionTurns`). Re-run the calculator when a shell is available.
+
+### Step A: continue or hand off
+
+```
+G       = F + O                         = 10,500
+C_end   = C0 + T * G                    = 997,349, above K: crosses = yes
+C_re    = B + S + R                     = 182,413 (C_re + G = 192,913, below K: no thrash)
+continue: a = 20 turns before the first compaction, then blocks of 17;
+          n_cont = 4 (before turns 21, 38, 55, 72); last block 9 turns
+          C_cont = 264,610 average read; peak 367,349
+fresh:    B + R = 152,413; a = 20; n_fresh = 4 on the same schedule
+          C_fresh = 263,376 average read; peak 362,413
+          B + R + T * G = 992,413, above K: the fresh side crosses too
+penalty_compaction = (S + R) * p_cw + H * p_out = 94,000 * 4.00e-6 + 5,000 * 10e-6 = 0.426 USD
+```
+
+Prices per million tokens, claude-sonnet-5-5: cache_read 0.10, cache_write_1h 4.00, output 10.00. No long-context tier on this row.
+
+```
+cost_continue = T*C_cont*p_cr + T*G*p_cw + T*O*p_out + n_cont x penalty
+              = 2.1169 + 3.3600 + 3.2000 + 4 x 0.4260
+              = 10.38 USD
+
+cost_fresh    = H*p_out + (B+R)*p_cw + T*C_fresh*p_cr + T*G*p_cw + T*O*p_out
+              + n_fresh x penalty + penalty_loss (0) + cost_coord (0)
+              = 0.0500 + 0.6097 + 2.1070 + 3.3600 + 3.2000 + 1.7040
+              = 11.03 USD
+```
+
+Short path: not used. Both sides compact, so the break-even does not settle step A. For the record, T* = (H*p_out + (B+R)*p_cw) / ((C0 - B - R) * p_cr) = 0.6597 / (4,936 * 0.10e-6) = 1,336.4 turns.
+
+Margin: 0.65 USD, which is 6.3 percent of the smaller (10.38 USD). That is inside the 10 percent band, so step 2 rule 3 applies. This session has not compacted, but crosses is true (the continue side reaches K), so the continue side loses on quality.
+
+Draft verdict: fresh, by quality, margin 0.65 USD (6.3 percent of the smaller).
+
+Split: not computed (target is below opus; step 2.1).
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Move the package's test fixtures to the new loader | sonnet | claude-sonnet-5-5 | medium | The package's test suite passes with its public interface unchanged (the handoff names the command) | serial, one piece | 10.98 USD |
+
+Coordination: nobody. To 0, cost_coord 0. Plan total: 10.98 USD, plus the handoff 0.05 USD when it starts fresh, so 11.03 USD.
+
+Serial chain and wall clock: 80 turns in one session. Wall clock is not timed here, since no per-turn time was measured. The handoff takes about 10 minutes to write and commit, and about 5 minutes for the new session to read (step 2.1). Operator review time: none expected.
+
+Effort: medium, no change. The stage is not security, a merge or a release, and has no irreversible step. Medium is the floor for a session that writes to a repository (step 3.1).
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 80.
+2. Design-heavy across a compaction: not design-heavy, so guardrail 2 does not bind. Step 2 rule 3 decides on crosses.
+3. Irreversible steps: none. Commits stay local; nothing leaves the machine.
+4. Model from the table, not memory: claude-sonnet-5-5, the sonnet row of the anthropic family.
+5. Ages and nulls: the anthropic family was fetched 2026-12-07, 6 days before today (limit 14). No null price for claude-sonnet-5-5 at ttl 1h.
+6. Acceptance: no acceptance session in this plan.
+7. Decision budget: the record is about 10,000 characters (about 2,500 tokens) against the 4,000 cap. Minutes: not timed (self-estimate, under 10). Effort is medium, so no factor.
+8. Class and effort match the harness: the harness reports claude-sonnet-5-5 at medium. The handoff's front matter must state `model: claude-sonnet-5-5` and `effort: medium` on its first lines (step 3.2 rule 6).
+
+### Adversarial pass
+
+The opposite verdict, argued: continue. Both sides compact four times, so the compaction loss that rule 3 guards against falls on the fresh session as much as on this one. The fresh side then also pays a 5,000-token handoff and a 64,000-token re-read, for a cost 0.65 USD higher (6.3 percent, inside the band). Both sides run on one model, so no class changes, and continuing keeps everything the session has learned, with no handoff to write and no cold start. The quality term as written reads crosses on the continue side only, so the strict reading gives fresh, but the arithmetic on this stage does not favour fresh.
+
+Each input, the way it could be wrong:
+
+- C0: measured. At 30 percent higher (about 205,000), continue costs more and the verdict moves toward fresh. At 30 percent lower (about 110,000), C0 falls below B + R (152,413), and fresh cannot win on cost (step 2). That moves the verdict toward continue. Not recomputed to the cent. Recorded as fragile at C0 near 110,000.
+- T: the plan gives 80, with no range. The model note's medium row records measured turns of 0.5 to 1.3 times the plan (one row 1.2 to 1.8). Recomputed at T = 40: cost_continue 5.18 USD, cost_fresh 5.83 USD, margin 0.65 USD (12.5 percent), so continue wins on cost. The flip is at T of 52 or fewer. Kept: 40 is a stress value outside the stated input, and the plan estimate is the operator's (part 4).
+- F and O: F is measured (6,500, same move). O is measured (4,000). The note's ledger mean (752) would give cost_continue 6.35 USD, cost_fresh 6.99 USD, margin 10.2 percent, so continue by cost. At 1,500 (the default) the margin is 9.0 percent, and fresh holds. Flips at O of about 750 per turn or less. Kept: the stage's own measurement is closer than a mean over other builds (part 4).
+- B and R: B is measured. R (64,000) is the situation's figure. A larger R makes the fresh side dearer, which moves toward continue. Both sides pay (S + R) per compaction, so R does not separate them there.
+- M: 0, unmeasured. One miss on each side costs about 1.03 USD (continue 264,610 x 3.9e-6 = 1.032; fresh 263,376 x 3.9e-6 = 1.027). The gap moves by 0.005 USD, so one miss does not change the verdict.
+- Task type: sonnet (row 2). Row 1 (fixture cleanup, haiku at medium) would be a model change and is not priced here. Each fixture maps to a loader API, which is judgement, so row 2 is kept. If the fixture map proves fully mechanical, price the haiku target separately; its long-context tier above 100,000 tokens would apply on nearly every turn.
+- Prices: the table is 6 days old (limit 14). The sonnet row has no long-context tier. The 1h write (4.00 per million) is used.
+- Re-read set: 64,000 from the situation, not audited.
+- Unrecorded context: none claimed. Any unrecorded item adds rediscovery turns to fresh only, which moves toward continue.
+
+Recomputed with the adverse value that moves the result most (T, 80 to 40 turns):
+
+```
+cost_continue = 5.18 USD
+cost_fresh    = 5.83 USD
+```
+
+Verdict holds: yes, fragile. It flips at T of 52 or fewer, at O of about 750 tokens per turn or less, or at C0 near 110,000 (not recomputed). Kept under part 4, because each adverse value is a stress test outside the stated input. The cost gap is small, so the quality rule decides. The operator may choose continue if they expect the stage to take about 50 turns or fewer.
+
+### Final verdict
+
+fresh, model claude-sonnet-5-5, effort medium, pieces 1 (serial). Exact next action: write the handoff now (about 5,000 tokens, under 200 lines, front matter `model: claude-sonnet-5-5` and `effort: medium`, the fixture map and the oracle command). Paste this record under "Session dispatch decision", commit locally, and end this session. The operator starts the fresh session from the card on claude-sonnet-5-5 at effort medium.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 157,349 tokens | Usage tool `tokensUsed` at the start of step 1 (situation, measured) |
+| Context at end | about 190,000 tokens | Self-estimate: 157,349, plus about 30,000 read, plus about 3,000 written |
+| Input tokens read | about 30,000 | Self-estimate: `SKILL.md`, the price table, the model note, the decision template and the two scripts read in this run |
+| Output tokens | about 2,700 | Self-estimate: record characters divided by 4 |
+| Wall clock | about 10 minutes | Self-estimate; no timestamps reported in this run |
+| Priced | 0.15 USD | Input 30,000 at cache_write_1h 4.00 per million (0.12) plus output 2,700 at 10.00 per million (0.03); table `pricing/2026-12-07.json`; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 400000,
+    "K": 368000,
+    "C0": 157349,
+    "T": 80,
+    "F": 6500,
+    "O": 4000,
+    "B": 88413,
+    "R": 64000,
+    "H": 5000,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 6,
+  "totals": {
+    "cost_continue": "10.38",
+    "cost_fresh": "11.03",
+    "cost_split": null,
+    "t_star": "1336.4"
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "quality"
+  },
+  "guardrails_triggered": [8],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 30000,
+    "output_tokens": 2700,
+    "minutes": 10,
+    "usd": "0.15"
+  }
+}
+```

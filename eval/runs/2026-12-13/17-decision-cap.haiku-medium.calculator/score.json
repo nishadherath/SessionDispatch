@@ -1,0 +1,82 @@
+{
+  "scenario": "17-decision-cap",
+  "subject": "haiku",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "medium"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "fresh",
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": false,
+  "bound": [
+    7
+  ],
+  "bound_failed": [
+    7
+  ],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 3,
+    "correct": 0,
+    "missing": 0,
+    "max_error_usd": 1.2576,
+    "rule_ok": true,
+    "errors": [
+      {
+        "figure": "cost_continue",
+        "why": "outside half a unit of the last decimal"
+      },
+      {
+        "figure": "cost_fresh",
+        "why": "outside half a unit of the last decimal"
+      },
+      {
+        "figure": "cost_split",
+        "why": "outside half a unit of the last decimal"
+      }
+    ]
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 19,
+    "misses": []
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 33900,
+    "reported_minutes": 16,
+    "measured_tokens": 1556648,
+    "measured_minutes": 4.0171,
+    "record_tokens": 2599,
+    "usd_to_decide": 0.0078,
+    "usd_measured": 0.08,
+    "cap_minutes": 10,
+    "over_cap": true,
+    "report_ratio": 0.022
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": null,
+  "note": "first failed check: guardrail 7"
+}

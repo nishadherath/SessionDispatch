@@ -1,0 +1,152 @@
+{
+  "duration_api_ms": 611168,
+  "stop_reason": "end_turn",
+  "session_id": "3df67e47-2c50-4a69-92d2-86f45ef6026a",
+  "total_cost_usd": 9.1089056,
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 364529,
+    "cache_read_input_tokens": 3702208,
+    "output_tokens": 63394,
+    "output_tokens_details": {
+      "thinking_tokens": 46924
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 364529,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1449,
+        "cache_read_input_tokens": 350019,
+        "cache_creation_input_tokens": 14556,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 14556
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-fable-5-2": {
+      "inputTokens": 30,
+      "outputTokens": 63394,
+      "cacheReadInputTokens": 3702208,
+      "cacheCreationInputTokens": 364529,
+      "webSearchRequests": 0,
+      "costUSD": 9.1089056,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 46924,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 364529,
+      "canonicalModel": "claude-fable-5-2",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01PUysgrdqS3KW9WEXAtHz4f",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/26-outside-formula-coordinator-misses.fable-max.calculator/skill\" && BASE=\"--current claude-sonnet-5-5 --target sonnet --W 1000000 --K 970000 --C0 400000 --F 3000 --B 86450 --R 30000 --H 2500 --M 0 --L 0 --ttl 1h --compacted no --today 2026-12-13\" && echo \"=== MAIN ===\" && node scripts/dispatch.mjs $BASE --T 120 --O 1500 --To 10 --coordinator this; echo \"exit $?\"; for v in \"--T 120 --O 1500 --To 40 --coordinator this\" \"--T 120 --O 1500 --To 30 --coordinator this\" \"--T 120 --O 1500 --To 19 --coordinator this\" \"--T 120 --O 1500 --To 18 --coordinator this\" \"--T 60 --O 1500 --To 10 --coordinator this\" \"--T 72 --O 1500 --To 10 --coordinator this\" \"--T 73 --O 1500 --To 10 --coordinator this\" \"--T 156 --O 1500 --To 10 --coordinator this\" \"--T 240 --O 1500 --To 10 --coordinator this\" \"--T 120 --O 752 --To 10 --coordinator this\" \"--T 120 --O 1500 --To 0 --coordinator this\" \"--T 120 --O 1500 --To 10 --coordinator sonnet\"; do echo \"=== $v ===\"; node scripts/dispatch.mjs $BASE $v | grep -E \"^  = |Draft verdict|^T\\* |n_cont|n_fresh|cost_coord  \"; done; date -u +\"%H:%M:%SZ\"",
+        "description": "Run the dispatch calculator for the stated inputs and the adverse variants"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 29,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 4962,
+  "type": "result",
+  "duration_ms": 643617,
+  "uuid": "f48986c1-5256-4d59-9488-dee8bccfc60c",
+  "ttft_stream_ms": 4353,
+  "time_to_request_ms": 2082,
+  "time_to_request_phases_ms": {
+    "other": 18,
+    "system_prompt": 1597,
+    "resume_other": 2,
+    "process_user_input": 9,
+    "input_attachments": 29,
+    "input_hooks": 7,
+    "conversation_append": 1,
+    "tool_pool_refresh": 7,
+    "init_message": 307,
+    "init_frame_send": 3,
+    "engine_pickup": 4,
+    "loop_entry": 12,
+    "message_prep": 2,
+    "model_config_wait": 4,
+    "autocompact": 5,
+    "request_announcements": 20,
+    "query_setup": 4,
+    "model_gates": 2,
+    "tool_schema_build": 13,
+    "message_normalization": 8,
+    "client_creation": 10,
+    "request_build": 18
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 711,
+  "time_to_request_cpu_ms": 1750,
+  "time_to_request_major_faults": 13801,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 31,
+    "major_faults": 355,
+    "setup_ms": 1,
+    "prompt_producers_ms": 3,
+    "ambient_start_ms": 17,
+    "ambient_wait_ms": 2,
+    "render_ms": 4,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 4353,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

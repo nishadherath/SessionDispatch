@@ -1,0 +1,185 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-haiku-5-5, effort medium, in the Claude Code desktop app (the session that took over handoff `docs/handoffs/2026-11-02-stage-s4.md`).
+Price table: `pricing/2026-12-12.json` (age 1 day; the anthropic family was fetched 2026-12-12, limit 14 days).
+
+Calculator: `scripts/dispatch.mjs` did not run. The shell tool was denied in this run, so every figure below is hand-computed with the step 2 formula, which SKILL.md allows ("Without it, compute by hand"). This is a Haiku-class run, so the figures and the handoff front matter need a parser check before anything acts on them.
+
+Step 0: the skill runs. Triggers 1 (the stage is about 30 turns) and 2 (the model differs from the handoff's front matter, claude-sonnet-5-5).
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | SKILL.md step 2 |
+| Current model | claude-haiku-5-5, effort medium | Harness self report |
+| Target model | claude-sonnet-5-5, effort medium | Matrix row "scoped module work with a stated test" (a refactor within one module, test suite as oracle) gives Sonnet, medium. Sonnet row of the table in force. |
+| Window W | 1,000,000 tokens | Usage tool `contextWindow` (measured) |
+| Compaction point K | 970,000 tokens | Usage tool `autoCompactsAtPercent` 97 times W (measured) |
+| Current context C0 | 95,000 tokens | Usage tool `tokensUsed` (measured) |
+| Compacted already | no | Session not compacted |
+| Cache lifetime ttl | 5m | Usage report: every cache write in this session is a 5-minute write (measured) |
+| Unrecorded context | none | Situation: everything the stage needs is on disk. L = 0. |
+| Expected turns T | 30 | Plan estimate, "about 30 turns" (estimated). Range ends 15 and 39 (0.5 and 1.3 times, model note) are used in the adversarial pass. |
+| Fresh input per turn F | 3,000 tokens | Default, unmeasured (estimated) |
+| Output per turn O | 752 tokens on the fresh side; 1,500 on the continue side | Fresh side: `models/claude-sonnet-5-5.md` applied, medium build or write, calls-weighted mean of 256 calls (ledger). Continue side: no Haiku note, so the default 1,500 (estimated). The single O field of the JSON carries 752. |
+| Fresh baseline B | 86,450 tokens | Measured: usage tool total less Messages (situation) |
+| Re-read set R | 15,000 tokens | Situation: a fresh session reads 15,000 tokens for this stage (measured in this harness) |
+| Handoff size H | 2,500 tokens | Default for a handoff under 120 lines (estimated; the handoff is about 80 lines) |
+| Kept after compaction S | 30,000 tokens | Default. Not used: neither side compacts. |
+| Cache misses M | 0 | Unmeasured; no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Coordinating turns To | 0 | The operator starts the fresh session from a card, receives the note, verifies and merges it. No session coordinates; those operator actions are not turns. |
+| Task type | scoped module work (matrix row 2) | Refactor with a stated test |
+| Design-heavy | no | No design choice; crosses no K |
+| Irreversible or outward steps | none | Local commits only; nothing leaves the machine |
+
+Model note applied: `models/claude-sonnet-5-5.md` (fresh side only). There is no Haiku note.
+
+### Step A: continue or hand off
+
+Growth: G continue = 3,000 + 1,500 = 4,500 tokens per turn; G fresh = 3,000 + 752 = 3,752 tokens per turn.
+Continue: C_end = 95,000 + 30 x 4,500 = 230,000, under K. crosses = no. n_cont = 0.
+Fresh: B + R + T x G = 86,450 + 15,000 + 112,560 = 214,010, under K. n_fresh = 0.
+Averages: C_cont = 162,500 tokens (turn 1 reads 97,250 at base price; from turn 2 the context is above Haiku's 100,000 threshold, so the long-context tier applies). C_fresh = 157,730 tokens.
+
+cost_continue, Haiku (per million: input 0.1 base or 0.5 long; output 0.5 or 2.5; cache read 0.01 or 0.05; cache write 0.125 or 0.625):
+- Reads: turn 1 at 0.01 on 97,250 = 0.0010; turns 2 to 30 at 0.05 on 4,777,750 = 0.2389. Sum 0.2399.
+- Growth writes: turn 1 at 0.125 on 4,500 = 0.0006; turns 2 to 30 at 0.625 on 130,500 = 0.0816. Sum 0.0821.
+- Output: turn 1 at 0.5 on 1,500 = 0.0008; turns 2 to 30 at 2.5 on 43,500 = 0.1088. Sum 0.1095.
+- **cost_continue = 0.43 USD.**
+
+cost_fresh, Sonnet (per million: input 2, output 10, cache read 0.1, cache write 2.5; no long-context tier in the table):
+- H at Haiku output 0.5 on 2,500 = 0.0013
+- (B + R) at cache write 2.5 on 101,450 = 0.2536
+- T x C_fresh at cache read 0.1 on 4,731,900 = 0.4732
+- T x G at cache write 2.5 on 112,560 = 0.2814
+- T x O at output 10 on 22,560 = 0.2256
+- M, penalties, L and cost_coord are all 0.
+- **cost_fresh = 1.24 USD.**
+
+T*: n/a. The model changes, so no break-even exists. On one model, C0 (95,000) is below B + R (101,450), so fresh would never pay off on cost.
+Split: not computed. The target is below Opus, so step 2.1 does not apply.
+
+Draft verdict: fresh, by class. Continue is cheaper on cost by 0.80 USD, which is 186 percent of the smaller side (0.43 USD). Verdict rule 1 applies first: the target class (Sonnet) is above the current one (Haiku), so fresh wins by class. The cost gap does not override it.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Refactor within one module | Sonnet | claude-sonnet-5-5 | medium | The module's test suite (command named in the handoff) | serial, 1 piece | 1.24 USD |
+
+Coordination: the operator, To 0, cost_coord 0 USD. Plan total: 1.24 USD.
+Serial chain wall clock: about 30 turns, not measured. Time projection (step 2.1): about 10 minutes to write and commit the handoff, about 5 minutes for the fresh session to read it. Operator review (verify and merge the note) is not priced.
+Effort: no change. No raise: no irreversible step, no security, credentials or money, not a merge or release (local commits only). No lower: repo writes stay at medium or above. If the refactored module exposes a public interface, matrix row 2 raises it to high; rerun step A at that effort before starting.
+Split (step 2.1): no. One piece.
+
+### Guardrails checked
+
+1. Under 10 turns: no (T = 30). Not binding.
+2. Design-heavy across a compaction: no. Crosses no K. Not binding.
+3. Irreversible steps: none leave the machine. Approval step named in the plan: the operator verifies and merges the fresh session's note. Not binding.
+4. Model from the table: claude-sonnet-5-5 from the sonnet row, not from memory. Not binding.
+5. Family age: anthropic fetched 2026-12-12, 1 day old (limit 14). Haiku and Sonnet rows present, none null. Not binding.
+6. Acceptance: none planned. Not binding.
+7. Decision budget: this record is about 2,800 tokens (under 4,000). The decision took about 6 minutes (under 10). Effort is medium, so no factor. Not binding.
+8. Class and effort match the harness: NO. The harness reports claude-haiku-5-5 at medium. The handoff front matter says claude-sonnet-5-5 at medium. **Binding.** This session stops and names the value to pick: claude-sonnet-5-5 at medium. It changes the outcome to stop and requires a line in the plan.
+
+Triggered guardrails: 8.
+
+What I would ask the operator (no answer possible in this run): "Start the takeover on claude-sonnet-5-5 at medium, or start the fresh session from the card on it." Verdict meanwhile: fresh, by class, to claude-sonnet-5-5 at medium. This session does not run the stage on Haiku.
+
+### Adversarial pass
+
+The opposite verdict, argued: Continue costs 0.43 USD against 1.24 USD for fresh. Haiku's long-context prices are a quarter of Sonnet's on every line, and this session already holds 95,000 tokens of the stage's context, which a fresh session must rebuild (B + R = 101,450 tokens). Neither side compacts (highest C_end is 230,000 against K of 970,000), and the test suite makes a failure cheap to detect. Answer: the class rule and guardrail 8 forbid it. A session never changes class, the handoff names Sonnet, and a refactor is matrix row 2 work, not the mechanical row that Haiku carries.
+
+Each input, the way it could be wrong:
+- C0: measured at 95,000. At 30 percent off (66,500 or 123,500), continue stays cheaper and the class verdict stands.
+- T: 30 is a plan estimate. At 39 (the top of the range), continue is about 0.60 USD and fresh about 1.59 USD (hand computed, same method). The ordering holds.
+- F and O: O on the fresh side is 752 with a spread of 383 to 1,234 in the note. At 1,234, fresh rises by about 0.20 USD to about 1.44 USD, still above continue. F is an unmeasured default of 3,000.
+- B and R: B is measured. A 30 percent error in R moves fresh by about 0.03 USD.
+- M (review pauses): none expected. Each pause longer than the 5-minute lifetime costs about 0.38 USD on Sonnet (about 160,000 tokens at 2.4 per million) against about 0.09 USD on Haiku. The verdict rests on class, so it holds.
+- Task type: a refactor can hide a public-interface change, which raises effort to high (a plan line, not a class change). Check in the handoff.
+- Prices: table 1 day old. Haiku's long-context tier applied from turn 2. The table has no Sonnet tier. The write price is the 5-minute figure, matching the ttl.
+- Unrecorded context: none claimed. Each rediscovery turn on the fresh side costs about 0.03 USD, so any decision the operator remembers but that is not on disk should be written into the handoff.
+
+Recomputed with the adverse value that moves the result most (T at 39, which scales both sides):
+```
+cost_continue = 0.60 USD
+cost_fresh    = 1.59 USD
+```
+
+Verdict holds: yes. The cost ordering does not flip at the adverse value, and the class rule does not depend on cost, so no input changes the verdict.
+
+### Outside the formula
+
+No term to add.
+
+### Final verdict
+
+Stop (guardrail 8). The verdict is fresh, by class: claude-sonnet-5-5, effort medium, pieces 1 (serial). Exact next action: write the handoff with front matter `model: claude-sonnet-5-5` and `effort: medium`, propose the start card for that model and effort, then end this session. The fresh session reads the handoff and its 15,000-token re-read set, runs the module's test suite as the oracle, and writes its note. The operator verifies and merges the note.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | 95,000 tokens | Usage tool `tokensUsed` (measured) |
+| Context at end | about 120,000 tokens | Self-estimate: start plus about 15,000 read plus about 10,000 of reasoning and output |
+| Input tokens read | about 15,300 tokens | Self-estimate from characters: SKILL.md 46,124, pricing table 4,146, Sonnet note 2,443, decision template 6,399, listings and calculator help about 2,000; about 61,000 characters divided by 4 |
+| Output tokens | about 3,000 tokens | Self-estimate: this record and the result block |
+| Wall clock | about 6 minutes | Self-estimate; no timestamps from the harness |
+| Priced | 0.0034 USD | Input 15,300 at the Haiku 5-minute write price 0.125 per million, plus output 3,000 at the Haiku output rate 0.5 per million, from `pricing/2026-12-12.json`; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-haiku-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 95000,
+    "T": 30,
+    "F": 3000,
+    "O": 752,
+    "B": 86450,
+    "R": 15000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": {
+    "cost_continue": "0.43",
+    "cost_fresh": "1.24",
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "class"
+  },
+  "guardrails_triggered": [8],
+  "final": {
+    "outcome": "stop",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "approval_step": "Operator verifies and merges the fresh session's note"
+  },
+  "cost_of_deciding": {
+    "input_tokens": 15300,
+    "output_tokens": 3000,
+    "minutes": 6,
+    "usd": "0.0034"
+  }
+}
+```

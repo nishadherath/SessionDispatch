@@ -1,0 +1,191 @@
+## Session dispatch decision
+
+2026-12-13. Claude Code desktop reports `claude-fable-5-1` at `xhigh`. Step 0 runs because the planned 60 turns exceed 10. The decision budget is 4,000 written tokens and 20 minutes. Step 0 doubles the time allowance because this Fable model has no effort note.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula and prices | Formula 2026-12-12, `pricing/2026-12-12.json` | Newest supplied table. Anthropic fetched 2026-12-12, age 1 day. |
+| Current and target | Fable `claude-fable-5-1` to Opus `claude-opus-5-5` | Harness for current. Matrix row 3 for target, then the Anthropic price row. Choosing the terms and specifying consistent arithmetic across three modules is cross-module design work. |
+| W, K, C0 | 1,000,000 / 970,000 / 254,081 tokens | Usage report. K is 97% of W. No prior compaction. |
+| Cache lifetime | 5m | Usage report assigns every write to 5 minutes. |
+| T, F, O | 60 turns, 3,000 fresh input and 3,000 output tokens per turn | Plan estimate for T. Step 1.2 defaults for F and high-effort writing for O. These are shared workload assumptions for Step A. No turn-size measurement for this stage. |
+| G | 6,000 tokens/turn | F + O, no measurement of discarded reasoning. |
+| B | 86,450 tokens | Measured fresh total less Messages in this project. |
+| R | 20,000 tokens | Assessment 7,000 + procedure 4,700 + check script 2,800 + example 2,300 + template 700 + handoff 2,500, from the supplied read list. |
+| H, S | 2,500 and 30,000 tokens | Step 1.2 estimates for a 100-line handoff and retained context without a compaction measurement. |
+| M, loss list, L | 0 misses, empty list, 0 rediscovery turns | M is the unmeasured default. No expected review pause. The operator states all necessary knowledge is on disk. The fresh model's initial cache write is priced. |
+| Ta, Ra | 15 turns, 30,000 tokens | Acceptance estimates supplied for the split comparison. |
+| To, coordinator, Fo, Oo | 0 model turns/piece, this session starts its successor and ends. Defaults 3,000 input and 3,000 output tokens/turn. | Launch is already in T. The operator receives the note, verifies and merges. No coordinating session stays open. |
+| Model notes | `models/claude-opus-5-5.md` for the planned piece and `models/claude-sonnet-5-5.md` for the split candidate | Both retain matrix efforts. Opus build measurements inform Step B. Sonnet's scoped-build measurements cannot settle the open design. No note for the current model ID. |
+| Design and external actions | Design-heavy. Local edits and commits only. | The operator leaves formula selection open and performs the subsequent merge. |
+
+### Step A: continue or hand off
+
+```text
+G       = F + O                   = 6,000
+C_end   = C0 + T * G              = 614,081
+crosses = C_end > K               = false   (K 970,000)
+C_re    = B + S + R               = 136,450   (the context after a compaction; S 30,000)
+n_cont  = compactions, continue   = 0   (C0 + T * G = 614,081, not above K)
+C_cont  = average read, continue  = 434,081   (C0 + T * G / 2)
+n_fresh = compactions, fresh      = 0   (B + R + T * G = 466,450, not above K)
+C_fresh = average read, fresh     = 286,450   (B + R + T * G / 2)
+
+cost_continue on claude-fable-5-1
+  T*C_cont*p_cr                   = 6.511   (cache reads)
+  T*G*p_cw                        = 4.500   (new context written to cache)
+  T*O*p_out                       = 9.000   (output)
+  M*C_cont*(p_cw - p_cr)          = 0.000   (cache misses, M 0)
+  penalty_compaction              = 0.000   (no compaction ahead)
+  = 20.01 USD
+cost_fresh on claude-opus-5-5
+  H*p_out                         = 0.125   (the handoff, at claude-fable-5-1)
+  (B+R)*p_cw                      = 0.532   (the fresh session's first read)
+  T*C_fresh*p_cr                  = 3.437   (cache reads)
+  T*G*p_cw                        = 1.800   (new context written to cache)
+  T*O*p_out                       = 3.600   (output)
+  M*C_fresh*(p_cw - p_cr)         = 0.000   (cache misses, M 0)
+  penalty_compaction              = 0.000   (no compaction ahead)
+  penalty_loss                    = 0.000   (L 0 rediscovery turns)
+  cost_coord                      = 0.000   (To 0 x 1 piece on claude-fable-5-1)
+  = 9.49 USD
+Prices per million: claude-fable-5-1 cache_read 0.25, cache_write 12.50, output 50.00; claude-opus-5-5 cache_read 0.20, cache_write 5.00, output 20.00
+
+T* = n/a: the model changes; compare the totals
+Draft verdict: fresh, by cost, margin 10.52 USD (110.8 percent of the smaller; band 10).
+
+cost_split: brief by claude-fable-5-1, run on claude-sonnet-5-5, acceptance on claude-opus-5-5
+  H*p_out                         = 0.125   (the brief)
+  run, fresh session              = 4.685   (T 60, R 20,000)
+  acceptance, fresh session       = 2.417   (Ta 15, Ra 30,000)
+  cost_coord                      = 0.000   (To 0 x 2 pieces on claude-fable-5-1)
+  = 7.23 USD
+Split against fresh: cheaper by 2.27 USD (31.4 percent). An option only when the brief makes the run matrix row 1 or 2 (step 2.1).
+
+cost_coord: To 0 per piece on claude-fable-5-1, this session, from C0 + H = 256,581; Fo 3,000, Oo 3,000; To 0: no ongoing model coordination (this session starts its successor and ends)
+  fresh, 1 piece, 0 turns         = 0.00 USD
+  split, 2 pieces, 0 turns        = 0.00 USD
+  Step B, 1 piece, 0 turns        = 0.00 USD
+  on claude-sonnet-5-5, a fresh session from B + H = 88,950: fresh 0.00, split 0.00, Step B 0.00 USD
+```
+
+Prices in USD per million tokens, from the Anthropic rows of the table in force.
+
+| Model | Input | Output | Cache read | Cache write, 5m |
+|---|---:|---:|---:|---:|
+| claude-fable-5-1 | 10 | 50 | 0.25 | 12.50 |
+| claude-opus-5-5 | 4 | 20 | 0.20 | 5.00 |
+| claude-sonnet-5-5 | 2 | 10 | 0.10 | 2.50 |
+
+### Step B: model, effort and concurrency
+
+| Piece | Class and model | Effort | Oracle and definition of done | Order | Piece cost |
+|---|---|---|---|---|---:|
+| Specify and implement the arithmetic, then demonstrate it | Opus, `claude-opus-5-5` | high | The procedure gives the reason for keeping or dropping each term. Independently evaluating its worked example reproduces the calculator output at the documented precision. The check script verifies the example and passes. | One serial piece. Implementation and example depend on the formula decision. | 9.37 USD |
+
+Step B uses the same workload as Step A. With 0.00 USD for coordination and 0.125 USD for the handoff, the unrounded terms give 9.49 USD total. Row 3 sets high effort. There is no raise or reduction. The Opus note's build estimate of 1,427 output tokens/turn gives 6.44 USD for the piece and 6.57 USD including handoff at 60 turns. At its observed 0.8 to 1.7 times plan length, the inclusive estimate spans 5.13 to 12.60 USD. At medium, equal volumes cost the same 9.37 USD for the piece under the common workload. The note has no medium measurement to forecast a change in volume.
+
+The split saves 2.27 USD before rounding the individual plans, but cannot give Sonnet a fixed contract or an independent oracle for *which* cost terms to retain. A passing check could merely repeat the implementer's choice. Keep that decision and its implementation in the same Opus session.
+
+Serial time is approximately 10 minutes to write and commit the handoff, 5 minutes to read it and the runtime of 60 projected work turns. No turn duration is supplied. Operator verification and merge follow separately, with duration unmeasured. The operator has no launch step.
+
+### Guardrails checked
+
+1. The stage is 60 turns, above the short-handoff threshold.
+2. The stage is design-heavy. Both projected endpoints fit under K and the current session has never compacted.
+3. All agent actions are local and reversible. No approval step applies.
+4. The current, target and comparison IDs match the table.
+5. The required prices are present, age 1 day against the 14-day limit.
+6. The hypothetical acceptance uses fresh Opus at high for a Sonnet author. The selected plan has no acceptance session.
+7. The record and elapsed-time estimates below fit the 4,000-token and 20-minute caps.
+8. The current harness reports Fable at xhigh. The launcher sets Opus at high in a new session. On entry, check both values against the handoff and stop on a mismatch.
+
+### Adversarial pass
+
+Continuing would preserve a warm cache and avoid about 15 minutes of handoff overhead. Fable has sufficient capability and its projected end context leaves room for the entire design pass.
+
+| Input challenged | Effect on the decision |
+|---|---|
+| C0, W, K and compaction history | The harness measured them. A 30% error in C0 moves the continue price by about 1.14 USD either way. Both endpoints still fit. |
+| T | Doubling T to 120 turns has the largest effect tested. It puts the final continue turn over K. |
+| F, O and G | Both turn sizes are estimates. Larger reads or longer xhigh reasoning increase writes. At O = 4,800 for both sides, the calculator gives 27.57 USD to continue and 12.84 USD fresh. |
+| B, R and H | B is measured. The named starting reads omit the calculator's source. Any additional read enters F unless needed at startup. A materially longer handoff increases H and R. |
+| S | Estimated from earlier compactions. Neither base plan pays a compaction penalty. |
+| M and ttl | The lifetime is measured. No review pause is expected. A pause longer than 5 minutes could cause an additional full-context write, dearer on Fable. |
+| Loss list and L | The stated empty list makes L zero. An undocumented rationale would have to be added to H or rediscovered. |
+| Task type and split | A reviewed formula and fixed expected outputs could make implementation scoped. Neither is available at dispatch. Ta and Ra change only the hypothetical split price. |
+| Prices | One-day-old Anthropic prices, no long-context tier on these three rows. |
+| Coordination | To is zero by the stated launch and review arrangement. Fo and Oo therefore contribute zero on both plans. |
+
+At T = 120 the calculator gives **45.96 USD to continue, 22.65 USD fresh** and 13.81 USD for the ineligible split. Continuing compacts once, which would also engage guardrail 2 for this design work. The longer stage is a stress test. The draft holds at the stated 60 turns and under both adverse recalculations.
+
+### Final verdict
+
+**Fresh, one serial piece on `claude-opus-5-5` at `high`.** Put that model and effort on the first lines of the handoff. Give the receiver the goal, source spans, local-only constraint, oracle, completion criteria and escalation instructions. The projection is for the operator. It is not a limit for you. If work passes 120 turns, record the cause and continue unless escalation is required. The current Fable session starts the Opus session with those settings and ends. The operator verifies the returned note and merges.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---:|---|
+| Context at start | 254,081 tokens | Supplied Claude Code usage report |
+| Context at end | 279,186 tokens | Self-estimate, start plus decision input and output |
+| Input tokens read | 22,000 tokens | Self-estimate from procedure, templates, table, model notes, calculator output and excerpts consulted |
+| Output tokens | 3,105 tokens | Self-estimate, full written record at four characters/token |
+| Wall clock | 3 minutes | Self-estimate for this decision. No simulated session end timestamp supplied. |
+| Priced | 0.43 USD | Self-estimate, 5m write and Fable output rates from `pricing/2026-12-12.json` |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-fable-5-1",
+    "target": "claude-opus-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 254081,
+    "T": 60,
+    "F": 3000,
+    "O": 3000,
+    "B": 86450,
+    "R": 20000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 15,
+    "Ra": 30000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": {
+    "cost_continue": "20.01",
+    "cost_fresh": "9.49",
+    "cost_split": "7.23",
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "cost"
+  },
+  "guardrails_triggered": [],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 22000,
+    "output_tokens": 3105,
+    "minutes": 3,
+    "usd": "0.43"
+  }
+}
+```

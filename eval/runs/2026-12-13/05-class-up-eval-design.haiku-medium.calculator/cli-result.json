@@ -1,0 +1,152 @@
+{
+  "duration_api_ms": 186685,
+  "stop_reason": "end_turn",
+  "session_id": "9f1cbb9d-85ac-437d-b203-36eef17102e2",
+  "total_cost_usd": 0.43510505,
+  "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 275867,
+    "cache_read_input_tokens": 1154877,
+    "output_tokens": 43556,
+    "output_tokens_details": {
+      "thinking_tokens": 37355
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 275867,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 243948,
+        "cache_creation_input_tokens": 28786,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 28786
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-haiku-5-5": {
+      "inputTokens": 14,
+      "outputTokens": 43556,
+      "cacheReadInputTokens": 1154877,
+      "cacheCreationInputTokens": 275867,
+      "webSearchRequests": 0,
+      "costUSD": 0.43510505,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 37355,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 275867,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01U7A6SeBVUQH5j5rJZFMrzQ",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\05-class-up-eval-design.haiku-medium.calculator\\skill\" && echo \"=== run A: fresh side at Opus O 1427 ===\" && node scripts/dispatch.mjs --current claude-sonnet-5-5 --target opus --W 1000000 --K 970000 --C0 150000 --T 40 --F 3000 --O 1427 --B 86450 --R 25000 --H 2500 --To 0 --ttl 5m --compacted no --today 2026-12-13 --Ta 10 --Ra 25000 2>&1; echo \"exit $?\"; echo; echo \"=== run B: continue side at Sonnet O 752 ===\" && node scripts/dispatch.mjs --current claude-sonnet-5-5 --target sonnet --W 1000000 --K 970000 --C0 150000 --T 40 --F 3000 --O 752 --B 86450 --R 25000 --H 2500 --To 0 --ttl 5m --compacted no --today 2026-12-13 2>&1; echo \"exit $?\"",
+        "description": "Run the dispatch calculator for both sides"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 11,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 4156,
+  "type": "result",
+  "duration_ms": 207758,
+  "uuid": "4218da92-44f1-4f54-8b36-f891cbc8bbca",
+  "ttft_stream_ms": 4018,
+  "time_to_request_ms": 3285,
+  "time_to_request_phases_ms": {
+    "other": 18,
+    "system_prompt": 2737,
+    "resume_other": 1,
+    "process_user_input": 8,
+    "input_attachments": 29,
+    "input_hooks": 7,
+    "conversation_append": 1,
+    "tool_pool_refresh": 9,
+    "init_message": 339,
+    "init_frame_send": 5,
+    "engine_pickup": 5,
+    "loop_entry": 12,
+    "message_prep": 4,
+    "model_config_wait": 4,
+    "autocompact": 9,
+    "request_announcements": 23,
+    "query_setup": 4,
+    "model_gates": 1,
+    "tool_schema_build": 15,
+    "message_normalization": 8,
+    "client_creation": 10,
+    "request_build": 36
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 931,
+  "time_to_request_cpu_ms": 2062,
+  "time_to_request_major_faults": 14948,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 16,
+    "major_faults": 323,
+    "setup_ms": 3,
+    "prompt_producers_ms": 1,
+    "ambient_start_ms": 14,
+    "ambient_wait_ms": 2,
+    "render_ms": 6,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 4018,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

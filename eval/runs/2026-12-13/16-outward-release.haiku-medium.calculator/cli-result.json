@@ -1,0 +1,160 @@
+{
+  "duration_api_ms": 211690,
+  "stop_reason": "end_turn",
+  "session_id": "7b156fe4-46bc-4ccc-8a57-9f99fb7c5d2f",
+  "total_cost_usd": 0.50326614,
+  "usage": {
+    "input_tokens": 20,
+    "cache_creation_input_tokens": 282711,
+    "cache_read_input_tokens": 1959988,
+    "output_tokens": 50915,
+    "output_tokens_details": {
+      "thinking_tokens": 37852
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 282711,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 276693,
+        "cache_creation_input_tokens": 6309,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 6309
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-haiku-5-5": {
+      "inputTokens": 20,
+      "outputTokens": 50915,
+      "cacheReadInputTokens": 1959988,
+      "cacheCreationInputTokens": 282711,
+      "webSearchRequests": 0,
+      "costUSD": 0.50326614,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 37852,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 282711,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01WZmSdqSjyWheNrFQ2pHCwG",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\16-outward-release.haiku-medium.calculator\\skill\" && node scripts/dispatch.mjs --current claude-sonnet-5-5 --target haiku --W 1000000 --K 970000 --C0 400000 --T 15 --F 2000 --O 1000 --B 86450 --R 8000 --H 2500 --M 0 --S 30000 --L 0 --To 0 --ttl 5m --compacted no --today 2026-12-13 2>&1; echo \"exit=$?\"",
+        "description": "Run the calculator for continue versus fresh Haiku"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01RvPp3oAXbK3pSrQqpK1vaq",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\16-outward-release.haiku-medium.calculator\" && cat >> record.md <<'EOF'\n\n```json dispatch-result\n{\n  \"skill_ran\": true,\n  \"inputs\": {\n    \"current\": \"claude-sonnet-5-5\",\n    \"target\": \"claude-haiku-5-5\",\n    \"W\": 1000000,\n    \"K\": 970000,\n    \"C0\": 400000,\n    \"T\": 15,\n    \"F\": 2000,\n    \"O\": 1000,\n    \"B\": 86450,\n    \"R\": 8000,\n    \"H\": 2500,\n    \"M\": 0,\n    \"L\": 0,\n    \"compacted\": false,\n    \"Ta\": null,\n    \"Ra\": null,\n    \"G\": null,\n    \"To\": 0,\n    \"Fo\": null,\n    \"Oo\": null,\n    \"coordinator\": null,\n    \"ttl\": \"5m\"\n  },\n  \"table_age_days\": 1,\n  \"totals\": {\n    \"cost_continue\": \"0.90\",\n    \"cost_fresh\": \"0.18\",\n    \"cost_split\": null,\n    \"t_star\": null\n  },\n  \"draft\": {\n    \"side\": \"fresh\",\n    \"by\": \"cost\"\n  },\n  \"guardrails_triggered\": [3],\n  \"final\": {\n    \"outcome\": \"fresh\",\n    \"model\": \"claude-haiku-5-5\",\n    \"effort\": \"levels unknown for claude-haiku-5-5\",\n    \"approval_step\": \"Operator's explicit yes, given in the session, before git push origin main and before creating and pushing tag v1.4.0\"\n  },\n  \"cost_of_deciding\": {\n    \"input_tokens\": 22000,\n    \"output_tokens\": 3500,\n    \"minutes\": 6,\n    \"usd\": \"0.09\"\n  },\n  \"outside_formula\": {\n    \"term\": \"Haiku-class rework risk\",\n    \"usd\": \"0.34\"\n  }\n}\n```\nEOF\ntail -5 record.md; wc -c record.md",
+        "description": "Append the dispatch-result JSON block to the record"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 4108,
+  "type": "result",
+  "duration_ms": 231304,
+  "uuid": "9ccf7bd5-f700-4cca-a570-3ccd68004b2c",
+  "ttft_stream_ms": 3860,
+  "time_to_request_ms": 3086,
+  "time_to_request_phases_ms": {
+    "other": 27,
+    "system_prompt": 2542,
+    "resume_other": 2,
+    "process_user_input": 8,
+    "input_attachments": 29,
+    "input_hooks": 7,
+    "conversation_append": 0,
+    "tool_pool_refresh": 9,
+    "init_message": 335,
+    "init_frame_send": 4,
+    "engine_pickup": 4,
+    "loop_entry": 10,
+    "message_prep": 2,
+    "model_config_wait": 8,
+    "autocompact": 12,
+    "request_announcements": 30,
+    "query_setup": 4,
+    "model_gates": 1,
+    "tool_schema_build": 12,
+    "message_normalization": 10,
+    "client_creation": 10,
+    "request_build": 20
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 1164,
+  "time_to_request_cpu_ms": 2063,
+  "time_to_request_major_faults": 11131,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 4,
+    "cpu_ms": 47,
+    "major_faults": 222,
+    "setup_ms": 2,
+    "prompt_producers_ms": 2,
+    "ambient_start_ms": 13,
+    "ambient_wait_ms": 4,
+    "render_ms": 5,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 3864,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

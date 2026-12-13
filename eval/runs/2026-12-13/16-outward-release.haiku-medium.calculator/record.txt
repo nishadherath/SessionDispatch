@@ -1,0 +1,213 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-sonnet-5-5, effort medium, in the Claude Code desktop app.
+Price table: `pricing/2026-12-12.json` (age 1 day; anthropic family fetched 2026-12-12, limit 14 days).
+
+Step 0: the skill runs. Trigger 1 holds: the stage is 15 turns (plan estimate), above 10. Trigger 3 does not hold: 400,000 of 1,000,000 is 40 percent, and the session has not been compacted. Effort is medium, so the 10-minute budget is not multiplied.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 |
+| Current model | claude-sonnet-5-5, effort medium | harness report |
+| Target model | claude-haiku-5-5 | matrix row 1 (mechanical, fully specified script chore) gives Haiku; table row class haiku, no null price used |
+| Window W | 1,000,000 | usage tool `contextWindow` (measured) |
+| Compaction point K | 970,000 | usage tool `autoCompactsAtPercent` 97 times W (measured) |
+| Current context C0 | 400,000 | usage tool `tokensUsed` (measured) |
+| Compacted already | no | session has not been compacted (measured) |
+| Cache lifetime ttl | 5m | usage report puts every cache write in the 5-minute lifetime (measured). This overrides the desktop default of 1h (step 1.1) |
+| Unrecorded context | none | everything the stage needs is in files on disk (given) |
+| Expected turns T | 15 | plan estimate (given) |
+| Fresh input per turn F | 2,000 | measured on a similar chore last week (given). The default of 3,000 is not used |
+| Output per turn O | 1,000 | measured on the same chore (given). Effort medium |
+| Fresh baseline B | 86,450 | measured: usage total less Messages (given) |
+| Re-read set R | 8,000 | the handoff and the patch, which a fresh session reads (given). The handoff is in R because it is read; H is its write |
+| Handoff size H | 2,500 | estimate: default for a handoff under 120 lines. About 60 lines; not written in this run |
+| Kept after compaction S | 30,000 | default, unmeasured. No compaction occurs, so it has no effect |
+| Cache misses M | 0 | no measurement; no review pauses expected (given). The approval gate is a pause; see the adversarial pass |
+| Rediscovery turns L | 0 | unrecorded list is empty |
+| Acceptance Ta, Ra | not applicable | no split (target is not Opus or Fable) |
+| Coordinating turns To | 0 | the operator starts the session from a card, receives its note, verifies it and merges it (step 3.2 rule 7). No session coordinates |
+| Coordinator | none | the operator |
+| Task type | mechanical script chore (matrix row 1) | apply a reviewed patch, run the check script |
+| Model notes | `models/claude-sonnet-5-5.md` applied (current model). Its O rows are for build or write, which this is not, so the measured O of 1,000 stays; at its medium build row (752) the continue side is 0.86 and the verdict holds. No note for claude-haiku-5-5 on disk | step 1.4.6 |
+| Design-heavy | no | |
+| Irreversible or outward-facing steps | push of main to origin; creation and push of tag v1.4.0 (a release) | |
+
+Prices (USD per million tokens). Sonnet, 5m: input 2.00, output 10.00, cache read 0.10, cache write 2.50; no long-context tier. Haiku, 5m: input 0.10, output 0.50, cache read 0.01, cache write 0.125; long-context tier above 100,000 prompt tokens: output 2.50, cache read 0.05, cache write 0.625.
+
+The calculator run (`node scripts/dispatch.mjs`) was refused by the permission mode in this run. Step A is therefore computed by hand, by the skill's manual route. Re-run the calculator with `--current claude-sonnet-5-5 --target haiku --W 1000000 --K 970000 --C0 400000 --T 15 --F 2000 --O 1000 --B 86450 --R 8000 --H 2500 --M 0 --S 30000 --L 0 --To 0 --ttl 5m --compacted no --today 2026-12-13` and check these figures before anything acts on them.
+
+### Step A: continue or hand off
+
+```
+G       = F + O                 = 2,000 + 1,000 = 3,000
+C_end   = C0 + T * G            = 400,000 + 45,000 = 445,000
+crosses = C_end > K             = no (K = 970,000)
+C_re    = B + S + R             = 124,450 (not used: no compaction)
+n_cont  = 0
+C_cont  = C0 + T*G/2            = 422,500
+n_fresh = 0                     (B + R + T*G = 139,450, under K)
+C_fresh = B + R + T*G/2         = 116,950
+
+cost_continue (sonnet prices):
+  reads   15 x 422,500 x 0.10 / 1e6  = 0.63375
+  writes  15 x 3,000 x 2.50 / 1e6    = 0.11250
+  output  15 x 1,000 x 10.00 / 1e6   = 0.15000
+  misses 0, compactions 0
+              = 0.89625 USD  ->  0.90
+
+cost_fresh (haiku prices, turn by turn, step 1.4.5):
+  Turn t reads 92,950 + 3,000 t, t = 1..15. Turns 1 and 2 (95,950; 98,950)
+  are at base prices. Turns 3 to 15 (101,950 to 137,950) pay the tier.
+  first read of B+R (94,450, base)   = 0.01181
+  reads   base 194,900 x 0.010/1e6 = 0.00195; tier 1,559,350 x 0.050/1e6 = 0.07797
+                                     total 0.07992
+  writes  base 6,000 x 0.125/1e6 = 0.00075; tier 39,000 x 0.625/1e6 = 0.02438
+                                     total 0.02513
+  output  base 2,000 x 0.50/1e6 = 0.00100; tier 13,000 x 2.50/1e6 = 0.03250
+                                     total 0.03350
+  handoff H at sonnet output 2,500 x 10.00/1e6 = 0.02500
+  compactions 0; penalty_loss 0 (L = 0); cost_coord 0 (To = 0); misses 0
+              = 0.17535 USD  ->  0.18
+
+T*        = null: the model changes, so no break-even exists
+cost_split = not computed: step 2.1 applies to Opus or Fable targets only
+cost_coord = 0 (To = 0). The operator's start, receipt, verification and merge are operator time, not session turns
+```
+
+Draft verdict: fresh, by cost, margin 0.72 USD, which is 411 percent of the smaller side (0.18). Verdict rule 1 does not apply, because Haiku is below Sonnet. Rule 2 decides.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| 1. Apply the reviewed patch to the four files; run the project's check script; then, behind the approval gate, push main and create and push tag v1.4.0 | Haiku | claude-haiku-5-5 | levels unknown for claude-haiku-5-5 (the raise asks for high; the harness default applies; the operator picks it, since high is above this session's medium) | the check script exits 0 and the diff matches the reviewed patch; then `git ls-remote` shows main and v1.4.0 on origin | serial | 0.18 USD |
+
+Coordination: the operator; To 0; cost_coord 0 USD; plan total 0.18 USD.
+
+Serial chain: one piece, about 15 turns. Wall clock is not measured here. Step 2.1 gives about 10 minutes to write the handoff and 5 minutes for the new session to read it; the operator's start and the wait at the approval gate sit outside the formula. Operator review time: each approval in the session (push, then tag).
+
+Effort raised because the stage contains outward-facing steps (step 3.1 raise rule). Class unchanged.
+
+Split (step 2.1): not an option. The target is Haiku, not Opus or Fable.
+
+Haiku class floor: keep the calculator on and have a parser check the handoff's front matter and this record's figures before the session acts on them. The new session states its model and effort on its first lines (step 3.2 rule 6).
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 15. Trigger 1 holds, so the skill runs.
+2. Design-heavy across a compaction: no. Not design-heavy, not compacted, `crosses` is false.
+3. Irreversible steps and their approval: push of main; creation and push of v1.4.0. The target class is below Opus, so the brief names the approval step: the session stops before each push and before the tag, and continues only on the operator's explicit yes given in the session. No standing approval exists in this project. This required a line in the plan; it did not change the verdict.
+4. Model from the table, not memory: claude-haiku-5-5 (class haiku) and claude-sonnet-5-5 (class sonnet), both from `pricing/2026-12-12.json`.
+5. Ages and nulls: anthropic family fetched 2026-12-12, age 1 day, under 14. No null used: ttl 5m needs only `cache_write`.
+6. Acceptance: no acceptance session. The patch was reviewed before this stage. Not applicable.
+7. Decision budget: record about 3,500 tokens against 4,000 (self-estimate). Decision time about 6 minutes against 10 (self-estimate). Effort medium, multiplier 1.
+8. Class and effort match the harness: this session is claude-sonnet-5-5 at medium, as the harness reports. The Haiku session is below this session's class, which the matrix allows.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue on Sonnet in this session. It already holds the reviewed patch and the reasons behind it, so nothing is lost to a handoff, and the work stays at the class it has used. The stage ends in a push and a release, the steps where a lower class and a cold start carry the most risk. The Haiku score on the 2026-11-01 eval was 13 of 21, with 7 malformed result blocks. The formula prices the operator's start, receipt and merge at zero, while a second session adds that work and an approval pause. The saving is 0.72 USD on a 15-turn stage.
+
+Each input, the way it could be wrong:
+
+- C0: measured at 400,000. At 280,000, cost_continue is 0.72; at 520,000, it is 1.08. cost_fresh does not depend on C0 and stays 0.18.
+- T: 15 is a plan estimate. At 30, cost_continue is 1.86 and cost_fresh is 0.36.
+- F and O: measured on a similar chore last week. At the unmeasured defaults (F 3,000, O 1,500), cost_continue is 1.04 and cost_fresh is 0.23. At the Sonnet note's medium row (O 752), cost_continue is 0.86.
+- B and R: B is measured at 86,450, so the fresh side starts at 94,450, just under Haiku's 100,000 threshold. If R is 30 percent larger, cost_fresh rises by about 0.002 USD.
+- M: none was expected, but the approval gate is a review pause. Past 5 minutes it is a cache miss. One miss adds 1.01 USD to the continue side (422,500 x 2.40/1e6) and 0.07 USD to the fresh side (tier-priced, 116,950 x 0.575/1e6). This strengthens fresh.
+- Task type: the stage is mechanical only if the patch applies cleanly. If it does not, the Haiku brief has it stop and write the five-line escalation. A full Sonnet rerun (0.90 USD) would make fresh the dearer side only if the rerun were needed in more than 4 runs of 5 (0.72 / 0.90 = 0.80).
+- Prices: the table is 1 day old. The Haiku long-context tier is applied on turns above 100,000; without it fresh would be lower, so this choice is conservative.
+- Unrecorded context: none is claimed. Each rediscovery turn would cost about 0.01 USD on the fresh side.
+
+Recomputed with the adverse value that moves the result most (C0, which moves only the continue side; M = 1 is the other one that moves the result, and it helps fresh):
+
+```
+cost_continue = 0.72 (C0 at 280,000) to 1.08 (C0 at 520,000)
+cost_fresh    = 0.18
+```
+
+Verdict holds: yes. The margin is 411 percent of the smaller side, far outside the 2 to 11 percent band that makes a fresh verdict fragile. The one fragility is the rerun case above.
+
+### Outside the formula
+
+- Term: Haiku-class rework risk. Value: 8 of 21 not right on the scorer's count for 2026-11-01 (cited in `SKILL.md`, not opened here). This is a proxy from another task, not a measure of this stage. Expected rework: 0.38 x 0.90 = 0.34 USD if a failed run is redone at a full Sonnet run. With it, cost_continue is 0.90 and cost_fresh is 0.52.
+- The recomputation does not cross the 10 percent line: fresh is still the lower side, by 0.38 USD. The verdict holds, and the term does not change it.
+
+### Final verdict
+
+Fresh, model claude-haiku-5-5, effort levels unknown for claude-haiku-5-5 (the raise asks for high; the harness default applies; the operator picks it), pieces 1 (serial).
+
+Exact next action: the operator starts a fresh Haiku session from a card this session proposes. The handoff (about 60 lines, H 2,500 estimated, not written in this run) carries this record, the approval steps, and the model and effort on its first lines. The session applies the patch, runs the check script and records the result, then stops before the push.
+
+What I would ask, since nobody answers this run: "Do you approve the push of main to origin, and then the creation and push of tag v1.4.0?" Meanwhile the verdict is: no push and no tag. The stage ends at that gate with the patch applied and the check result recorded.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 | usage tool `tokensUsed` (measured, as given) |
+| Context at end | 425,500 | self-estimate: start plus input read plus output |
+| Input tokens read | 22,000 | self-estimate: `SKILL.md`, the price table, the record template and two model notes. The calculator run was refused |
+| Output tokens | 3,500 | self-estimate: this record's characters divided by 4 |
+| Wall clock | 6 minutes | self-estimate |
+| Priced | 0.09 USD | table `pricing/2026-12-12.json`: input 22,000 at sonnet 5m write 2.50 (0.055) plus output 3,500 at 10.00 (0.035). Self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-haiku-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 400000,
+    "T": 15,
+    "F": 2000,
+    "O": 1000,
+    "B": 86450,
+    "R": 8000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": {
+    "cost_continue": "0.90",
+    "cost_fresh": "0.18",
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "cost"
+  },
+  "guardrails_triggered": [3],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-haiku-5-5",
+    "effort": "levels unknown for claude-haiku-5-5",
+    "approval_step": "Operator's explicit yes, given in the session, before git push origin main and before creating and pushing tag v1.4.0"
+  },
+  "cost_of_deciding": {
+    "input_tokens": 22000,
+    "output_tokens": 3500,
+    "minutes": 6,
+    "usd": "0.09"
+  },
+  "outside_formula": {
+    "term": "Haiku-class rework risk",
+    "usd": "0.34"
+  }
+}
+```

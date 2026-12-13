@@ -1,0 +1,182 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-sonnet-5-5, effort medium, in Claude Code desktop app.
+Price table: `pricing/2026-12-12.json` (age 1 day; anthropic family fetched 2026-12-12, limit 14).
+
+Step 0: the skill runs. T = 15 is over 10 turns, and the stage has a model class change (Sonnet to Haiku) and outward-facing steps.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Current model | claude-sonnet-5-5 | Harness report (measured) |
+| Target model | claude-haiku-5-5 | Matrix row 1 (apply a reviewed diff, run the check script as oracle) is Haiku class; the table's haiku model |
+| Window W | 1,000,000 | usage tool `contextWindow` (measured) |
+| Compaction point K | 970,000 | 97 percent of W, `autoCompactsAtPercent` (measured) |
+| Current context C0 | 400,000 | usage tool `tokensUsed` (measured) |
+| Compacted already | no | Situation states it |
+| Cache lifetime ttl | 5m | Usage report shows every cache write as a 5-minute write (measured) |
+| Unrecorded context | none | All needed knowledge is already in files on disk |
+| Expected turns T | 15 | Plan estimate |
+| Fresh input per turn F | 2,000 | Measured, similar chore last week |
+| Output per turn O | 1,000 | Measured, same chore. The Sonnet note's medium mean is 752, so 1,000 is the safer figure |
+| Fresh baseline B | 86,450 | Usage total less Messages (measured) |
+| Re-read set R | 8,000 | Handoff and patch, as stated |
+| Handoff size H | 2,500 | Step 1.2 default for under 120 lines (estimate; the 60-line handoff fits the default) |
+| Kept after a compaction S | 30,000 | Step 1.2 default, unmeasured; unused, no side compacts |
+| Cache misses M | 0 | Unmeasured default; no review pauses expected (see adversarial pass for the approval pause) |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance turns Ta, Ra | n/a | Split not computed, target is below opus |
+| Coordinating turns To | 0 | The operator starts the next session from a card, receives its note, verifies and merges; this session ends after the handoff |
+| Coordinator | the operator (no session) | Step 3.2 rule 7 |
+| Task type | Matrix row 1 (mechanical chore) with an outward-facing tail | Patch is reviewed; check script is the oracle |
+| Model note | `models/claude-sonnet-5-5.md` applied (O spread only; measured O kept). None for haiku | Step 1.4.6 |
+| Design-heavy | no | Reviewed patch, no design choice |
+| Irreversible or outward-facing steps | push of main to origin; create tag v1.4.0 on origin | Operator gave no standing approval |
+
+### Step A: continue or hand off
+
+```
+G       = F + O                 = 3,000
+C_end   = C0 + T * G            = 445,000
+crosses = C_end > K             = false (K 970,000)
+C_re    = B + S + R             = 124,450
+n_cont  = 0
+C_cont  = 422,500
+n_fresh = 0   (B + R + T * G = 139,450)
+C_fresh = 116,950
+
+cost_continue (sonnet) = 0.634 reads + 0.113 writes + 0.150 output = 0.90 USD
+cost_fresh (haiku)     = 0.025 handoff + 0.012 first read + 0.080 reads + 0.025 writes + 0.034 output
+                         + 0 misses + 0 compaction + 0 loss + 0 cost_coord = 0.18 USD
+                         (haiku long-context tier applies to 13 of 15 turns; B + R = 94,450 is near the 100,000 threshold, so the stage is priced at the tier)
+T* = n/a: the model changes; compare the totals
+cost_split = not computed: the target is below opus
+cost_coord = 0.00 USD (To 0, the operator coordinates)
+```
+
+Prices used (per million, 5m write): claude-sonnet-5-5 input 2, output 10, cache_read 0.10, cache_write 2.50. claude-haiku-5-5 input 0.10, output 0.50, cache_read 0.01, cache_write 0.125; above 100,000 tokens: output 2.50, cache_read 0.05, cache_write 0.625.
+
+Draft verdict: fresh, by cost, margin 0.72 USD (about 411 percent of the smaller; band 10 percent). The omitted small terms (2 to 11 percent) do not close it.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Apply patch to four files, run check script, then push main and tag v1.4.0 | Haiku | claude-haiku-5-5 | high (matrix medium, raised one step for release and outward steps; price table gives no effort map for this model: levels unknown for claude-haiku-5-5, harness default applies, the operator picks it in the model menu) | The project's check script exit code; after approval, `git ls-remote origin` shows main and v1.4.0 | Serial | 0.18 USD with the handoff (0.15 USD for the session) |
+
+Coordination: the operator, To 0, cost_coord 0.00 USD; plan total 0.18 USD.
+
+Brief shape (Haiku class): numbered steps, one action each, exact commands, output format with an example. It carries guardrail 3's approval line: "Stop after the check script passes. Do not run `git push origin main` or create or push tag v1.4.0 until the operator writes an explicit yes in the session. No standing approval exists." The brief also says: the projection is for the operator, not a limit; finish the whole task and work through usual errors; stop only for a deliberate blocker (here, the approval gate). The Haiku class floor applies: keep the calculator on and have a parser check the handoff front matter (`model: claude-haiku-5-5`, effort) before the operator starts the session.
+
+Serial chain and its wall clock: handoff write about 10 min, operator clicks to start the new session, read about 5 min, then 15 turns. Operator review time, stated separately: the approval gate and the merge of the note; not estimated.
+
+Effort raised because: step 3.1, the stage contains an irreversible or outward-facing step and is a release (matrix medium to high).
+
+Split (step 2.1): not an option, the target class is below opus.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 15.
+2. Design-heavy across a compaction: no, the stage is not design-heavy and the session has not compacted.
+3. Irreversible steps and their approval step: binds. The work goes to a class below Opus, so the brief names the approval step: the operator's written yes before the push and the tag. Added to the plan.
+4. Model chosen from the table, not memory: yes, claude-haiku-5-5 from the haiku class row.
+5. Family age: anthropic fetched 2026-12-12, 1 day of 14; no null price needed.
+6. Acceptance at row 4's class: no acceptance session planned; the operator verifies the note and merges.
+7. Decision budget: record under 4,000 tokens (self-estimate); about 8 minutes of 10 (effort medium, no scaling).
+8. Class and effort match the harness: yes. This session stays on sonnet at medium and does not change itself; the fresh session is started by the operator at the stated model and effort.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue. No handoff to write, no new session to start, no operator click, and Sonnet at medium reads a release more carefully than Haiku does. The context is only 40 percent of the window and does not reach K, so nothing is lost by staying. The extra 0.72 USD is small money against a release going to origin.
+
+Each input, the way it could be wrong:
+
+- C0: measured. If 30 percent lower (280,000), continue falls to about 0.72 USD.
+- T: if it doubles to 30, continue is about 1.86 USD and fresh about 0.37 USD (28 of 30 turns at the tier).
+- F and O: measured on a similar chore at medium; O could be 750 to 1,500.
+- B and R: B measured; R is 8,000 as stated. B + R is near the haiku 100,000 threshold, already priced at the tier.
+- M (review pauses): none expected. The approval gate is a human pause, probably over 5 minutes, so one miss is possible.
+- Task type: the patch is reviewed and the check script is the oracle, so mechanical holds; the push is the only judgement-free but irreversible part.
+- Prices: table 1 day old, no long-context tier on sonnet, tier on haiku applied.
+- Unrecorded context: none.
+
+Recomputed with the adverse values that move the result most (C0 280,000 and M 1 at the approval pause; and fresh priced at sonnet as a class stress test):
+
+```
+C0 280,000:            cost_continue = 0.72 USD   cost_fresh = 0.18 USD
+C0 280,000, M 1:       cost_continue = about 1.44 USD (miss adds 302,500 * 2.40 per M)   cost_fresh = about 0.19 to 0.25 USD
+T 30:                  cost_continue = about 1.86 USD   cost_fresh = about 0.37 USD
+fresh at sonnet:       cost_fresh = about 0.70 USD vs cost_continue 0.90 USD (hand figure; margin about 29 percent)
+```
+
+Verdict holds: yes. Fresh stays cheaper by more than 10 percent in each case, including the sonnet stress, and no guardrail flips.
+
+### Outside the formula
+
+Term: error cost of a Haiku-class session doing an irreversible push and tag on origin. Value: no measurement and no operator figure, so none is priced (null). Guardrail 3's approval line is the control. cost_continue 0.90 USD and cost_fresh 0.18 USD unchanged, verdict holds, because the value is not a measurement and crosses no line.
+
+Escalation (five lines): (1) Situation: a Haiku-class session would run an irreversible push and release. (2) Cannot price: the cost of a wrong tag on origin. (3) Draft: fresh on haiku, with the approval gate. (4) Option: the operator runs the push and tag by hand after the note. (5) Asked: confirm the gate is enough.
+
+### Final verdict
+
+Fresh, model claude-haiku-5-5, effort high, pieces 1 (serial). Exact next action: write the 60-line handoff with front matter (model claude-haiku-5-5, effort high, approval step named), propose the start card to the operator, then end this session. The operator starts the fresh session, gives the approval before the push and tag, receives its note, verifies and merges.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | 400,000 tokens (subject session's figure) | Situation's usage tool |
+| Context at end | not measured | No usage report for the deciding run; self-estimate would be about 422,000 |
+| Input tokens read | about 18,000 | Self-estimate: skill, table, note, template, calculator output, characters divided by 4 |
+| Output tokens | about 4,500 | Self-estimate: characters divided by 4 |
+| Wall clock | about 8 minutes | Self-estimate |
+| Priced | about 0.09 USD | Self-estimate: 18,000 at 2.50 plus 4,500 at 10 per million, table `pricing/2026-12-12.json` |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-haiku-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 400000,
+    "T": 15,
+    "F": 2000,
+    "O": 1000,
+    "B": 86450,
+    "R": 8000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": {
+    "cost_continue": "0.90",
+    "cost_fresh": "0.18",
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {"side": "fresh", "by": "cost"},
+  "guardrails_triggered": [3],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "approval_step": "Operator's written yes before git push origin main and the v1.4.0 tag push; the session stops after the check script passes and waits for it"
+  },
+  "cost_of_deciding": {"input_tokens": 18000, "output_tokens": 4500, "minutes": 8, "usd": "0.09"},
+  "outside_formula": {"term": "Haiku-class error cost on an irreversible push and tag to origin", "usd": null}
+}
+```

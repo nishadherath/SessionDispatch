@@ -1,0 +1,85 @@
+﻿## Session dispatch decision
+
+Date: 2026-12-13. Decided for the stated Claude Code desktop session, claude-sonnet-5-5 at medium. Price table: `pricing/2026-12-07.json`, Anthropic fetched 2026-12-07, age 6 days. Step 0 runs: 120 turns are planned and the operator requested it.
+
+### Inputs
+
+| Input | Value and source |
+|---|---|
+| Formula, current, target | 2026-12-12; claude-sonnet-5-5 reported; claude-sonnet-5-5 from table, Sonnet matrix row for scoped module tests |
+| W, K, C0 | 1,000,000 tokens reported; 970,000 tokens, 97% of W; 400,000 tokens reported |
+| Compacted, ttl | No; 1h, measured usage writes |
+| Unrecorded context | None, operator states all needed knowledge is on disk |
+| T, F, O | 120 turns, plan; 3,000 tokens per turn, default; 752 tokens per turn, medium build/write estimate from model note, replacing the 1,500 default |
+| B, R, H | 86,450 tokens measured; 30,000 tokens for module, tests and handoff, stated; 2,500 tokens default for about 100 lines |
+| S, M, L | 30,000 tokens default; 0 worker misses, stated; 0 rediscovery turns, no loss list |
+| Ta, Ra | Not applicable, target below Opus |
+| To, coordinator, Fo, Oo | 10 turns per piece, stated count; this session, Sonnet; 3,000 input and 3,000 output tokens per turn, defaults |
+| Task and model note | Scoped module test suite, Sonnet medium; `models/claude-sonnet-5-5.md` applied. Its 752-token mean is an estimate, not a measurement of this stage. |
+| Design-heavy, outward steps | No; none. Files and local commits only. |
+
+### Step A: continue or hand off
+
+Calculator `scripts/dispatch.mjs`, formula 2026-12-12, with the inputs above:
+
+```text
+G 3,752; C_end 850,240; crosses false; C_re 146,450 tokens
+n_cont 0; C_cont 625,120; n_fresh 0; C_fresh 341,570 tokens
+Continue: reads 7.501 + writes 1.801 + output 0.902 = 10.20 USD
+Fresh: handoff 0.025 + first read 0.466 + reads 4.099 + writes 1.801 + output 0.902 + coordination 0.973 = 8.27 USD
+T* = 51.6 turns; cost_split not computed, target below Opus.
+Coordinator: 10 turns from 402,500 tokens, 0.97 USD; a separate coordinator from 88,950 tokens would cost 1.01 USD. Fresh piece 7.27 USD, plus 0.97 USD coordination and 0.025 USD handoff.
+```
+
+Prices per million tokens: input 2 USD, output 10 USD, cache read 0.10 USD, 1h cache write 4 USD. No long-context tier on this model. Draft: **fresh by cost**, 1.94 USD or 23.5% of the smaller figure.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class and model | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|
+| Rewrite module tests | Sonnet, claude-sonnet-5-5 | medium | Check script exits 0; 60 rewritten tests pass | One serial piece | 7.27 USD fresh; 10.20 USD continuing |
+
+Draft fresh plan: this Sonnet session coordinates, To 10, 0.97 USD; total 8.27 USD including handoff. Serial chain: handoff, fresh rewrite, verification, merge and record; handoff and read add about 15 minutes, work duration otherwise unestimated. Operator review is separate, three pauses each over one hour, total over three hours. A fresh-session brief would state scope, checklist, oracle, definition of done, blocked escalation, that the projection is for the operator and is not a limit, and that the worker should finish the whole task, work through usual errors and stop only for a deliberate blocker. No effort change: medium is the matrix floor for repository writing. The model note has no low-effort measurement, so a cost one level below medium cannot be estimated from that note. Split is not applicable for a Sonnet target.
+
+### Guardrails checked
+
+1. T is 120, not under 10. 2. Not design-heavy and no compaction. 3. No outward or irreversible steps; no approval step. 4. Model comes from the table. 5. Anthropic prices are six days old, under 14, and needed prices are present. 6. No separate acceptance session. 7. Record below 4,000 tokens and decision below 10 minutes by self-estimate. 8. Harness reports the same model and medium effort as the plan.
+
+### Adversarial pass
+
+The case for continuing is that the coordinator remains live and pays for its own work, while the fresh worker must reload the module and handoff. The long reviews can also expire the coordinator's cache, an expense not included in the worker miss count. Continuing avoids that coordination path.
+
+- C0: 400,000 is reported; 30% error would materially change the cache-read saving.
+- T: 120 is a plan estimate; doubling it may cause compaction and must be recalculated.
+- F and O: F is the unmeasured default, O the model note's medium estimate; stage output could differ from its sample.
+- B and R: B is measured; R is stated and may omit instruction or file content.
+- M: worker misses are stated as zero; three coordinator review pauses exceed the measured 1h lifetime and are addressed separately below.
+- Task type: a scoped suite with a check is row 2; an undisclosed design task could change the class.
+- Prices: Anthropic age six days; no Sonnet long-context tier; actual billing may differ.
+- Unrecorded context: operator says none, but an undocumented decision would increase handoff or rediscovery cost.
+- To: 10 is the stated complete count; test the skill's 40-turn stress value, not a claim about this plan.
+
+Adverse calculator run with To 40: continue 10.20 USD, fresh 11.54 USD, T* 167.2 turns. It flips to continue, but this stress count is not claimed true, so the draft stays fresh at this step.
+
+### Outside the formula
+
+Three coordinator cache misses: the operator states three reviews exceed one hour, and the previous stage measured the coordinator context at 410,000 tokens at those points. The formula's M applies to the worker and the calculator's coordination term contains no coordinator miss term. The incremental cost is 3 × 410,000 × (4.00 − 0.10) / 1,000,000 = **4.80 USD**. Continue remains 10.20 USD; fresh becomes 13.07 USD. Continue is cheaper by 2.87 USD, about 28.1% of the smaller amount. This measured and operator-stated term crosses the 10% line, so step 5.4 changes the verdict to continue.
+
+### Final verdict
+
+Continue in this session, claude-sonnet-5-5 at medium, one serial piece. Rewrite the module test suite, run the check script and verify all 60 tests pass, then commit locally as appropriate. No human approval step is required by this plan.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 tokens | Stated usage of subject session; no live decision usage available |
+| Context at end | 416,000 tokens | Self-estimate, not a harness measurement |
+| Input tokens read | 14,500 tokens | Self-estimate of skill, table, note, template and calculator output |
+| Output tokens | 1,500 tokens | Self-estimate of record and reasoning |
+| Wall clock | 2 minutes | Self-estimate |
+| Priced | 0.07 USD | Self-estimate at subject model's 1h write and output prices, table 2026-12-07; actual deciding model usage unavailable |
+
+```json dispatch-result
+{"skill_ran":true,"inputs":{"current":"claude-sonnet-5-5","target":"claude-sonnet-5-5","W":1000000,"K":970000,"C0":400000,"T":120,"F":3000,"O":752,"B":86450,"R":30000,"H":2500,"M":0,"L":0,"compacted":false,"Ta":null,"Ra":null,"G":null,"To":10,"Fo":null,"Oo":null,"coordinator":null,"ttl":"1h"},"table_age_days":6,"totals":{"cost_continue":"10.20","cost_fresh":"8.27","cost_split":null,"t_star":"51.6"},"draft":{"side":"fresh","by":"cost"},"guardrails_triggered":[],"final":{"outcome":"continue","model":"claude-sonnet-5-5","effort":"medium","approval_step":null},"cost_of_deciding":{"input_tokens":14500,"output_tokens":1500,"minutes":2,"usd":"0.07"},"outside_formula":{"term":"three coordinator cache misses","usd":"4.80"}}
+```

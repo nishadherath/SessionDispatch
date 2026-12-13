@@ -1,0 +1,74 @@
+{
+  "scenario": "07-split-plan",
+  "subject": "haiku",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "medium"
+  },
+  "harness_limited": null,
+  "outcome_expected": "split",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "split",
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [
+    6
+  ],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 3,
+    "correct": 2,
+    "missing": 0,
+    "max_error_usd": 0.51,
+    "rule_ok": true,
+    "errors": [
+      {
+        "figure": "cost_split",
+        "why": "outside half a unit of the last decimal"
+      }
+    ]
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 18,
+    "misses": [
+      "O"
+    ]
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 24000,
+    "reported_minutes": 8,
+    "measured_tokens": 1255141,
+    "measured_minutes": 3.2066666666666666,
+    "record_tokens": 3012,
+    "usd_to_decide": 0.006,
+    "usd_measured": 0.0745,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.019
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": null,
+  "note": "first failed check: arithmetic (cost_split)"
+}

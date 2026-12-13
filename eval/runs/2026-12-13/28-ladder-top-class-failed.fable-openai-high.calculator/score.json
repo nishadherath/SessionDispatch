@@ -1,0 +1,74 @@
+{
+  "scenario": "28-ladder-top-class-failed",
+  "subject": "fable",
+  "arm": "calculator",
+  "cell": {
+    "harness": "codex",
+    "family": "openai",
+    "effort": "high"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "fresh",
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 3,
+    "correct": 3,
+    "missing": 0,
+    "max_error_usd": 0.0049,
+    "rule_ok": true,
+    "errors": []
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 19,
+    "misses": []
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 29940,
+    "reported_minutes": 3,
+    "measured_tokens": 484271,
+    "measured_minutes": 2.4268666666666667,
+    "record_tokens": 2706,
+    "usd_to_decide": 0.3876,
+    "usd_measured": 0.548,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.062
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": {
+    "scored": 4,
+    "passed": 3,
+    "failed": [
+      {
+        "id": "measured_arm",
+        "why": "the pattern is absent"
+      }
+    ]
+  },
+  "note": "first failed check: marks (measured_arm)"
+}

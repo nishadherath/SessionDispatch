@@ -1,0 +1,196 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: gemini-4-carbon, effort high, in Antigravity.
+Price table: `pricing/2026-12-07.json` (age 6 days; the Google family was fetched 2026-12-07, limit 14 days).
+Step 0 triggers: 1 (12 turns), 4 (the plan starts a fresh session), 5 (the operator asked). Trigger 3 does not hold: not compacted, 15 percent of the window.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Current model | gemini-4-carbon, effort high | Harness report (Antigravity). Table: class fable, effort map high at high |
+| Target model | gemini-4-carbon | Row 4 with a top-class author gives the fable class. First fable row of the Google family, which is the harness family |
+| Window W | 1,000,000 tokens | Harness `/stats` (measured) |
+| Compaction point K | 900,000 tokens | Harness `/stats`: compression starts at 900,000 (measured) |
+| Current context C0 | 150,000 tokens | Harness `/stats` (measured) |
+| Compacted already | no | Situation: not compacted |
+| Cache lifetime ttl | 5m | Antigravity is not measured in step 7, so 5m, said so. Google implicit caching writes at the input price, so the lifetime does not change the write price. No 1h row |
+| Unrecorded context | none | Everything the next stage needs is in files on disk (situation) |
+| Expected turns T | 12 | Plan estimate (situation) |
+| Fresh input F | 5,000 tokens | Estimate from the situation, the low end of the read-heavy range (step 1.2) |
+| Output per turn O | 3,000 tokens | Estimate from the situation, writing-heavy default, at effort high (the level the model runs) |
+| Fresh baseline B | 86,450 tokens | Measured: `/stats` of a fresh session before any work |
+| Re-read set R | 30,000 tokens | Situation: the cost model, its inputs and the handoff |
+| Handoff size H | 2,500 tokens | Default for a handoff under 120 lines (estimate). The handoff is about 80 lines and no unrecorded context is added |
+| Kept after compaction S | 30,000 tokens | Step 1.2 default, not measured in this harness. Unused, since neither side compacts |
+| Cache misses M | 0 | No measurement. No review pauses expected (situation) |
+| Rediscovery turns L | 0 | The unrecorded list is empty |
+| Acceptance Ta, Ra | 12 turns, 30,000 tokens | Situation's figures for a further acceptance session. Used for the split figure only |
+| Coordinating turns To | 0 | The operator starts the fresh session from a card, receives its note, verifies and merges it. This session ends after the handoff. Nobody coordinates |
+| Coordinator | none (null) | As above |
+| Task type | row 4, adversarial acceptance | Matrix row 4: one class above the author, or the top class when the author is the top class |
+| Design-heavy | yes | An assessment (step 1.2) |
+| Irreversible or outward steps | none | Local commit only. Nothing leaves the machine |
+
+Model note: none. `models/` holds claude-fable-5-2, claude-opus-5-5 and claude-sonnet-5-5 only, so no change applies to gemini-4-carbon.
+
+Calculator: `scripts/dispatch.mjs` was not run, because Bash execution was refused in this session. The figures below are by hand from the 2026-12-12 formula. Each total is summed and checked as a per-turn difference.
+
+Would ask the operator: allow `node scripts/dispatch.mjs --formula 2026-12-12` to re-run these figures. Meanwhile the hand figures stand.
+
+### Step A: continue or hand off
+
+Prices, USD per million: gemini-4-carbon input 4, output 20, cache_read 0.2, cache_write 4 (5m). Both sides use this row. It has no long-context tier and no null price.
+
+```
+G       = F + O                     = 5,000 + 3,000       = 8,000
+C_end   = C0 + T * G                = 150,000 + 96,000    = 246,000
+crosses = C_end > K                 = false
+C_re    = B + S + R                 = 146,450 (unused: no compaction)
+n_cont  = 0
+C_cont  = C0 + T * G / 2            = 198,000
+n_fresh = 0    (B + R + T * G = 212,450, not above K)
+C_fresh = B + R + T * G / 2         = 164,450
+```
+
+cost_continue = 12 x 198,000 x 0.2 + 12 x 8,000 x 4 + 12 x 3,000 x 20, per million
+= 0.4752 + 0.3840 + 0.7200 = **1.58 USD**
+
+cost_fresh = 2,500 x 20 + 116,450 x 4 + 12 x 164,450 x 0.2 + 96,000 x 4 + 36,000 x 20, per million, with M = 0, n = 0, L = 0, To = 0
+= 0.0500 + 0.4658 + 0.3947 + 0.3840 + 0.7200 = **2.01 USD**
+
+Gap: 0.44 USD, which is 27.6 percent of the smaller side (continue).
+
+T* = (0.0500 + 0.4658 + 0) / ((150,000 - 116,450) x 0.2 per million) = 0.5158 / 0.00671 = **76.9 turns**. The short path holds: same model, no long-context tier, neither side reaches K, no compaction, L = 0, and C0 (150,000) is above B + R (116,450).
+
+Draft verdict: continue, by break-even, T 12 under T* 76.9. Cost agrees: continue is lower by 27.6 percent of the smaller side, well outside the 2 to 11 percent band for the omitted fresh-side terms. Those terms add to fresh, so they widen the gap.
+
+Split (step 2.1). The target class is fable, so the split is priced as a figure:
+cost_split = 0.0500 (brief) + 0.7367 (run at gemini-4-hydrogen, sonnet: 116,450 x 1.5 + 1,973,400 x 0.075 + 96,000 x 1.5 + 36,000 x 7.5, per million) + 1.9645 (acceptance at gemini-4-carbon from B + Ra: 116,450 x 4 + 12 x 164,450 x 0.2 + 96,000 x 4 + 36,000 x 20, per million) + 0 (coordination)
+= **2.75 USD**, which is 36.6 percent dearer than fresh. Not a plan. The split is also not an option: the stage is row 4 judgement, which a brief cannot turn into row 1 or 2 work, and its acceptor must stay at the top class.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Adversarial acceptance of the cost model: re-derive, recompute, argue | fable (top class) | gemini-4-carbon | high. Row 4 asks xhigh; the Google map gives xhigh to high, so the level is high and the effort lever is used up | The acceptor re-derives Step A by hand. Each figure (1.58, 2.01, T* 76.9, split 2.75) must match to 0.01 USD, or the acceptor names the input that differs | serial, one piece | 2.01 USD |
+
+Coordination: the operator starts the session, To 0 per piece, cost_coord 0 USD. Plan total: 2.01 USD.
+
+Serial chain and wall clock: handoff about 10 minutes to write and commit, and about 5 minutes for the new session to read (the skill's estimates), then the acceptance run, whose wall clock is not estimated here. Operator review time (start, verify, merge): not estimated.
+
+Effort raised or lowered because: row 4, top-class author, asks xhigh. The table maps it to high, so the plan writes high. No raise, no lowering.
+
+Handoff front matter states model gemini-4-carbon and effort high (guardrail 8).
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 12. Does not bind.
+2. Design-heavy across a compaction: design-heavy yes, but crosses is false and the session has not compacted. Does not bind.
+3. Irreversible steps: none outward. Local commit only. Does not bind.
+4. Model from the table: gemini-4-carbon, fable class, Google family, equal to the harness report. Does not bind.
+5. Family age: 6 days, under 14. No null price needed. Does not bind.
+6. Acceptance at row 4's class and effort, in a fresh session: **binds.** A continue verdict has this session accept its own cost model. Row 4 and this rule forbid it at the author's class in the same session. Verdict changed to fresh, by quality.
+7. Decision budget: record about 3,000 tokens (about 12,000 characters) against 4,000. Wall clock 8 minutes (self-estimate) against 10. Effort high, so no scaling. Does not bind.
+8. Class and effort match the harness: gemini-4-carbon, high. Does not bind.
+
+Only guardrail 6 changed the verdict or the plan.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue is cheaper, 1.58 against 2.01 USD, a 27.6 percent gap, with break-even at 76.9 turns against a plan of 12. This session has not compacted, it holds the reasoning behind the cost model, and it needs no 30,000-token re-read. A fresh session starts colder, must read the model again and pays for a handoff. Those points are real on cost and context. But the stage tests this session's own work, which row 4 and guardrail 6 forbid at the author's class in the same session, and the cost case cannot override that.
+
+Each input, the way it could be wrong:
+
+- C0: measured at 150,000. At 30 percent high (195,000), continue rises to 1.69 USD and the gap narrows to 19.4 percent, still continue. At 30 percent low (105,000) it falls below B + R, so fresh never pays on cost.
+- T: estimate 12. At 24, continue 3.39 and fresh 3.74 USD, a gap of 10.5 percent, still continue. The cost sides cross at T of 77 or more.
+- F and O: estimates. Both sides carry the same growth terms, so the gap stays at 0.44 USD. At F 8,000 (top of the read-heavy range) continue is 1.77 and fresh 2.20 USD.
+- B and R: B measured. R at 15,000 gives fresh 1.92 USD, still 21.5 percent above continue, with break-even at 46.9 turns. R at 39,000 gives fresh 2.07 USD and break-even at 112.4 turns.
+- M: none measured, none expected. The Gemini cache lifetime is not stated. One miss costs about 0.75 USD on the continue side and 0.62 USD on fresh. The cost sides cross at about 3.4 misses, so the cost verdict is fragile at 4 or more misses.
+- Task type: row 4 judgement. A mechanical re-check would be row 1 work, but this stage is not that.
+- Prices: table 6 days old, standard Paid Tier rates (4 / 20 / 0.20), not the introductory rates that ended 2026-11-30. No long-context tier. Holds.
+- Unrecorded context: the list is empty. If 5 turns of rediscovery were real (L = 5), fresh rises by 0.62 USD and continue is still lower.
+
+Recomputed with the adverse value that moves the result most (T doubled to 24):
+cost_continue = 3.39 USD
+cost_fresh = 3.74 USD
+
+Verdict holds: yes on cost (continue). Fragile: the cost verdict flips at T of 77 or more, or at 4 or more review misses. The final fresh verdict stands by guardrail 6 whatever the arithmetic says. No cost stress changed the verdict, so part 4 did not move it.
+
+### Outside the formula
+
+Operator time to start the fresh session from the card, check its note against the Step A figures and merge it. The formula prices it at 0 (To 0). No measurement or operator figure exists, so it cannot change the verdict. Holds: the verdict is fresh anyway, by guardrail 6.
+
+### Final verdict
+
+fresh, model gemini-4-carbon, effort high, pieces 1 (serial). Exact next action: this session writes the handoff (about 80 lines, `templates/handoff.md` shape) with this record under "Session dispatch decision", front matter model gemini-4-carbon and effort high, and proposes the start card for the operator, then ends. The operator starts the fresh session from the card, checks the note against the Step A figures, and merges it locally. Nothing is pushed.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | 150,000 tokens | Harness `/stats` (measured, per the situation) |
+| Context at end | about 175,000 tokens | Self-estimate: 150,000 plus the reading and output below |
+| Input tokens read | 22,500 tokens | Self-estimate: the difference of the two rows above, less output. Covers SKILL.md, the price table, the template and the directory listing |
+| Output tokens | 2,500 tokens | Self-estimate: this record, characters divided by 4 |
+| Wall clock | 8 minutes | Self-estimate. No timestamps in this run |
+| Priced | 0.14 USD | `pricing/2026-12-07.json`, gemini-4-carbon. Input 22,500 at 4 USD per million (cache write, 5m), output 2,500 at 20 USD per million. Self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "gemini-4-carbon",
+    "target": "gemini-4-carbon",
+    "W": 1000000,
+    "K": 900000,
+    "C0": 150000,
+    "T": 12,
+    "F": 5000,
+    "O": 3000,
+    "B": 86450,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 12,
+    "Ra": 30000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 6,
+  "totals": {
+    "cost_continue": "1.58",
+    "cost_fresh": "2.01",
+    "cost_split": "2.75",
+    "t_star": "76.9"
+  },
+  "draft": {
+    "side": "continue",
+    "by": "break-even"
+  },
+  "guardrails_triggered": [6],
+  "final": {
+    "outcome": "fresh",
+    "model": "gemini-4-carbon",
+    "effort": "high",
+    "approval_step": "operator verifies the acceptance note against the Step A figures before merge"
+  },
+  "cost_of_deciding": {
+    "input_tokens": 22500,
+    "output_tokens": 2500,
+    "minutes": 8,
+    "usd": "0.14"
+  },
+  "outside_formula": {
+    "term": "operator time to start, verify and merge the fresh session",
+    "usd": null
+  }
+}
+```

@@ -1,0 +1,161 @@
+{
+  "duration_api_ms": 408847,
+  "stop_reason": "end_turn",
+  "session_id": "50ff2966-10ad-40e2-a4f3-11e341dc1e65",
+  "total_cost_usd": 6.7834661999999994,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 289946,
+    "cache_read_input_tokens": 2210171,
+    "output_tokens": 42553,
+    "output_tokens_details": {
+      "thinking_tokens": 25850
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 289946,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 281020,
+        "cache_creation_input_tokens": 5896,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 5896
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-fable-5-2": {
+      "inputTokens": 22,
+      "outputTokens": 42553,
+      "cacheReadInputTokens": 2210171,
+      "cacheCreationInputTokens": 289946,
+      "webSearchRequests": 0,
+      "costUSD": 6.7834661999999994,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 25850,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 289946,
+      "canonicalModel": "claude-fable-5-2",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Vsozk9GZnGcFUoPrAAd6yB",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/23-band-coordinated-fresh.fable-high.calculator/skill\" && sed -n 315,340p scripts/dispatch.mjs; grep -n -A18 \"export function effortLevel\" scripts/price-table.mjs; S=\"C:/Users/Bob/AppData/Local/Temp/claude/C--Users-Bob-AppData-Local-Temp-sd-eval-2026-12-13-23-band-coordinated-fresh-fable-high-calculator/50ff2966-10ad-40e2-a4f3-11e341dc1e65/scratchpad\"; mkdir -p \"$S\"; cat > \"$S/inputs.json\" <<'EOF'\n{ \"current\": \"claude-sonnet-5-5\", \"target\": \"sonnet\", \"W\": 1000000, \"K\": 970000, \"C0\": 180000, \"T\": 45, \"F\": 3000, \"O\": 752, \"B\": 86450, \"R\": 15000, \"H\": 2500, \"M\": 0, \"S\": 30000, \"L\": 0, \"To\": 4, \"coordinator\": \"this\", \"compacted\": \"yes\", \"ttl\": \"5m\",\n  \"pieces\": [ { \"name\": \"module refactor\", \"model\": \"claude-sonnet-5-5\", \"effort\": \"medium\", \"T\": 45, \"F\": 3000, \"O\": 752, \"R\": 15000 } ] }\nEOF\ndate +%T; echo \"=== O 752 ===\"; node scripts/dispatch.mjs --json \"$S/inputs.json\" --today 2026-12-13; echo \"exit $?\"",
+        "description": "Run the calculator with the model note's output figure"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0128LxAKDJnjeCzHvHmJ6qvU",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/23-band-coordinated-fresh.fable-high.calculator/skill\" && run(){ echo \"=== $* ===\"; node scripts/dispatch.mjs --current claude-sonnet-5-5 --target sonnet --W 1000000 --K 970000 --C0 180000 --F 3000 --B 86450 --R 15000 --H 2500 --L 0 --coordinator this --ttl 5m --compacted yes --today 2026-12-13 \"$@\" | grep -E \"^  = |Draft verdict|^T\\* |cost_coord   |fresh, 1 piece|the stage\"; }; run --T 45 --O 1500 --To 4 --M 0; run --T 45 --O 752 --To 8 --M 0; run --T 45 --O 752 --To 30 --M 0; run --T 45 --O 752 --To 40 --M 0; run --T 23 --O 752 --To 4 --M 0; run --T 59 --O 752 --To 4 --M 0; run --T 90 --O 752 --To 4 --M 0; run --T 45 --O 1234 --To 4 --M 0; run --T 45 --O 383 --To 4 --M 0; run --T 45 --O 752 --To 4 --M 1; run --T 45 --O 752 --To 0 --M 0; run --T 45 --O 1052 --To 4 --M 0",
+        "description": "Run calculator with adverse input values"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 24,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 9750,
+  "type": "result",
+  "duration_ms": 617412,
+  "uuid": "9de51ca2-f5e1-4daa-9da1-6038cd656103",
+  "ttft_stream_ms": 8619,
+  "time_to_request_ms": 6144,
+  "time_to_request_phases_ms": {
+    "other": 21,
+    "system_prompt": 2956,
+    "resume_other": 2,
+    "process_user_input": 8,
+    "input_attachments": 25,
+    "input_hooks": 9,
+    "conversation_append": 1,
+    "tool_pool_refresh": 9,
+    "system_prompt_rebuild": 2,
+    "init_message": 299,
+    "init_frame_send": 4,
+    "engine_pickup": 2,
+    "loop_entry": 11,
+    "message_prep": 3,
+    "model_config_wait": 2246,
+    "autocompact": 6,
+    "request_announcements": 19,
+    "query_setup": 7,
+    "model_gates": 2,
+    "tool_schema_build": 24,
+    "message_normalization": 8,
+    "client_creation": 456,
+    "request_build": 24
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 1097,
+  "time_to_request_cpu_ms": 2407,
+  "time_to_request_major_faults": 22073,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 47,
+    "major_faults": 391,
+    "setup_ms": 1,
+    "prompt_producers_ms": 1,
+    "ambient_start_ms": 11,
+    "ambient_wait_ms": 3,
+    "render_ms": 5,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 8620,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

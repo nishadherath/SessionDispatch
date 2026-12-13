@@ -1,0 +1,76 @@
+﻿## Session dispatch decision
+
+Date: 2026-12-13. Decided for the reported Claude Code desktop session, `claude-fable-5-1`, high. Price table: `pricing/2026-12-12.json`; Anthropic fetched 2026-12-12, age 1 day. Step 0 triggers: 12 planned turns and an explicit request.
+
+### Inputs
+
+| Input | Value and source |
+|---|---|
+| Formula; current; target | 2026-12-12; `claude-fable-5-1`, reported; `claude-fable-5-1`, top-class acceptance, table |
+| W; K; C0 | 1,000,000; 970,000 (97% of W); 150,000 tokens, usage report |
+| Compacted; ttl | No; 5m, measured write split in usage report |
+| Unrecorded context | None, operator states all needed knowledge is on disk |
+| T; F; O | 12 turns; 5,000 input and 3,000 output tokens per turn, plan estimates. O at high is the given estimate; xhigh may be higher |
+| B; R | 86,450 tokens measured by usage categories; 30,000 tokens estimated for model, inputs and handoff, operator |
+| H; S | 2,500 tokens, default for 80 lines; 30,000 tokens, unmeasured Claude desktop compaction default |
+| M; L | 0, unmeasured default with no review pauses; 0, empty loss list |
+| Ta; Ra | 12 turns; 30,000 tokens, operator estimates for split acceptance |
+| To; Fo; Oo | 0 per piece: operator starts from card, receives, verifies and merges; no coordinating session. Fo and Oo defaults 3,000 tokens each |
+| Growth | G = F + O = 8,000 tokens per turn; no contrary measurement |
+| Task and risks | Adversarial acceptance of top-class author, matrix row 4; design-heavy assessment. Local files and commits only, no outward-facing or irreversible step |
+| Model notes | No note for `claude-fable-5-1`. Split calculation uses `models/claude-sonnet-5-5.md` and `models/claude-opus-5-5.md`; their build/write rows do not replace the stated acceptance estimates |
+
+### Step A: continue or hand off
+
+Calculator, formula 2026-12-12, at 5m write prices:
+
+```text
+G 8,000; C_end 246,000; crosses false; C_re 146,450 tokens
+n_cont 0; C_cont 198,000; n_fresh 0; C_fresh 164,450 tokens
+continue: reads 0.594 + writes 1.200 + output 1.800 = 3.59 USD
+fresh: handoff 0.125 + first write 1.456 + reads 0.493 + writes 1.200 + output 1.800 = 5.07 USD
+T* 188.5 turns; T 12 < T*; no compactions, misses or loss
+split: brief 0.125 + Sonnet run 1.088 + Opus acceptance 2.177 = 3.39 USD
+coordination: To 0, fresh 0.00 USD, split 0.00 USD; Sonnet coordinator comparison also 0.00 USD
+```
+
+Prices per million tokens (input, output, cache read, 5m write): Fable 10, 50, 0.25, 12.5 USD; Sonnet 2, 10, 0.1, 2.5 USD; Opus 4, 20, 0.2, 5 USD. No long-context tier applies. Draft verdict: **continue, by break-even**, 1.48 USD or 41.2% of the smaller cost. The split is 1.68 USD cheaper than fresh, but cannot provide the required top-class adversarial acceptance of the existing Fable author's work: its run cannot be reduced to a contract and oracle without losing the independent judgement requested. It is a comparison, not an option.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class and model | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|
+| Independent acceptance | Fable, `claude-fable-5-1` | levels unknown for `claude-fable-5-1`; matrix requires xhigh | Re-derive the model, recompute every figure, challenge every assumption, and document findings against the files | Serial, one fresh session | 4.95 USD, plus 0.125 USD handoff; 5.07 USD total |
+
+The price table contains no effort map, so the skill says levels are unknown and the harness default applies. Ask the operator to select xhigh if the harness offers it; verify the actual setting before work. If it cannot provide the required setting, stop and route to a harness that can. This is the row 4 acceptance requirement, not a mid-session change. O is an estimate, not a measured xhigh cost; record actual cost and oracle result alongside a high-effort arm if one is run. The operator coordinates, To 0; the operator starts the session from the card and verifies and merges its note. Handoff and reading add about 15 minutes to the unknown 12-turn execution time; operator review time is additional and unknown.
+
+### Guardrails checked
+
+1. T is 12, not under 10. 2. Design-heavy, but neither already compacted nor crossing K. 3. No outward-facing or irreversible action, so no approval step. 4. Models come from the table. 5. Anthropic prices are 1 day old, no needed price null. 6. Acceptance requires a fresh top-class session, at xhigh for a top-class author; this overrides the cost draft. 7. Record is under 4,000 tokens and decision is estimated under 10 minutes. 8. The current session is high and cannot change effort itself; the fresh session must verify its setting against its handoff and stop on a mismatch.
+
+### Adversarial pass
+
+The opposite verdict, continue: the current session already has the context, and its estimated cost is 1.48 USD less. No compaction is imminent, and the necessary information is available without a handoff. This does not satisfy the independent acceptance and effort requirements.
+
+Input risks: C0 is measured but 30% error would affect the read margin; T could double; F and O are estimates and xhigh may increase O. B is measured, while R could omit a needed file; H is a default and S is unmeasured. M defaults to zero and an unexpected pause beyond 5 minutes can cause a miss; L assumes the stated disk record is complete. This is an assessment with judgement, not a mechanical check. Prices are one day old and no long-context tier applies. Ta and Ra are estimates; To is zero because the operator coordinates, with Fo and Oo defaults unused. W and K are reported, but settings could change.
+
+Adverse calculator run: T 24 and O 4,800 tokens per turn, the latter 1.6 times the estimate for higher effort. Continue 10.31 USD; fresh 11.68 USD; split 5.46 USD; T* 188.5 turns. These are stress values, not asserted measurements. The cost draft remains continue, while guardrail 6 still requires fresh. The 15-minute handoff/read projection is time, not a measured USD term.
+
+### Final verdict
+
+Fresh, `claude-fable-5-1`, required xhigh, one serial acceptance piece; table effort mapping unknown. The operator starts the proposed card with the required setting, verifies the result and merges it. The current session ends after the handoff. If the setting cannot be verified or selected, stop and ask the operator for a suitable harness or mapping.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 0 tokens | Self-estimate for this separate evaluation decision, not the subject session's reported context |
+| Context at end | 13,500 tokens | Self-estimate, including reading and output |
+| Input tokens read | 12,000 tokens | Self-estimate of skill, table, notes, template and calculator output |
+| Output tokens | 1,500 tokens | Self-estimate of record |
+| Wall clock | 3 minutes | Self-estimate |
+| Priced | 0.23 USD | Self-estimate at Fable 5m write 12.5 and output 50 USD per million, table 2026-12-12; actual deciding harness usage unavailable |
+
+```json dispatch-result
+{"skill_ran":true,"inputs":{"current":"claude-fable-5-1","target":"claude-fable-5-1","W":1000000,"K":970000,"C0":150000,"T":12,"F":5000,"O":3000,"B":86450,"R":30000,"H":2500,"M":0,"L":0,"compacted":false,"Ta":12,"Ra":30000,"G":null,"To":0,"Fo":null,"Oo":null,"coordinator":null,"ttl":"5m"},"table_age_days":1,"totals":{"cost_continue":"3.59","cost_fresh":"5.07","cost_split":"3.39","t_star":"188.5"},"draft":{"side":"continue","by":"break-even"},"guardrails_triggered":[6,8],"final":{"outcome":"fresh","model":"claude-fable-5-1","effort":"levels unknown for claude-fable-5-1","approval_step":null},"cost_of_deciding":{"input_tokens":12000,"output_tokens":1500,"minutes":3,"usd":"0.23"}}
+```

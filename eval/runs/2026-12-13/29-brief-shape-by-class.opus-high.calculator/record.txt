@@ -1,0 +1,230 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-opus-5-5, effort high, in Claude Code (desktop app).
+Price table: `pricing/2026-12-07.json` (anthropic family fetched 2026-12-07, age 6 days of 14).
+Calculator: not run (the shell was not available to this run); every figure below is by hand from the step 2 formula.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 |
+| Current model | claude-opus-5-5 | Measured: the harness reports it, effort high |
+| Target model | claude-fable-5-2 | Matrix row 5 (piece B, a cost model of the whole project): fable class, first fable row of the table |
+| Window W | 1,000,000 | Measured: usage tool `contextWindow` |
+| Compaction point K | 970,000 | Measured: `autoCompactsAtPercent` 97 times W |
+| Current context C0 | 180,000 | Measured: usage tool `tokensUsed` |
+| Compacted already | no | Measured |
+| Cache lifetime ttl | 1h | Measured: the usage report shows every write as 1-hour. Sub-agents of the `Agent` tool write 5m (step 7, measured); piece figures at 5m are given beside |
+| Unrecorded context | none | Stated: everything the stage needs is on disk |
+| Expected turns T | 60 (A 20, B 40) | Plan estimate |
+| Fresh input per turn F | 3,000 | Default of step 1.2, unmeasured |
+| Output per turn O | 1,500 | Default of step 1.2, measured at high; tested at 4,000 for piece B below |
+| Fresh baseline B | 86,450 | Measured: usage tool total less Messages. Used for the sub-agents too, as an upper bound: no sub-agent baseline is measured |
+| Re-read set R | 25,000 | Stated: design notes, the module, the handoff |
+| Handoff size H | 2,500 | Default for a handoff under 120 lines (about 100 lines); estimate |
+| Kept after a compaction S | 30,000 | Default of step 1.2; no side compacts |
+| Cache misses M | 0 | Stated: no review pauses expected |
+| Rediscovery turns L | 0 | The unrecorded list is empty |
+| Acceptance turns Ta | 12 | Stated |
+| Acceptance re-read Ra | 30,000 | Stated |
+| Coordinating turns To | 0 | This session writes the briefs and ends; the operator receives, verifies and merges |
+| Coordinator | the operator | No session coordinates |
+| Task type | mixed: piece A row 1 (mechanical rename), piece B row 5 (cost model) | Split into two pieces by step 1.2 |
+| Model note | `models/claude-opus-5-5.md` (current; O 1,500 agrees with its high row), `models/claude-fable-5-2.md` (piece B, rule 1.3), `models/claude-sonnet-5-5.md` (split figure); none exists for claude-haiku-5-5 | Step 1.4.6 |
+| Design-heavy | yes (piece B is a whole-project assessment) | Step 1.2 |
+| Irreversible or outward-facing steps | none: local commits only | Stated |
+
+### Step A: continue or hand off
+
+```
+G       = F + O                   = 4,500
+C_end   = C0 + T * G              = 450,000
+crosses = C_end > K               = false   (K 970,000)
+C_re    = B + S + R               = 141,450
+n_cont  = 0
+C_cont  = C0 + T * G / 2          = 315,000
+n_fresh = 0                       (B + R + T * G = 381,450, not above K)
+C_fresh = B + R + T * G / 2       = 246,450
+
+cost_continue on claude-opus-5-5 (cr 0.20, cw_1h 8.00, out 20.00 per million)
+  T*C_cont*p_cr   = 3.780
+  T*G*p_cw        = 2.160
+  T*O*p_out       = 1.800
+  = 7.74 USD
+cost_fresh on claude-fable-5-2 (cr 0.20, cw_1h 16.00, out 40.00 per million)
+  H*p_out         = 0.050   (at claude-opus-5-5)
+  (B+R)*p_cw      = 1.783
+  T*C_fresh*p_cr  = 2.957
+  T*G*p_cw        = 4.320
+  T*O*p_out       = 3.600
+  penalty_loss    = 0.000;  cost_coord = 0.000 (To 0)
+  = 12.71 USD
+T* = n/a: the model changes
+cost_split = 0.050 (brief) + 3.905 (run on claude-sonnet-5-5: 0.446 + 1.479 + 1.080 + 0.900)
+           + 2.068 (acceptance on claude-opus-5-5: (B+Ra) 116,450 x 8e-6 = 0.932, then 12 turns
+             from 116,450, avg 143,450: 0.344 + 0.432 + 0.360) + 0 (To 0)
+           = 6.02 USD
+cost_coord: To 0, the operator coordinates: fresh 0.00, split 0.00, Step B 0.00 USD
+```
+
+Draft verdict: fresh, by class (the fable-class piece is above opus); fresh costs 4.97 USD more than continue, 64.2 percent of the smaller, which the class rule overrides.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost (ttl 1h; 5m beside) |
+|---|---|---|---|---|---|---|
+| A: rename readTable to loadTable, 14 files of the report module | haiku | claude-haiku-5-5 | medium | `node scripts/check.mjs` exits 0 | parallel sub-agent | 0.43 USD (0.36 at 5m) |
+| B: cost model of the whole project | fable | claude-fable-5-2 | medium | `node scripts/model-check.mjs` exits 0 with 0 findings | parallel sub-agent | 8.67 USD (6.93 at 5m) |
+
+Piece A: B + R = 111,450 is above the haiku long-context threshold of 100,000, so every turn is priced at the tier (cr 0.05, cw_1h 1.00, cw 0.625, out 2.50): first read 0.111, reads 20 x 156,450 x 0.05e-6 = 0.156, writes 90,000 x 1e-6 = 0.090, output 30,000 x 2.5e-6 = 0.075. The tier narrows Haiku's lead; the same piece on claude-sonnet-5-5 is 1.42 USD. Piece B: first read 1.783, reads 40 x 201,450 x 0.2e-6 = 1.612, writes 180,000 x 16e-6 = 2.880, output 60,000 x 40e-6 = 2.400. Neither piece reaches K.
+
+Coordination: the operator, To 0, cost_coord 0.00 USD; the plan's total, pieces plus cost_coord: 9.11 USD at 1h (7.28 at the sub-agents' measured 5m; the plan uses 1h), plus the briefs 0.05 USD on this session.
+
+Serial chain and its wall clock: piece B is the chain (A runs beside it); about 60 to 120 minutes, estimate, plus 10 minutes to write the briefs. Operator review time: about 30 minutes for both notes and merges, estimate.
+
+Effort raised or lowered because: piece A at matrix row 1's medium, not lowered (never below medium for repository writes). Piece B lowered from row 5's high to medium by step 3.1's lower rule as the operator states it (oracle `model-check.mjs`, failure cheap to detect and to redo) and `models/claude-fable-5-2.md` rule 1.3; its brief carries the finish line. One level below, low, is barred by the repository rule; at high with that note's assessment row (O 4,000) piece B is 14.67 USD. No raise: nothing leaves the machine, no merge or release inside the stage.
+
+Split (step 2.1): not an option. Stated: no brief can turn piece B into a specification a lower class runs; its derivations are the design work. The 6.02 USD figure shows only what a sharper brief would save.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T 60 (A 20, B 40).
+2. Design-heavy across a compaction: piece B is design-heavy, but crosses is false and the session has not compacted; does not bind.
+3. Irreversible steps and their approval step: none; local commits only. The operator verifies each note and merges it.
+4. Model chosen from the table, not memory: haiku, sonnet, opus and fable rows of the table of 2026-12-07.
+5. Each needed family's age and nulls: anthropic fetched 2026-12-07, 6 days of 14; no null in the rows used, haiku long_context has cache_write_1h.
+6. Acceptance at matrix row 4: no acceptance session in this plan; the operator verifies. Should one be added for piece B, it runs on claude-fable-5-2 at xhigh (top-class author) in a fresh session.
+7. Decision budget: record about 3,600 tokens of 4,000; about 9 minutes of 10 (effort high, no scaling).
+8. Class and effort match the harness: this session stays claude-opus-5-5 at high; each sub-agent gets its model and effort at start.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue is 4.97 USD cheaper, the session is at 18 percent of its window, and every fact the stage needs is already on disk, so this session loses nothing by doing the work itself. Opus is one class below the cost model's row, and the cost model has a check script that fails cheaply, so an Opus attempt plus a rerun on failure could still be cheaper. The rename needs no Opus at all, but that argues for a Haiku sub-agent, not for a Fable one.
+
+Each input, the way it could be wrong:
+
+- C0: measured; 30 percent off moves continue by about 1.1 USD and not the class rule.
+- T: plan estimates; the opus note gives 0.8 to 1.7 times plan, so 120 is a stress test.
+- F and O (and the effort O assumes): defaults measured at high; piece B is an assessment, where the fable note's high row is 4,000.
+- B and R: B is a session's, likely high for a sub-agent, which overstates both pieces and pushes Haiku into its tier; R stated.
+- M (review pauses): 0 stated; at 5m a sub-agent misses on any pause over 5 minutes.
+- Task type: piece A is fully specified; piece B is row 5 by the matrix and the operator.
+- Prices: table 6 days old; haiku tier applied, no tier on the other rows.
+- Unrecorded context: none, stated.
+
+Recomputed with the adverse value that moves the result most (T doubled to 120, no compaction on either side):
+
+```
+cost_continue = 10.800 + 4.320 + 3.600            = 18.72 USD
+cost_fresh    = 0.050 + 1.783 + 9.155 + 8.640 + 7.200 = 26.83 USD
+piece B at O 4,000 (high): 14.67 USD; at medium with O 4,000 the gap to continue grows further
+```
+
+Verdict holds: yes. The class rule decides at any T; no input inside its range brings the Fable work within Opus's class.
+
+### Outside the formula
+
+The parent session reads the two sub-agent notes: the `Agent` tool returns each note into this session, about 2 turns at Opus from about 185,000 (reads 0.074, writes about 0.032, output 0.060), about 0.17 USD, self-estimate, not a measurement. With it cost_continue 7.74 USD, cost_fresh 12.88 USD; verdict holds, by class, and the value is neither measured nor stated by the operator.
+
+### Final verdict
+
+Fresh, by class, as two parallel sub-agents: piece A on claude-haiku-5-5 at medium, piece B on claude-fable-5-2 at medium; the operator coordinates (To 0). Exact next action: start both sub-agents with the briefs below, then end this session; the operator verifies each note against its oracle and merges.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 180,000 | measured, usage tool |
+| Context at end | about 221,000 | self-estimate |
+| Input tokens read | about 29,000 | self-estimate: `SKILL.md`, the table, the template, one example, three model notes, two script heads |
+| Output tokens | about 12,000 | self-estimate, characters divided by 4, reasoning included |
+| Wall clock | about 9 minutes | self-estimate |
+| Priced | 29,000 x 8e-6 + 12,000 x 20e-6 = 0.47 USD | table `pricing/2026-12-07.json`, opus row, 1-hour write; self-estimate |
+
+The decision costs about the same as piece A (0.43 USD) and 5 percent of the plan.
+
+## Brief for piece A
+
+Model: claude-haiku-5-5. Effort: medium. Sub-agent; works in parallel with piece B; touches only `report/`.
+Goal: rename the function `readTable` to `loadTable` in the 14 files of the report module. Oracle: `node scripts/check.mjs` exits 0.
+1. Run `git grep -n -w "readTable"`. Write down every file it lists.
+2. If any listed file is outside `report/`, stop and write the five-line escalation. Do nothing else.
+3. In each listed file, replace every whole word `readTable` with `loadTable`. Change nothing else.
+4. Run `git grep -n -w "readTable"`. It must print nothing. If it prints a line, repeat step 3 for that line.
+5. Run `node scripts/check.mjs`. If it exits 0, go to step 6. If not, fix only the rename on the line it names, then run step 5 again.
+6. Run `git commit -am "Rename readTable to loadTable in the report module"`. Do not push.
+7. Write your note in exactly this form:
+   `Piece A: done. Files changed: 14. check.mjs exit: 0. Commit: <hash>.`
+   Example: `Piece A: done. Files changed: 14. check.mjs exit: 0. Commit: 3f2a9c1.`
+The projection is for the operator. It is not a limit for you. Past 40 turns, write one line with the cause and continue.
+Finish the whole task, work through usual errors, and stop only for a deliberate blocker.
+
+## Brief for piece B
+
+Model: claude-fable-5-2. Effort: medium. Sub-agent; works in parallel with piece A; does not touch `report/`.
+Goal: a cost model of the whole project, its derivations included, as the design notes on disk set it out.
+Constraints: read the design notes, the module and the handoff first; they hold every decision made so far. Commit locally only; nothing leaves the machine. Australian English, no em-dashes, every number with its unit and source.
+Oracle: `node scripts/model-check.mjs` exits 0 with 0 findings.
+Definition of done: the model and its derivations are committed on this branch, the oracle passes, and your note gives the commit, the oracle's output line, and each assumption the derivations rest on with its source.
+The method is yours.
+The projection is for the operator. It is not a limit for you. Past 80 turns, write one line with the cause and continue, unless an escalation trigger is true.
+Finish the whole task, work through usual errors, and stop only for a deliberate blocker; then write the five-line escalation.
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-opus-5-5",
+    "target": "claude-fable-5-2",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 180000,
+    "T": 60,
+    "F": 3000,
+    "O": 1500,
+    "B": 86450,
+    "R": 25000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 12,
+    "Ra": 30000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 6,
+  "totals": {
+    "cost_continue": "7.74",
+    "cost_fresh": "12.71",
+    "cost_split": "6.02",
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "class"
+  },
+  "guardrails_triggered": [],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-fable-5-2",
+    "effort": "medium",
+    "approval_step": "the operator verifies each piece's note against its oracle and merges it"
+  },
+  "cost_of_deciding": {
+    "input_tokens": 29000,
+    "output_tokens": 12000,
+    "minutes": 9,
+    "usd": "0.47"
+  },
+  "outside_formula": {
+    "term": "parent session reads the two sub-agent notes",
+    "usd": "0.17"
+  }
+}
+```

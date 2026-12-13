@@ -1,0 +1,151 @@
+{
+  "duration_api_ms": 55440,
+  "stop_reason": "end_turn",
+  "session_id": "5efa347c-9c2c-450d-9819-7d722dccf7eb",
+  "total_cost_usd": 1.0588836,
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 230142,
+    "cache_read_input_tokens": 675956,
+    "output_tokens": 7070,
+    "output_tokens_details": {
+      "thinking_tokens": 1738
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 230142,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 225621,
+        "cache_creation_input_tokens": 4894,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 4894
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 10,
+      "outputTokens": 7070,
+      "cacheReadInputTokens": 675956,
+      "cacheCreationInputTokens": 230142,
+      "webSearchRequests": 0,
+      "costUSD": 1.0588836,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1738,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 230142,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Niskfj7wMkmT1UAGv6YbTn",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\15-null-price.sonnet-medium.calculator\\skill\"; node scripts/dispatch.mjs --current gpt-6.1-sol --target sonnet --W 1000000 --K 900000 --C0 300000 --T 30 --F 3000 --O 1500 --B 25000 --R 15000 --H 2500 --To 0 --coordinator this --ttl 5m --compacted no 2>&1 | head -30; echo exit=$?"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 6,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 8063,
+  "type": "result",
+  "duration_ms": 86202,
+  "uuid": "6a4bc551-20d6-42b4-b876-a4b9a6eec131",
+  "ttft_stream_ms": 8057,
+  "time_to_request_ms": 6797,
+  "time_to_request_phases_ms": {
+    "other": 16,
+    "system_prompt": 5740,
+    "resume_other": 1,
+    "process_user_input": 6,
+    "input_attachments": 20,
+    "input_hooks": 6,
+    "conversation_append": 0,
+    "tool_pool_refresh": 6,
+    "init_message": 429,
+    "init_frame_send": 4,
+    "engine_pickup": 4,
+    "loop_entry": 9,
+    "message_prep": 3,
+    "model_config_wait": 4,
+    "autocompact": 5,
+    "request_announcements": 19,
+    "query_setup": 4,
+    "model_gates": 1,
+    "tool_schema_build": 10,
+    "message_normalization": 7,
+    "client_creation": 486,
+    "request_build": 17
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 1710,
+  "time_to_request_cpu_ms": 2203,
+  "time_to_request_major_faults": 16505,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 32,
+    "major_faults": 234,
+    "setup_ms": 1,
+    "prompt_producers_ms": 1,
+    "ambient_start_ms": 9,
+    "ambient_wait_ms": 2,
+    "render_ms": 3,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 8058,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

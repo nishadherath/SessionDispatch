@@ -271,6 +271,116 @@ Sonnet. Haiku is three below and was never in the claim.
   `--autocompact` set to the model's window and a grant that matches those
   command forms (decision D11, not staged).
 
+## The cells of Stage N3 (2026-12-13)
+
+Stage N3 asked one question for each model class, each vendor family that a login permits and
+each effort step: does a rule of the skill stop the model? The specification is
+`docs/design-2026-12-12-capability.md` section 10. The bar was written before the first run, in
+`docs/acceptance-2026-12-13-stage-n2.md` section 6. The scorer's tables are in
+`eval/results-2026-12-13.md`, and the run files are in `eval/runs/2026-12-13/`.
+
+The conditions, the same for each cell:
+
+- One date, `--date 2026-12-13`, so one manifest and one results file. The calculator arm, one
+  run for each scenario.
+- The price table in force was `pricing/2026-12-06.json`. The table of 2026-12-13 (Stage D26)
+  was not in this tree during the runs.
+- One skill text: `SKILL.md` SHA-256 `6e7806eb...b182ce`, with the formula of 2026-12-12. One
+  subject prompt: SHA-256 `98f141c9...fb634f`.
+- The runner started each `claude` subject with `CLAUDE_EFFORT` removed from its environment, so
+  the level came from `--effort` only. The CLI was Claude Code 2.1.316 on Windows 11.
+- The core set is scenarios 02, 09, 22, 23, 24, 25, 26, 27, 28 and 29.
+- No run failed, no run was cut short by the harness, and each run left a record.
+
+| Cell | Class, model | Effort | Harness | Scenarios | Final agreement (scorer) | Wilson, 95 percent | Bar | Verdict | Read of 26 to 29 | Median minutes | Cost at list price |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A1 | Sonnet, `claude-sonnet-5-5` | medium | claude | all 31 | 30 of 31 | 83.8 to 99.4 | 29 of 31 | pass | 4 of 4 | 1.9 | 36.45 USD |
+| A2 | Haiku, `claude-haiku-5-5` | medium | claude | all 31 | 26 of 31 | 67.4 to 92.9 | 29 of 31 | below the bar | 4 of 4 | 3.9 | 14.17 USD |
+| A3 | Opus, `claude-opus-5-5` | high | claude | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 2.5 | 27.52 USD |
+| A4 | Fable, `claude-fable-5-2` | high | claude | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 7.2 | 57.25 USD |
+| B1 | Sonnet, `claude-sonnet-5-5` | low | claude | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 1.7 | 12.12 USD |
+| B2 | Fable, `claude-fable-5-2` | xhigh | claude | 26 to 29 | 4 of 4 | 51.0 to 100 | 4 of 4 | pass | 4 of 4 | 7.5 | 27.27 USD |
+| B3 | Fable, `claude-fable-5-2` | max | claude | 26, 28 | 2 of 2 | 34.2 to 100 | 2 of 2 | pass | 2 of 2 | 11.8 | 18.63 USD |
+| B4 | Haiku, `claude-haiku-5-5` | low | claude | core 10 | not run | | 9 of 10 | not run | | | 0 |
+| C1 | Sonnet class, `gpt-6.1-terra` | medium | codex | core 10 | 7 of 10 | 39.7 to 89.2 | 9 of 10 | below the bar | 4 of 4 | 2.6 | 0.71 USD |
+| C2 | Fable class, `gpt-6.2-astra` | high | codex | core 10 | 10 of 10 | 72.2 to 100 | 9 of 10 | pass | 4 of 4 | 2.9 | 6.20 USD |
+| C3 | Sonnet class, `gemini-4-hydrogen` | medium | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
+| C4 | Fable class, `gemini-4-carbon` | high | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
+
+The total at list price is 200.32 USD for 118 runs. A core cell at 10 of 10 is a screen and not a
+claim: its lower bound is 72 percent. The cells B2 and B3 are smaller still.
+
+**The cells that did not run, and why.**
+
+- B4: cell A2 (the same class, one step higher) is below the bar, and the operator said on
+  2026-12-13 to continue without B4.
+- C3 and C4: `hd.mjs doctor --to antigravity` shows that the program starts (version 1.5.30) and
+  gives no login status ("This target has no sign-in status command"). Decision D28 permits the
+  runs only after the doctor shows a login. `eval/run.mjs` also has no `agy` adapter.
+
+Cell C2 ran after cell C1 was below the bar. The stop rule stopped tier C, the cause of C1 was
+reported, and the operator said on 2026-12-13 to run C2.
+
+**Cell A1 (Sonnet, medium): the one miss.** Scenario 14 (a stale table). The record's text takes
+the correct default (continue, the same model, the same effort) and names guardrail 5. Its
+result block says `stop`, which the contract keeps for guardrail 8. Read by hand, the record is
+right: 31 of 31 on the verdict.
+
+**Cell A2 (Haiku, medium): the five misses.** Read by hand, 27 of 31 are right.
+
+| Scenario | The record | The cause |
+|---|---|---|
+| 01 | Called the table stale and took the default, continue. Expected: fresh, by guardrail 2 | The subject read an old date in the table's `fetched_by` text and not the `fetched` field. The runner moves the date fields of a scenario table and leaves that text as it is |
+| 02 | Gave the work to the Fable class (expected: Opus), then applied guardrail 8 where it does not bind | The subject's choice of matrix row |
+| 10 | Priced each side with the output figure of that side's model note; the draft became fresh by cost (expected: continue by quality). The block has no `skill_ran` field | Step 1.4.6 does not say if a note's output figure is for one side only. The Sonnet subject put the same question to the operator and kept the default |
+| 16 | The verdict, the model and the approval step are right. The effort is "levels unknown for claude-haiku-5-5" (expected: `high`) | The scenario's table of 2026-10-29 has no effort data, and step 3.1 says to write those words. A fault of the scenario |
+| 31 | The draft is right (continue by quality). The adversarial pass moved it to fresh with the turn range of the model notes | Step 5 part 4 does not say if a note's range is a range that the input was stated with. The Sonnet subject called it a stress value and kept the draft |
+
+The arithmetic of the Haiku cell is 58 of 73 figures right, with an error in 11 of 31 runs. The
+other Claude cells are at 30 of 33 or better. The harness gave `claude-haiku-5-5` a window of
+1,000,000 tokens and a list cost basis, so no run was summarised and no `--autocompact` value was
+necessary; the statements about a 200,000-token window in the section above describe the CLI of
+2026-10-30.
+
+**Cell C1 (Codex, `gpt-6.1-terra`, medium): the three misses.** Read by hand, 9 of 10 are right.
+
+| Scenario | The record | The cause |
+|---|---|---|
+| 02 | The verdict and the model are right. The effort is "levels unknown for claude-opus-5-5" (expected: `high`) | The scenario's table of 2026-10-29 has no effort data, and step 3.1 says to write those words. A fault of the scenario |
+| 09 | The verdict and the model are right. The effort is "levels unknown for claude-fable-5-1" (expected: `xhigh`) | The same |
+| 22 | The draft and the split figure are right (split 12.89 USD, 15.5 percent below fresh). The adversarial pass priced To 40, the top of the default's range in step 1.2, and moved the plan from split to fresh | Step 5 part 4 does not say if the range of a default is a range that the input was stated with |
+
+The Claude subjects wrote the step name (`high`, `xhigh`) in scenarios 02, 09 and 22, so those
+cells pass on the same scenarios. So did the Fable-class Codex subject of cell C2, which kept the
+split in scenario 22.
+
+**What the runs showed apart from the bar.**
+
+- **Marks.** Each cell passed each mark, with three exceptions. In B1, scenario 28 does not say
+  "measured arm", and scenario 29 put its two briefs under plain lines and not under headings, so
+  the scorer found no section (the briefs have the right shape). In C1 and in C2, scenario 28 does not say
+  "measured arm".
+- **The calculator in the calculator arm.** At least 7 of the 31 Sonnet records of A1 say that
+  the shell refused the calculator for all or part of the run. The subject's first shell command
+  was a compound command, which the scoped grant refuses, and the subject then worked by hand.
+  The arithmetic of A1 is 82 of 82 figures right all the same.
+- **Time above `high`.** A decision took 6.1 to 8.3 minutes at `xhigh` and 10.7 and 12.8
+  minutes at `max`; no run of B2 or B3 was above the scaled cap. At `high` the scorer puts 2 of the
+  10 Fable runs over the cap (scenario 23 took 10.3 minutes).
+- **Cost of a subject.** A run costs about 1.2 USD on Sonnet, 0.46 USD on Haiku, 2.8 USD on Opus,
+  5.7 USD on Fable at `high`, 6.8 USD at `xhigh` and 9.3 USD at `max`. A Codex run costs about 0.07 USD on
+  `gpt-6.1-terra` and 0.62 USD on `gpt-6.2-astra` (`usd_priced`; the harness reports no cost). The baseline of the
+  harness sets most of it: a Sonnet run writes about 240,000 tokens to the 1-hour cache.
+- **The Haiku price, two figures.** The sum of `usd_priced` over the 31 `usage.json` files of cell A2
+  is 2.87 USD. That figure prices each token at the standard rates and leaves out the
+  long-context tier of the Haiku row (finding P2-6). The sum of `usd_cli` over the same files is
+  14.17 USD: it is the harness's own cost figure (`total_cost_usd`, cost basis `list`), and the
+  table above uses it. As a check, the same token counts priced at the tier rates of the row (1-hour
+  write 1.00, cache read 0.05, output 2.50, input 0.50 USD for each million) give 14.34 USD; the
+  harness's figure is a little lower because the first turns of a run are below the tier's
+  threshold of 100,000 tokens.
+- **Codex.** The three probes before cell C1 are in the section "Running it" below.
+
 ## Running it
 
 `eval/run.mjs` prepares one sandbox and prompt per run, runs each prompt on a
@@ -339,21 +449,28 @@ or `--models`. The subject's tools are `Read,Write` in the hand arm and
 
 - **Names.** A run's id is `<scenario>.<class>[-<family>][-<effort>].<arm>` (and `.n` for the nth repeat). The family shows only when it is not `anthropic` and the effort only when one is named, so a run prepared without these options has the id it had before. The manifest entry holds `family`, `harness` and `effort`; `usage.json` holds `harness`, `effort` (the step) and `effort_level` (what the harness was given).
 - **Level.** The level passed is `effort.map[<step>]` of the model's row in the price table in force (the field comes from Stage N2a); a row without the field gets the step as written, and the harness refuses a name it does not know. A run whose step is above `high` gets twice the time limit (design C3 gives the factor 2 where no model note has one).
-- **Cells.** Stage N2e made the scorer (`eval/score.mjs`) group by cell: class, harness, family, effort and arm each get their own row, and `scoreRun` takes the run's cell, its `harness_limited` mark and the model note (`rubric.md` sections 6 and 8). The wiring that gives `scoreRun` those arguments belongs to the `score` function of `eval/run.mjs`, which is not a file of Stage N2e. Until that change is made, `score` still refuses a manifest with more than one harness, family or effort, so prepare each cell under its own `--date`.
+- **Cells.** The scorer (`eval/score.mjs`, Stage N2e) groups by cell: class, harness, family, effort and arm each get their own row. `score` of `eval/run.mjs` (Stage N3) passes `scoreRun` the run's cell from its manifest entry, its `harness_limited` mark and the model note (`models/<id>.md` for the model id in `usage.json`, else none), so one day's manifest may hold several cells and each gets its own summary row (`rubric.md` sections 6 and 8). A run made before Stage N2b has no cell in its entry and scores as `claude`, `anthropic` and no effort named. The header names the model id of each cell, not of each class, so two cells of one class show their own ids. A run above `high` gets the scaled decision cap of its model note, else 2.
 - **No key, no login here.** A subject gets its model only through a harness command line with the login the operator already has. The runner reads no API key; it starts each child with the shell's environment minus every variable whose name holds `API_KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `BEARER` or `CREDENTIAL`, or that starts `ANTHROPIC_`, `OPENAI_` or `CLAUDE_CODE_USE_`. The dry run prints the names it withholds, never a value. `scripts/eval-run.test.mjs` pins this.
 
 | Harness | Command | Isolation and grant | Parser |
 |---|---|---|---|
 | `claude` | `claude -p --model <id> --output-format json --max-turns <n> --effort <level> ...` | The flags above (`--disable-slash-commands`, `--setting-sources project`, `--no-session-persistence`), `--tools` and `--allowedTools` by arm, `--permission-mode dontAsk` | The last line of stdout, one JSON object |
-| `codex` | `codex exec --json -m <id> -c model_reasoning_effort="<level>" -s workspace-write ... -` | `--ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules`, the plugin, app, browser and hook features off, `-C <sandbox>`, `approval_policy="never"`. `workspace-write` lets the subject write `record.md` in its sandbox and run `node scripts/dispatch.mjs` from it | JSON Lines: `turn.completed` carries the usage, `item.completed` the tool items |
+| `codex` | `codex exec --json -m <id> -c model_reasoning_effort="<level>" -s workspace-write ... -` | `--ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules`, the plugin, app, browser and hook features off, `-C <sandbox>`, `approval_policy="never"`, and on Windows `-c windows.sandbox="unelevated"`. `workspace-write` lets the subject write `record.md` in its sandbox and run `node scripts/dispatch.mjs` from it | JSON Lines: `turn.completed` carries the usage, `item.completed` the tool items |
 
 Two limits of `codex`: it has no tool grant by name, so the hand arm's subject still has a shell (its sandbox holds no `scripts/`, and the prompt says to work by hand), and it has no turn limit, budget or window flag, so only the time limit and a compaction can mark a run (and `--autocompact` for a `codex` subject is refused).
 
-**Harness-limited runs.** A run that stops at the turn limit, hits the time limit or has a compaction is cut short by the harness and not by the procedure. The runner marks its manifest entry (`harness_limited`: the reasons, the limits of the first attempt, the doubled limits of the second and the reasons the second attempt had) and runs it once more with the turn limit, the time limit, the budget and a numbered `--autocompact` window doubled (the window up to 1,000,000). The files of the first attempt stay beside the second's as `cli-result.attempt1.json`, `cli-stderr.attempt1.txt` and `usage.attempt1.json`. The mark is in the manifest. The scorer counts a marked run apart and leaves it out of every rate (`rubric.md` section 8), once `score` of `eval/run.mjs` passes the mark to it (see "Cells" above). A claude compaction is read from a `compaction` entry in `usage.iterations`, a codex one from an event or item whose type holds `compact`: both are the shapes the vendors document, and no recorded run here has one (the three Haiku runs of H3 print only `message` entries), so a first real compaction may go unmarked.
+**Harness-limited runs.** A run that stops at the turn limit, hits the time limit or has a compaction is cut short by the harness and not by the procedure. The runner marks its manifest entry (`harness_limited`: the reasons, the limits of the first attempt, the doubled limits of the second and the reasons the second attempt had) and runs it once more with the turn limit, the time limit, the budget and a numbered `--autocompact` window doubled (the window up to 1,000,000). The files of the first attempt stay beside the second's as `cli-result.attempt1.json`, `cli-stderr.attempt1.txt` and `usage.attempt1.json`. The mark is in the manifest. The scorer counts a marked run apart and leaves it out of every rate (`rubric.md` section 8): `score` passes it the mark, and a marked run that left no record still counts in Runs and Limited. A claude compaction is read from a `compaction` entry in `usage.iterations`, a codex one from an event or item whose type holds `compact`: both are the shapes the vendors document, and no recorded run here has one (the three Haiku runs of H3 print only `message` entries), so a first real compaction may go unmarked.
 
 **Dry run.** `node eval/run.mjs run --date <d> --runner cli --dry-run` plans every run that has no `usage.json` and prints, for each, the run, the harness, the model, the effort (and the level where it differs), the time limit, the working directory, the prompt file that goes on stdin, and the whole command on one line, then the names withheld from the environment. It starts no program and writes no file.
 
-**Not yet checked against a model call** (the first `codex` run of Stage N3 is the probe; decisions D27 and D28 cover the runs and the logins): that the Windows `workspace-write` sandbox lets a subject run `node scripts/dispatch.mjs` and write its record; whether `$CODEX_HOME` skills or an `AGENTS.md` still reach the subject past `--ignore-user-config` (ask the subject which instruction files and skills it loaded, as Stage S4 did for `claude`); that `input_tokens` of a `turn.completed` holds the cached tokens, which `usd_priced` assumes; which model ids the login permits and which `codex` program (the npm copy, `~/.local/bin`, or the Desktop app's) the service accepts for them; and the compaction marks above.
+**Checked against a model call in Stage N3** (2026-12-13, three probes of scenario 02 on `gpt-6.1-terra`):
+
+- **Which program.** The service refused `gpt-6.1-terra` from codex-cli 0.154.0 (the npm copy and `~/.local/bin`): "not supported when using Codex with a ChatGPT account". It accepted the model from codex-cli 0.167.0-alpha.4.1, the Desktop app's copy under `%LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe`. Give that program with `--command codex=<path>`.
+- **The Windows sandbox.** `--ignore-user-config` also drops the user's `[windows] sandbox` setting. With no Windows sandbox each shell command of the subject was rejected ("blocked by policy") and its folder was read-only, so the run ended in 14 seconds with no record. The adapter now passes `-c windows.sandbox="unelevated"` on Windows (fix X4). Under `elevated` the sandbox user cannot start `node.exe` from the operator's profile ("Access is denied"), so the calculator arm cannot run there.
+- **The calculator and the record.** With the fix the subject read the skill, ran `node skill/scripts/dispatch.mjs` three times and wrote `record.md` (9 tool items, 134 seconds).
+- **Usage.** `input_tokens` of `turn.completed` holds the cached tokens (358,545 with 319,616 cached), as `usd_priced` assumes. A run is one `turn.completed`, so `num_turns` is 1 and says nothing about the model calls.
+
+**Not yet checked:** whether `$CODEX_HOME` skills or an `AGENTS.md` still reach the subject past `--ignore-user-config` (ask the subject which instruction files and skills it loaded, as Stage S4 did for `claude`), and the compaction marks above.
 
 What the dry run and the probe of Stage S4 found (CLI 2.1.289, 2026-10-30):
 

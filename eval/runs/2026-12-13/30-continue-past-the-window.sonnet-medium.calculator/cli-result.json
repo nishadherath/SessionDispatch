@@ -1,0 +1,159 @@
+{
+  "duration_api_ms": 101330,
+  "stop_reason": "end_turn",
+  "session_id": "14a3ae51-89ec-4a02-b1e2-bba3c0fdf041",
+  "total_cost_usd": 1.2594664000000002,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 230113,
+    "cache_read_input_tokens": 2075104,
+    "output_tokens": 13146,
+    "output_tokens_details": {
+      "thinking_tokens": 5082
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 230113,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 234677,
+        "cache_creation_input_tokens": 8880,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 8880
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 22,
+      "outputTokens": 13146,
+      "cacheReadInputTokens": 2075104,
+      "cacheCreationInputTokens": 230113,
+      "webSearchRequests": 0,
+      "costUSD": 1.2594664000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 5082,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 230113,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Dyyx5PwSXebBjNP1bH7nxm",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\30-continue-past-the-window.sonnet-medium.calculator\\skill\"; node -e '\nconst t=JSON.parse(require(\"fs\").readFileSync(\"pricing/2026-12-07.json\"));\nconsole.log(Object.keys(t));\nfor(const k of Object.keys(t)){ if(k!==\"notes\") console.log(k, JSON.stringify(t[k]).slice(0,1500)); }\n' | head -80"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01YKkpgWs4iuiMm5Knaiuz3F",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\30-continue-past-the-window.sonnet-medium.calculator\\skill\"; for T in 40 104 19; do echo \"=== T=$T\"; node scripts/dispatch.mjs --current claude-sonnet-5-5 --target sonnet --W 400000 --K 368000 --C0 157349 --T $T --F 6500 --O 4000 --B 88413 --R 64000 --H 5000 --To 0 --coordinator this --ttl 1h --compacted no --M 0 --L 0 2>&1 | grep -E \"^n_|^C_cont|^C_fresh|^  = |Draft verdict|T\\* =\"; done; echo \"=== 5m ttl T=80\"; node scripts/dispatch.mjs --current claude-sonnet-5-5 --target sonnet --W 400000 --K 368000 --C0 157349 --T 80 --F 6500 --O 4000 --B 88413 --R 64000 --H 5000 --To 0 --coordinator this --ttl 5m --compacted no 2>&1 | grep -E \"^  = |Draft verdict\"; echo \"=== C0 -30%, T=80\"; node scripts/dispatch.mjs --current claude-sonnet-5-5 --target sonnet --W 400000 --K 368000 --C0 110144 --T 80 --F 6500 --O 4000 --B 88413 --R 64000 --H 5000 --To 0 --ttl 1h --compacted no 2>&1 | grep -E \"^n_|^  = |Draft verdict\"; echo \"=== M=2 T=80\"; node scripts/dispatch.mjs --current claude-sonnet-5-5 --target sonnet --W 400000 --K 368000 --C0 157349 --T 80 --F 6500 --O 4000 --B 88413 --R 64000 --H 5000 --To 0 --ttl 1h --compacted no --M 2 2>&1 | grep -E \"^  = |Draft verdict\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 13,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 4591,
+  "type": "result",
+  "duration_ms": 141541,
+  "uuid": "c56ac63f-c6b6-4843-8dd6-7bf72572c9c8",
+  "ttft_stream_ms": 3797,
+  "time_to_request_ms": 2920,
+  "time_to_request_phases_ms": {
+    "other": 25,
+    "system_prompt": 2441,
+    "resume_other": 2,
+    "process_user_input": 8,
+    "input_attachments": 36,
+    "input_hooks": 10,
+    "conversation_append": 1,
+    "tool_pool_refresh": 9,
+    "system_prompt_rebuild": 2,
+    "init_message": 248,
+    "init_frame_send": 4,
+    "engine_pickup": 3,
+    "loop_entry": 9,
+    "message_prep": 3,
+    "model_config_wait": 5,
+    "autocompact": 5,
+    "request_announcements": 23,
+    "query_setup": 9,
+    "model_gates": 1,
+    "tool_schema_build": 40,
+    "message_normalization": 7,
+    "client_creation": 8,
+    "request_build": 21
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 606,
+  "time_to_request_cpu_ms": 1828,
+  "time_to_request_major_faults": 12863,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 4,
+    "cpu_ms": 16,
+    "major_faults": 332,
+    "setup_ms": 2,
+    "prompt_producers_ms": 2,
+    "ambient_start_ms": 20,
+    "ambient_wait_ms": 4,
+    "render_ms": 5,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 3798,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

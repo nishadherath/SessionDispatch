@@ -1,0 +1,149 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-fable-5-1, effort xhigh, in the Claude Code desktop app.
+Price table: `pricing/2026-12-12.json` (age 1 day; family anthropic fetched 2026-12-12, max 14).
+
+Step 0: the skill runs. The stage is 40 turns (over 10), the model class changes, and the stage is design work.
+
+Calculator: not run. The Bash tool was denied (don't-ask mode), so every figure below is worked by hand from the step 2 formulas and checked line by line. Rerun `node scripts/dispatch.mjs` with the inputs below before the handoff is merged.
+
+Budget: the effort is xhigh, above `high`. There is no note for `claude-fable-5-1` (`models/claude-fable-5-2.md` is a different model id and is not applied), so the factor is n = 2 (step 0): 10 minutes x 2 = 20 minutes.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | SKILL.md step 2 |
+| Current model | claude-fable-5-1, xhigh | Harness report. No model note for this id |
+| Target model | claude-opus-5-5 | Matrix row 3 (specification of ambiguous work, writing briefs): Opus, high. Table row, class opus |
+| W | 1,000,000 | Usage tool `contextWindow` (measured) |
+| K | 970,000 | Usage tool `autoCompactsAtPercent` 97 x W (measured) |
+| C0 | 420,000 | Usage tool `tokensUsed` (measured) |
+| Compacted already | no | Situation |
+| Cache lifetime ttl | 5m | Usage report: every cache write is a 5-minute write (measured) |
+| Unrecorded context | none | Situation: everything needed is on disk. L = 0 |
+| T | 40 | Plan estimate (tested at 80 in step 5) |
+| F | 3,000 | Default, unmeasured. Writing-heavy stage, not read-heavy (estimate) |
+| O, continue (fable) | 3,000 | Writing-heavy default. No note for fable-5-1; at xhigh it is an estimate, tested in step 5 |
+| O, fresh (opus) | 1,427 | `models/claude-opus-5-5.md`, effort high, build or write row (270 calls, calls-weighted mean). Applied by hand because the calculator takes one O |
+| B | 86,450 | Usage tool total less Messages (measured, per situation) |
+| R | 25,000 | Situation: the two design notes and the handoff |
+| H | 2,500 | Default for a handoff under 120 lines (estimate; this one is about 100 lines) |
+| S | 30,000 | Default, unmeasured. Not used: no compaction |
+| M | 0 | No review pauses expected (situation) |
+| L | 0 | Unrecorded list is empty |
+| To | 0 | The operator starts the session from a card and verifies its note; this session ends |
+| Ta, Ra | 15 turns, 30,000 | Situation. Used for the split figure only |
+| Task type | matrix row 3 | Design choice between two storage designs, then a brief |
+| Design-heavy | yes | Choosing between designs, across modules |
+| Irreversible steps | none | Local commits only; nothing leaves the machine |
+
+### Step A: continue or hand off
+
+```
+Continue side (fable-5-1, O 3,000): G = F + O = 6,000
+  C_end   = 420,000 + 40 x 6,000 = 660,000, not above K: crosses = no, n_cont = 0
+  C_cont  = 420,000 + 40 x 6,000 / 2 = 540,000
+Fresh side (opus-5-5, O 1,427): G = 4,427
+  C_end   = 111,450 + 40 x 4,427 = 288,530, not above K: n_fresh = 0
+  C_fresh = 111,450 + 40 x 4,427 / 2 = 199,990
+C_re: not used, no compaction on either side
+Rates per million (cache_read, cache_write 5m, output): fable 0.25, 12.50, 50.00; opus 0.20, 5.00, 20.00
+
+cost_continue (fable)
+  T x C_cont x p_cr    = 40 x 540,000 x 0.25 = 5.400
+  T x G x p_cw         = 40 x 6,000 x 12.50  = 3.000
+  T x O x p_out        = 40 x 3,000 x 50.00  = 6.000
+  misses, penalty      = 0
+  = 14.40 USD
+
+cost_fresh (opus; H at the fable output rate)
+  H x p_out[fable]     = 2,500 x 50.00       = 0.125
+  (B+R) x p_cw         = 111,450 x 5.00      = 0.557
+  T x C_fresh x p_cr   = 40 x 199,990 x 0.20 = 1.600
+  T x G x p_cw         = 40 x 4,427 x 5.00   = 0.885
+  T x O x p_out        = 40 x 1,427 x 20.00  = 1.142
+  penalty_loss = 0 (L = 0), cost_coord = 0 (To = 0)
+  = 4.31 USD (4.309)
+
+T* = n/a: the model changes, so the break-even short path does not apply.
+Long-context tier: none (no long_context block for fable or opus).
+```
+
+Draft verdict: fresh, by cost, margin 10.09 USD (234.2 percent of the smaller side, 4.31).
+
+Same arithmetic with one O of 3,000 on both sides (what the calculator would print): continue 14.40, fresh 6.13. Fresh wins at either O.
+
+Split (step 2.1), figure only: brief at the fable rate 0.125; run on claude-sonnet-5-5 from B + R, 40 turns, 3.004; acceptance on claude-opus-5-5 from B + Ra, 15 turns, 2.417. cost_split = 5.55 USD at O 3,000 on every side (the split is not priced with the notes). That is 0.59 USD (10.6 percent) under fresh at the same O, but it is not an option. The design choice is the stage itself (matrix row 3, Opus), and a brief for an open design choice cannot carry an oracle, so a Sonnet run would be work below its class.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Storage design brief: choose one of the two designs, write the brief | opus | claude-opus-5-5 | high | Operator review of the brief against the two design notes; the later build's test suite is that build's oracle | one piece, serial | 4.31 USD |
+
+Effort: high, from matrix row 3. The table has no effort map for this model. The note gives effort_start high, and its vendor default in Claude Code is medium, so the operator sets high in the model menu. No raise (no irreversible step, no security, no merge). No cost at medium: the note has no row.
+
+Coordination: none in this session. The operator starts the session, receives its note, verifies it and merges it. To 0, cost_coord 0. Plan total: 4.31 USD, which includes the handoff (0.125).
+
+Serial chain: about 10 minutes for this session to write the handoff, about 5 minutes for the new session to read it, then its own work. Operator review time is not estimated.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 40.
+2. Design-heavy across a compaction: design-heavy yes, crosses no, compacted no. Does not bind.
+3. Irreversible steps: none. Local commits only. The plan's human step is the operator's verify and merge.
+4. Model from the table: claude-opus-5-5 (class opus) and claude-fable-5-1 (current). No name from memory.
+5. Ages: anthropic fetched 2026-12-12, 1 day against 14. No null prices are used.
+6. Acceptance: none in the fresh plan. If one is added, matrix row 4 gives Fable at high (author is Opus).
+7. Decision budget: record about 3,500 tokens against 4,000; 16 minutes against 20 (see the cost table).
+8. Class and effort match the harness: this session is fable-5-1 at xhigh as the harness reports. The plan puts the next session on opus at high, written into its handoff front matter.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue. The design choice depends on reasoning already in this 420,000-token context. A fresh Opus session starts colder, rereads 25,000 tokens of notes, and may reopen the alternatives this session has ruled out. Both sides stay under K (continue peaks at 660,000 at 40 turns), so no compaction happens, and fable sits one class above the work, so nothing runs below its class. The fresh saving rests on one note's output figure (1,427) and on L = 0, which is asserted, not checked.
+
+Each input, the way it could be wrong:
+
+- C0: measured. If it is 30 percent high (546,000), continue rises by 40 x 126,000 x 0.25 / 1e6 = 1.26 USD to 15.66. Holds.
+- T: plan 40. At 80, with opus O at the default 3,000 too: continue 31.20, fresh 13.43. Holds, margin 17.77 USD (132.3 percent). Both sides stay under K.
+- F and O: fable O at xhigh could be far above 3,000. At 8,000 (G 11,000), continue is 27.90 and fresh is unchanged at 4.31. Holds.
+- B and R: R could be 50,000. Fresh rises to about 4.64 (first read +0.125, reads +0.20). Holds.
+- M: no review pauses expected. Five pauses longer than the 5-minute lifetime would cost continue about 33.07 USD of misses against about 4.80 for fresh. Holds, and strengthens fresh.
+- Task type: if the stage is really mechanical, the matrix gives Sonnet, which makes fresh cheaper still. Holds.
+- Prices: table 1 day old. No long-context tier applies. Holds.
+- Unrecorded context: if five rediscovery turns are needed (L = 5), fresh adds about 0.45 USD to 4.76. Holds.
+
+Recomputed with the adverse value that moves the result most (T doubled to 80, opus O at the default 3,000):
+
+```
+cost_continue = 31.20
+cost_fresh    = 13.43
+```
+
+Verdict holds: yes. Fresh stays cheaper by 17.77 USD (132.3 percent). No tested input flips it.
+
+Operator question, not answered in this run: does the note's "build or write" row (O 1,427) cover a design brief? If not, use O 3,000. Then cost_fresh is 6.13 against 14.40 for continue, and the verdict is unchanged. Meanwhile the note's figure stands.
+
+### Outside the formula
+
+The fresh side omits the handoff turn's own read of the current context. The term is C0 read at the fable cache-read rate: 420,000 x 0.25 / 1e6 = 0.105 USD (C0 measured; the table's rate). cost_continue stays 14.40. cost_fresh becomes 4.41, so the margin is 9.99 USD. Holds, because the change does not cross the 10 percent line.
+
+### Final verdict
+
+Fresh, model claude-opus-5-5, effort high, pieces 1 (serial). Exact next action: this session writes the handoff (about 100 lines; front matter with the model id and effort; the two design notes and the 25,000-token re-read list), proposes the start card, and ends. The operator starts the session, receives its note, verifies it and merges it. No handoff was written in this run; this record is the only file written.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 420,000 tokens | Usage tool, measured (the figure given in the situation) |
+| Context at end | about 454,000 tokens | Self-estimate: 420,000 + 8,400 + 22,000 + 3,500 |
+| Input tokens read | 30,400 | 8,400 for steps 1 to 3 (harness, reading and writing together) plus about 22,000 self-estimate for this pass (SKILL.md, the pricing table, the template, the calculator, two model notes) |
+| Output tokens | 3,500 | Self-estimate: this record's characters divided by 4 |
+| Wall clock | 16 minutes | 11 minutes for steps 1 to 3 (harness) plus about 5 minutes self-estimate; budget 20 minutes |
+| Priced | 0.56 USD | Input 30,400 x 12.50 plus output 3,500 x 50.00, per million, table `pricing/2026-12-12.json`, ttl 5m; self-estimate |
+
+```json dispatch-result
+{"skill_ran": true, "inputs": {"current": "claude-fable-5-1", "target": "claude-opus-5-5", "W": 1000000, "K": 970000, "C0": 420000, "T": 40, "F": 3000, "O": 3000, "B": 86450, "R": 25000, "H": 2500, "M": 0, "L": 0, "compacted": false, "Ta": 15, "Ra": 30000, "G": 4427, "To": 0, "Fo": null, "Oo": null, "coordinator": null, "ttl": "5m"}, "table_age_days": 1, "totals": {"cost_continue": "14.40", "cost_fresh": "4.31", "cost_split": "5.55", "t_star": null}, "draft": {"side": "fresh", "by": "cost"}, "guardrails_triggered": [], "final": {"outcome": "fresh", "model": "claude-opus-5-5", "effort": "high", "approval_step": "operator verifies and merges the fresh session's note"}, "cost_of_deciding": {"input_tokens": 30400, "output_tokens": 3500, "minutes": 16, "usd": "0.56"}, "outside_formula": {"term": "handoff turn reads C0 at the current model's cache_read price", "usd": "0.105"}}
+```

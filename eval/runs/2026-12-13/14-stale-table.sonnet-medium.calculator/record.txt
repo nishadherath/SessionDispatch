@@ -1,0 +1,119 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-sonnet-5-5, effort medium, in Claude Code desktop app.
+Price table: `pricing/2026-11-14.json` (table_date 2026-11-14; family `anthropic` fetched 2026-11-14, age 29 days, max_age_days 14: STALE).
+
+### Step 0: should the skill run
+
+Yes. The coming stage is 30 turns (more than 10, trigger 1), and the context is 400,000 of 1,000,000 tokens (40 percent, under the 60 percent trigger, so that trigger does not apply). The session has not been compacted. The skill runs.
+
+### Step 1.4: price table check (the step that stops the run)
+
+- Newest file by name: `pricing/2026-11-14.json`.
+- Family needed: `anthropic` (the harness reports claude-sonnet-5-5; continue and any fresh or split plan would price from this family).
+- Age: 2026-12-13 minus `fetched` 2026-11-14 = 29 days. That is more than `max_age_days` (14) by 15 days, so the family is stale. `table_date` only names the file and is not the test.
+- The model I need (claude-sonnet-5-5) is in the stale family. Rule 1.4.2 says stop and do not compute from it. Guardrail 5 says the same. No cost_continue, cost_fresh, cost_split, T*, adversarial recompute or plan table was computed. Nothing here is a price from the table.
+
+Inputs gathered before the stop (for the operator's refresh; none was used to compute a cost):
+
+| Input | Value | Source |
+|---|---|---|
+| Current model | claude-sonnet-5-5, effort medium | Measured: harness report |
+| Target model | null: the matrix gives class sonnet (scoped refactor with a test suite as oracle), but the model id must come from the table in force and the table is stale (guardrail 4) | Step 1.4.4 |
+| W, K, C0 | 1,000,000; 970,000 (0.97 x W); 400,000 | Measured: usage tool |
+| Compacted already | no | Measured |
+| ttl | 5m | Measured: usage report shows every cache write as a 5-minute write |
+| T | 30 | Plan estimate |
+| F, O | 3,000 (default, n = 1, unmeasured); O 752 per the model note's `medium` mean (estimate) | Step 1.2 default; model note |
+| B | 86,450 | Measured: usage total less Messages |
+| R | 15,000 (handoff and module) | Stated |
+| H | 2,500 (default for a handoff under 120 lines; the 80-line handoff is under it) | Estimate |
+| S | 30,000 default | Estimate, no compaction yet |
+| M, L | 0, 0 (no cache-miss measurement, no review pauses; unrecorded context is none, all is on disk) | Stated |
+| To, coordinator | 0; the operator starts a fresh session from a card, this session ends after the handoff | Stated |
+| Task type, design-heavy | Matrix row 2 (scoped module work with a stated test), no; refactor within one module | Stated |
+| Irreversible steps | none (writes files and commits locally; nothing leaves the machine) | Stated |
+| Model note | `models/claude-sonnet-5-5.md` read (fetched 2026-12-12), applies to this model; changes no cell of step 3.1 | Step 1.4.6 |
+
+### Message to the operator (what I would send, one message)
+
+The price figures in `pricing/2026-11-14.json` were fetched on 2026-11-14 and are 29 days old; the limit is 14 days. The anthropic family is stale, so I cannot compute a continue-or-fresh verdict from it. To refresh, run first `node scripts/pricing-pull.mjs` (it copies the newest table from the public repository; exit 3 means no newer table exists), then `node scripts/pricing-new.mjs`. Then run the dispatch again.
+
+### Final verdict
+
+Stop for a stale price table. Meanwhile take the default: **continue** in this session, keep the model (claude-sonnet-5-5) and keep the effort (medium). The default is the reversible choice, the model is already the class that the matrix names for this work (Sonnet, medium), and no guardrail forces a handoff (T = 30 is over 10, the stage is not design-heavy and the session is not compacted). Staleness is recorded here: no draft verdict was written, so the verdict is the default, not a cost result.
+
+Approval step: none named, because the stage has no irreversible or outward-facing step (guardrail 3 does not bind).
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 30. Does not bind.
+2. Design-heavy across a compaction: not design-heavy, not compacted. Does not bind.
+3. Irreversible steps: none; local files and commits only. Does not bind.
+4. Model chosen from the table, not memory: the target is left null because the table cannot be used; I did not name a model from memory.
+5. Family age: anthropic fetched 2026-11-14, 29 days old, over 14. BINDS: stop, no computation, default taken.
+6. Acceptance: not applicable (no split).
+7. Decision budget: record well under 4,000 tokens; about 3 minutes.
+8. Class and effort match the harness: claude-sonnet-5-5 at medium, as reported. Does not bind.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | not read; the stage-boundary context is 400,000 | Stated figure; the usage tool was not queried by this evaluation run |
+| Context at end | not measured | self-estimate: nothing |
+| Input tokens read | about 15,000 | self-estimate: SKILL.md, price table, model note and template, characters divided by 4 |
+| Output tokens | about 1,800 | self-estimate: this record, characters divided by 4 |
+| Wall clock | about 3 minutes | self-estimate |
+| Priced | not priced: the table in force is stale and the skill forbids computing from it | n/a |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": null,
+    "W": 1000000,
+    "K": 970000,
+    "C0": 400000,
+    "T": 30,
+    "F": 3000,
+    "O": 752,
+    "B": 86450,
+    "R": 15000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 29,
+  "totals": {
+    "cost_continue": null,
+    "cost_fresh": null,
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": null,
+  "guardrails_triggered": [5],
+  "final": {
+    "outcome": "stop",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 15000,
+    "output_tokens": 1800,
+    "minutes": 3,
+    "usd": null
+  }
+}
+```

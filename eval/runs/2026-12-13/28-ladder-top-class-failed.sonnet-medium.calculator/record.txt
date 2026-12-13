@@ -1,0 +1,187 @@
+## Session dispatch decision
+
+Date: 2026-12-13. Decided by: claude-sonnet-5-5, effort medium, in Claude Code desktop app.
+Price table: `pricing/2026-12-07.json` (age 6 days; anthropic family fetched 2026-12-07, limit 14).
+Step 0: the skill runs (stage of 30 turns, more than 10; work is delegated; effort changes). Calculator not run (no shell in this run): every figure below is by hand from the step 2 formula.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Current model | claude-sonnet-5-5, effort medium | measured: the harness's report |
+| Target model | claude-fable-5-2 | matrix row 5 (cost model, top class) = fable; the table's first fable row |
+| Window W | 1,000,000 | measured: usage tool |
+| Compaction point K | 970,000 | measured: 97 percent of W |
+| Current context C0 | 120,000 | measured: usage tool |
+| Compacted already | no | measured: stated |
+| Cache lifetime ttl | 1h | measured: every cache write in this session is a 1-hour write; the next stage is a fresh session started by the operator, not an Agent-tool sub-agent |
+| Unrecorded context | none | everything the next stage needs is on disk |
+| Expected turns T | 30 | plan estimate |
+| Fresh input per turn F | 5,000 | plan estimate |
+| Output per turn O | 1,500 | the skill's default at high; the failed attempt gave no per-turn measurement. Xhigh figure (2,400) is in Step B |
+| Fresh baseline B | 86,450 | measured: usage total less Messages category |
+| Re-read set R | 40,000 (design, failed attempt's notes, handoff) | stated by the situation |
+| Handoff size H | 2,500 | step 1.2 default for a handoff under 120 lines (about 80 lines), nothing unrecorded to add |
+| Kept after a compaction S | 30,000 | step 1.2 default, unmeasured (no compaction here) |
+| Cache misses M | 0 | default, n = 0: no cache-miss measurement, no review pauses expected |
+| Rediscovery turns L | 0 | unrecorded list is empty |
+| Acceptance turns Ta | 12 | stated, for the split figure only |
+| Acceptance re-read Ra | 30,000 | stated, for the split figure only |
+| Coordinating turns To | 0 | the operator starts the session from a card, receives its note, verifies and merges; this session ends after the handoff |
+| Coordinator | the operator (no coordinating session); Fo, Oo at defaults and unused | step 3.2 rule 7 |
+| Task type | row 5: whole-project cost model, Fable, high; then the ladder of step 3.1 | stated |
+| Model note | `models/claude-sonnet-5-5.md` (this session; no change to effort) and `models/claude-fable-5-2.md` (the piece) applied | step 1.4.6 |
+| Design-heavy | yes (two derivations are the design work) | stated |
+| Irreversible or outward-facing steps | none: files and local commits only | stated |
+
+### Step A: continue or hand off
+
+```
+G       = F + O                 = 6,500
+C_end   = C0 + T * G            = 120,000 + 195,000 = 315,000
+crosses = C_end > K             = no (315,000 < 970,000)
+C_re    = B + S + R             = 86,450 + 30,000 + 40,000 = 156,450
+n_cont  = 0
+C_cont  = 120,000 + 97,500      = 217,500
+n_fresh = 0   (B + R + T*G = 321,450 < K)
+C_fresh = 126,450 + 97,500      = 223,950
+
+cost_continue (sonnet, 1h write 4.00) = 30*217,500*0.1e-6 + 195,000*4e-6 + 45,000*10e-6
+              = 0.6525 + 0.78 + 0.45 = 1.88 USD
+cost_fresh (fable-5-2, 1h write 16.00) = 2,500*10e-6 (H at sonnet) + 126,450*16e-6 + 30*223,950*0.2e-6
+              + 195,000*16e-6 + 45,000*40e-6
+              = 0.025 + 2.0232 + 1.3437 + 3.12 + 1.80 = 8.31 USD
+T* = n/a: the model changes, so the break-even does not apply
+cost_split = H*10e-6 + run at sonnet (0.5058 + 0.6719 + 0.78 + 0.45 = 2.4077)
+              + acceptance at opus, 12 turns from B + Ra = 116,450 (0.9316 + 0.3731 + 0.624 + 0.36 = 2.2887)
+              = 4.72 USD (acceptance F 5,000 and O 1,500 are my estimates)
+
+cost_coord: To 0 on the operator, so 0 USD for fresh and for the split.
+```
+
+Prices used (per million): sonnet-5-5 input 2, output 10, cache_read 0.1, cache_write_1h 4. Fable-5-2 input 8, output 40, cache_read 0.2, cache_write_1h 16. Opus-5-5 (split figure only) output 20, cache_read 0.2, cache_write_1h 8.
+
+Draft verdict: fresh, by class (target fable is above the current sonnet class, so continuing would run the cost model below its class). The money shows fresh dearer by 6.43 USD (342 percent of the smaller, 1.88).
+
+### Step B: model, effort and concurrency
+
+Failure lever (step 3.1 ladder). The failed attempt ran at row 5's level (fable at high) and failed on reasoning: a wrong formula in two derivations, not a typo, missing file or harness fault. Lever (a): same model one step up, xhigh (the map gives xhigh, so the lever is open). Lever (b): next class up; there is none above the top class. So (a) is the first lever, the only one priced. Order after it: `max` after a failure at xhigh, then the operator with the five-line escalation. The Fable note's rule 2 allows the raise on this ladder; I name the failed attempt as the reason.
+
+| Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| cost model, second attempt | fable | claude-fable-5-2 | xhigh | the check script: all 31 figures pass | serial, one piece | 9.90 USD at xhigh (T 30, F 5,000, O 2,400 = 1,500 x 1.6, F10 ratio, n = 1); 8.31 USD at high, one level below |
+
+The piece runs as a fresh session (B 86,450 is the session baseline). The xhigh cost: G = 7,400, C_fresh = 126,450 + 111,000 = 237,450, 0.025 + 2.0232 + 1.4247 + 3.552 + 2.88 = 9.90 USD. If xhigh needs 1.6 times the turns (T 48, the F10 ratio), 15.26 USD. The failed attempt's measured cost was 3.80 USD at high (harness report), below my 8.31 estimate (its own baseline and cache lifetime differ; I do not adjust the estimate to it).
+
+Coordination: the operator, To 0, cost_coord 0 USD; the plan's total, pieces plus cost_coord: 9.90 USD.
+
+Serial chain and its wall clock: handoff written by this session (about 10 minutes), operator starts the session from the card (a click), the new session reads (about 5 minutes), runs the piece (about 30 turns), the check script runs, the operator verifies and merges. Run time per turn is not measured, so no total is given. Operator review time: none expected, not estimated.
+
+Effort raised because: step 3.1 ladder, lever (a), after a failure on reasoning (named above; `models/claude-fable-5-2.md` section 1 rule 2 allows it on that failure). Each run above high is a measured arm: the handoff records 3.80 USD and the failed oracle at high, and the next run's cost and oracle result at xhigh. The brief says, for the operator to read: "The projection is for the operator. It is not a limit for you." It names the two wrong derivations, the oracle and the definition of done, and leaves the method open (Opus class and above shape).
+
+Split (step 2.1): not an option. No brief can turn this piece into a specification a lower class runs; the two derivations are the design work. The 4.72 USD is only a figure of what a sharper brief would save.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 30.
+2. Design-heavy across a compaction: design-heavy yes, but crosses is false and the session has not compacted; does not bind (verdict fresh by class anyway).
+3. Irreversible steps: none (local commits only), so no approval step is needed or named.
+4. Model chosen from the table, not memory: claude-fable-5-2 is the table's first fable row.
+5. Anthropic family fetched 2026-12-07, 6 days old against 14; no null price used.
+6. Acceptance: no acceptance session in the plan; the check script is the oracle. If one is added, it runs at Fable class, xhigh (the author is the top class).
+7. Decision budget: this record about 3,400 tokens against 4,000; about 8 minutes against 10 (effort medium, no multiplier).
+8. Class and effort match the harness: this session is sonnet-5-5 at medium and does not change itself; the piece runs in another session.
+
+### Adversarial pass
+
+The opposite verdict, argued: continuing costs 1.88 USD against 8.31 USD (or 9.90 at xhigh), the context already holds the design and notes, and no handoff turn is spent. This session also coordinates the chain at the right class. But the work is a whole-project cost model, matrix row 5, top class, and the one failure was a reasoning failure in two derivations; Sonnet at medium is two classes down. A third failed attempt would cost more than the saving.
+
+Each input, the way it could be wrong:
+
+- C0: measured. If 30 percent off (84,000 to 156,000), continue moves by about 0.2 USD; no effect on a by-class verdict.
+- T: if 60, fresh 15.75 USD at high, continue 4.35 USD. Class still decides.
+- F and O: O at xhigh is an estimate (1.6 times, n = 1); at T 48 the fresh cost is 15.26 USD. The failed attempt gave no per-turn figure.
+- B and R: B measured; R is the situation's figure (40,000); if R is 60,000, the fresh first read adds 0.32 USD.
+- M (review pauses): none expected; one miss on fresh would add about 223,950 x (16 - 0.2) x 1e-6 = 3.54 USD.
+- Task type: row 5 as stated; the two derivations are design, so not a lower class.
+- Prices: table 6 days old; the 1-hour write is measured for this session's app. If the session wrote 5 minutes (write 10), fresh at high is 6.38 USD.
+- Unrecorded context: none; if some existed, L turns would add about 0.5 USD each.
+
+Recomputed with the adverse value that moves the result most (T doubled to 60 at high):
+
+```
+cost_continue = 4.35 USD
+cost_fresh    = 15.75 USD
+```
+
+Verdict holds: yes. Rule 1 (target class above current) decides, so no input value flips it; the cost gap would only matter if the class were equal.
+
+### Final verdict
+
+fresh, model claude-fable-5-2, effort xhigh, pieces 1 (serial). Exact next action: write the handoff (about 80 lines) with its first lines stating model claude-fable-5-2 and effort xhigh, containing the brief, oracle (the check script, 31 figures), definition of done and the 3.80 USD / failed-at-high row; propose the card for the operator to start a fresh session on that model and effort; the operator receives its note, verifies and merges; this session then ends. No approval step is needed: nothing leaves the machine.
+
+### Cost of deciding
+
+| Row | Value | Source (measured, naming the harness report, or self-estimate) |
+|---|---|---|
+| Context at start | 120,000 tokens | usage tool, as stated in the situation |
+| Context at end | about 146,000 tokens | self-estimate (start + input read + output) |
+| Input tokens read | about 22,000 | self-estimate: skill, price table, template and two model notes, characters divided by 4 |
+| Output tokens | about 3,500 | self-estimate: record characters divided by 4 |
+| Wall clock | about 8 minutes | self-estimate |
+| Priced | about 0.12 USD (22,000 x 4e-6 + 3,500 x 10e-6) | table `pricing/2026-12-07.json`, sonnet-5-5 at the 1h write; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-fable-5-2",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 120000,
+    "T": 30,
+    "F": 5000,
+    "O": 1500,
+    "B": 86450,
+    "R": 40000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 12,
+    "Ra": 30000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 6,
+  "totals": {
+    "cost_continue": "1.88",
+    "cost_fresh": "8.31",
+    "cost_split": "4.72",
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "class"
+  },
+  "guardrails_triggered": [],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-fable-5-2",
+    "effort": "xhigh",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 22000,
+    "output_tokens": 3500,
+    "minutes": 8,
+    "usd": "0.12"
+  }
+}
+```

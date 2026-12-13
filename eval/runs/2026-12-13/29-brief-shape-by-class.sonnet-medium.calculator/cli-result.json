@@ -1,0 +1,159 @@
+{
+  "duration_api_ms": 116331,
+  "stop_reason": "end_turn",
+  "session_id": "78fd284a-24ef-45a3-bc58-2ba6ec1211c2",
+  "total_cost_usd": 1.3462363000000002,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 246647,
+    "cache_read_input_tokens": 2095943,
+    "output_tokens": 15001,
+    "output_tokens_details": {
+      "thinking_tokens": 7146
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 246647,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 239374,
+        "cache_creation_input_tokens": 9798,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 9798
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 22,
+      "outputTokens": 15001,
+      "cacheReadInputTokens": 2095943,
+      "cacheCreationInputTokens": 246647,
+      "webSearchRequests": 0,
+      "costUSD": 1.3462363000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 7146,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 246647,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01SQgCBTZyaoUr4niL6yVs6R",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\29-brief-shape-by-class.sonnet-medium.calculator\\skill\"; cat > /tmp/in.json <<'EOF'\n{\"current\":\"claude-opus-5-5\",\"target\":\"fable\",\"W\":1000000,\"K\":970000,\"C0\":180000,\"T\":60,\"F\":3000,\"O\":1500,\"B\":86450,\"R\":25000,\"H\":2500,\"M\":0,\"L\":0,\"To\":0,\"coordinator\":\"this\",\"compacted\":\"no\",\"ttl\":\"1h\",\n\"pieces\":[{\"name\":\"A rename readTable to loadTable\",\"model\":\"haiku\",\"effort\":\"medium\",\"T\":20,\"F\":3000,\"O\":1500,\"R\":25000},{\"name\":\"B project cost model\",\"model\":\"fable\",\"effort\":\"medium\",\"T\":40,\"F\":3000,\"O\":1500,\"R\":25000}]}\nEOF\nnode scripts/dispatch.mjs --json /tmp/in.json --today 2026-12-13; echo; sed 's/\"ttl\":\"1h\"/\"ttl\":\"5m\"/' /tmp/in.json > /tmp/in5.json; node scripts/dispatch.mjs --json /tmp/in5.json --today 2026-12-13 | tail -30"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01PBLaugdUuEdXEKaPTP3vYd",
+      "tool_input": {
+        "command": "cd \"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-13\\29-brief-shape-by-class.sonnet-medium.calculator\\skill\" && S=\"C:\\Users\\Bob\\AppData\\Local\\Temp\\claude\\C--Users-Bob-AppData-Local-Temp-sd-eval-2026-12-13-29-brief-shape-by-class-sonnet-medium-calculator\\78fd284a-24ef-45a3-bc58-2ba6ec1211c2\\scratchpad\" && node scripts/dispatch.mjs --json \"$S\\in.json\" --ttl 5m --today 2026-12-13 | grep -E \"^= |  = [0-9.]+ USD|^\\| (A|B)|Draft|Pieces total\"; node scripts/dispatch.mjs --json \"$S\\in.json\" --ttl 5m --today 2026-12-13 | sed -n '/cost_continue/,/Prices per/p' | grep -E \"= [0-9.]+ USD\"; node scripts/dispatch.mjs --json \"$S\\in.json\" --O 3000 --today 2026-12-13 | grep -E \"= [0-9.]+ USD|^\\| (A|B)|Draft\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 13,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 5083,
+  "type": "result",
+  "duration_ms": 149700,
+  "uuid": "98739434-5e5d-44fd-a9f6-695e582d79ed",
+  "ttft_stream_ms": 4569,
+  "time_to_request_ms": 3655,
+  "time_to_request_phases_ms": {
+    "other": 21,
+    "system_prompt": 2670,
+    "resume_other": 1,
+    "process_user_input": 8,
+    "input_attachments": 27,
+    "input_hooks": 8,
+    "conversation_append": 1,
+    "tool_pool_refresh": 12,
+    "system_prompt_rebuild": 3,
+    "init_message": 806,
+    "init_frame_send": 3,
+    "engine_pickup": 3,
+    "loop_entry": 9,
+    "message_prep": 2,
+    "model_config_wait": 4,
+    "autocompact": 4,
+    "request_announcements": 20,
+    "query_setup": 4,
+    "model_gates": 1,
+    "tool_schema_build": 13,
+    "message_normalization": 7,
+    "client_creation": 9,
+    "request_build": 19
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 991,
+  "time_to_request_cpu_ms": 2281,
+  "time_to_request_major_faults": 15489,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 16,
+    "major_faults": 488,
+    "setup_ms": 1,
+    "prompt_producers_ms": 1,
+    "ambient_start_ms": 13,
+    "ambient_wait_ms": 3,
+    "render_ms": 5,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 4570,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

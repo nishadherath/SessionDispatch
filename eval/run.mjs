@@ -244,7 +244,12 @@ export const CLI_TOOLS = { hand: { tools: "Read,Write", allowed: "Read,Write" },
 // The codex subject. Flags are from `codex exec --help` (codex-cli 0.154.0, read 2026-12-12) and from the live runs of the
 // harness-dispatch skill (H3 of that skill, 2026-11-20) for the --disable names. The user's config, rules and session files stay out
 // (--ignore-user-config, --ignore-rules, --ephemeral); the plugin, app, browser and hook features that add tools outside the sandbox
-// are off. Nothing here is verified against a model call: Stage N3's first codex run is the probe (eval/README.md says what to ask).
+// are off. Stage N3's first codex runs were the probe (2026-12-13, codex-cli 0.167.0-alpha.4.1, the Desktop app's copy; the service
+// refused gpt-6.1-terra from the 0.154.0 copies). --ignore-user-config also drops the user's [windows] sandbox setting, and with no
+// Windows sandbox the service's client rejects each shell command ("blocked by policy") and the workspace is read-only. So on
+// Windows the adapter names the sandbox itself: "unelevated" (a restricted token of the same user). Under "elevated" the sandbox
+// user cannot start node.exe from the operator's profile ("Access is denied"), so the calculator arm cannot run there.
+const CODEX_WINDOWS_SANDBOX = ["-c", 'windows.sandbox="unelevated"'];
 const CODEX_OFF_FEATURES = ["plugins", "apps", "computer_use", "browser_use", "browser_use_external", "in_app_browser", "hooks"];
 const CODEX_ISOLATION = ["--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", ...CODEX_OFF_FEATURES.flatMap((f) => ["--disable", f])];
 const levelOk = (level) => level === null || (typeof level === "string" && /^[a-z0-9_-]+$/.test(level));
@@ -279,12 +284,13 @@ export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autoco
  * tool grant by name, so the arms differ only in that the calculator arm's sandbox holds scripts/ (prepare copies them for it): the
  * hand arm's subject still has a shell, which the arm's prompt tells it not to use for the arithmetic. That is a harness limit,
  * and eval/README.md says so. `effort` is the level the model takes (null: the harness's default). No turn limit, no budget and
- * no auto-compact window is passed: `codex exec` has no turn limit flag, and its compact setting is not verified.
+ * no auto-compact window is passed: `codex exec` has no turn limit flag, and its compact setting is not verified. On Windows
+ * (`platform` win32) the Windows sandbox is named on the command line, because --ignore-user-config drops the user's setting.
  */
-export function codexArgs({ model, arm, effort = null, sandbox, lastMessageFile }) {
+export function codexArgs({ model, arm, effort = null, sandbox, lastMessageFile, platform = process.platform }) {
   if (!CLI_TOOLS[arm]) throw new Error(`arm ${JSON.stringify(arm)} must be one of ${ARMS.join(", ")}`);
   if (!levelOk(effort)) throw new Error(`effort ${JSON.stringify(effort)} is not a level name`);
-  const args = ["exec", "--json", ...CODEX_ISOLATION, "-C", sandbox, "-m", model];
+  const args = ["exec", "--json", ...CODEX_ISOLATION, ...(platform === "win32" ? CODEX_WINDOWS_SANDBOX : []), "-C", sandbox, "-m", model];
   if (effort !== null) args.push("-c", `model_reasoning_effort="${effort}"`);
   args.push("-s", "workspace-write", "-c", 'approval_policy="never"', "-o", lastMessageFile, "-");
   return args;
@@ -544,20 +550,29 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
   const m = loadManifest(runsRoot, date);
   const pricingName = newestTable(path.join(repoRoot, "pricing"));
   const pricing = readJson(path.join(repoRoot, "pricing", pricingName));
-  const scores = [], subjectModels = {}, skipped = [];
-  // The scorer groups by class and arm. A day that holds two harnesses, families or efforts would merge their rows into one, so it is
-  // refused until Stage N2e groups by cell; each cell is prepared under its own --date.
-  const cells = [...new Set(m.runs.filter((r) => fs.existsSync(path.join(runsRoot, date, r.run, "record.txt"))).map((r) => `${r.harness ?? "claude"}/${r.family ?? "anthropic"}/${r.effort ?? "unset"}`))];
-  if (cells.length > 1) throw new Error(`${date} holds runs of ${cells.length} cells (harness/family/effort: ${cells.join(", ")}); the scorer groups by class and arm and would merge them. Prepare each cell under its own --date until Stage N2e groups by cell`);
+  const scores = [], subjectModels = {}, skipped = [], unrecorded = [];
+  // The scorer groups by cell (class, harness, family, effort, arm), so a day may hold several cells. A run made before Stage N2b has no
+  // harness, family or effort in its manifest entry and takes the scorer's defaults (claude, anthropic, no effort named).
+  const cellOf = (r) => ({ harness: r.harness ?? "claude", family: r.family ?? "anthropic", effort: r.effort ?? null });
+  const cellId = (r) => `${r.subject}/${cellOf(r).harness}/${cellOf(r).family}/${cellOf(r).effort ?? "default"}/${r.arm}`;
   for (const r of m.runs) {
     const dir = path.join(runsRoot, date, r.run);
-    if (!fs.existsSync(path.join(dir, "record.txt"))) { skipped.push(r.run); continue; }
+    if (!fs.existsSync(path.join(dir, "record.txt"))) {
+      skipped.push(r.run);
+      // A harness-limited run that left no record still counts in Runs and Limited, and is in no rate (rubric section 8).
+      if (r.harness_limited) unrecorded.push({ subject: r.subject, arm: r.arm, ...cellOf(r) });
+      continue;
+    }
     const sc = readJson(path.join(repoRoot, "eval", "scenarios", `${r.scenario}.json`));
     const table = readJson(path.join(repoRoot, ...sc.table.split("/")));
     const usageFile = path.join(dir, "usage.json");
     const usage = fs.existsSync(usageFile) ? readJson(usageFile) : null;
-    if (typeof usage?.model === "string") subjectModels[r.subject] = usage.model;
-    const result = scoreRun({ scenario: sc, table, record: fs.readFileSync(path.join(dir, "record.txt"), "utf8"), usage, pricing, subject: r.subject, arm: r.arm });
+    // The header names the model of each cell, not of each class: two cells of one class (sonnet at medium and at xhigh) show their own ids.
+    if (typeof usage?.model === "string") subjectModels[cellId(r)] = usage.model;
+    // The model note sets the factor of the decision cap above high (score.mjs capFactor); no note, or no usage.json, gives the scorer's default.
+    const noteFile = typeof usage?.model === "string" && /^[A-Za-z0-9._-]+$/.test(usage.model) ? path.join(repoRoot, "models", `${usage.model}.md`) : null;
+    const modelNote = noteFile && fs.existsSync(noteFile) ? fs.readFileSync(noteFile, "utf8") : null;
+    const result = scoreRun({ scenario: sc, table, record: fs.readFileSync(path.join(dir, "record.txt"), "utf8"), usage, pricing, subject: r.subject, arm: r.arm, cell: cellOf(r), harnessLimited: r.harness_limited ?? null, modelNote });
     fs.writeFileSync(path.join(dir, "score.json"), `${JSON.stringify(result, null, 2)}\n`);
     scores.push(result);
   }
@@ -565,8 +580,7 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
   const earlier = fs.readdirSync(path.join(repoRoot, "eval")).filter((n) => /^results-\d{4}-\d{2}-\d{2}\.md$/.test(n) && n !== path.basename(resultsFile)).sort().pop();
   const earlierSha = earlier ? fs.readFileSync(path.join(repoRoot, "eval", earlier), "utf8").match(/Subject prompt SHA-256: ([0-9a-f]{64})/)?.[1] : null;
   const promptNote = `Subject prompt SHA-256: ${m.prompt_sha256}; ${earlier ? (earlierSha === m.prompt_sha256 ? `unchanged since ${earlier}` : `changed since ${earlier}`) : "no earlier results file"}. Skill source: ${m.skill_source}, SKILL.md SHA-256 ${m.skill_sha256}`;
-  const [harness, family, effort] = (cells[0] ?? "claude/anthropic/unset").split("/");
-  const text = renderReport({ header: { date, commit: m.commit, tableName: `pricing/${pricingName}`, subjectModels, promptNote, harness, family, effort: effort === "unset" ? null : effort }, scores });
+  const text = renderReport({ header: { date, commit: m.commit, tableName: `pricing/${pricingName}`, subjectModels, promptNote, unrecorded }, scores });
   fs.writeFileSync(resultsFile, text);
   return { scored: scores.length, skipped, resultsFile };
 }

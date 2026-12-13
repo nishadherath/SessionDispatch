@@ -1,0 +1,191 @@
+## Session dispatch decision
+
+2026-12-13. Claude Code desktop reports `claude-sonnet-5-5` at `medium`. Step 0 runs because the plan estimates 30 turns, the piece needs delegation at a different class and effort, and the operator requested the decision.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula and table | 2026-12-12 formula, `pricing/2026-12-07.json` | Newest supplied table. Anthropic prices fetched 6 days ago, within 14 days. |
+| Current and target | Sonnet `claude-sonnet-5-5` at medium to Fable `claude-fable-5-2` at xhigh | Harness report for current. Matrix row 5 requires the top class for a whole-project cost model. The table resolves Fable and maps xhigh to xhigh. |
+| W, K, C0 | 1,000,000, 970,000, 120,000 tokens | Usage tool. K is 97% of W. No previous compaction. |
+| Cache lifetime | 1h | Usage report attributes every write to 1h. The retry is a desktop session. |
+| T, F | 30 turns, 5,000 fresh input tokens per turn | Plan estimates. |
+| O | 1,500 at high, 2,400 at xhigh, tokens per turn | Given high default. No xhigh cost-model row in the Fable note. Step 3.1 multiplies O by 1.6 and keeps T. |
+| G | 7,400 tokens per turn | F + O at the chosen effort. No measured growth override. |
+| B, R | 86,450 and 40,000 tokens | B measured as usage total less Messages. R is the estimated combined design, failure notes and handoff. |
+| H, S | 2,500 and 30,000 tokens | Step 1.2 defaults for an 80-line handoff and unmeasured compaction retention. |
+| M, L, unrecorded context | 0 misses, 0 turns, none | M is the unmeasured default with no expected pauses. A new session pays for its first write. All required context is on disk. |
+| Ta, Ra | 12 turns, 30,000 tokens | Supplied acceptance estimates for pricing the split. |
+| To, Fo, Oo | 0 model turns per piece. Defaults of 3,000 input and 3,000 output tokens per coordinating turn are unused. | Operator launches, receives, verifies and merges. This session ends after the handoff. |
+| Model notes applied | `models/claude-sonnet-5-5.md`, `models/claude-fable-5-2.md`, `models/claude-opus-5-5.md` | Sonnet coordinates at medium. Fable supplies the failure exception for effort. Opus retains row 4 for the hypothetical acceptance. |
+| Design and execution | Design-heavy. Local writes and commits only. | The two derivations are the design work. The stage has no irreversible or outward-facing step. |
+
+### Step A: continue or hand off
+
+Calculator output for the retry, using the same workload to price each side. Base input rates per million tokens are 2 USD for Sonnet, 8 USD for Fable and 4 USD for Opus. Opus acceptance uses 0.20 USD for cache reads, 8 USD for 1h writes and 20 USD for output per million tokens.
+
+```text
+G       = F + O                   = 7,400
+C_end   = C0 + T * G              = 342,000
+crosses = C_end > K               = false   (K 970,000)
+C_re    = B + S + R               = 156,450   (the context after a compaction; S 30,000)
+n_cont  = compactions, continue   = 0   (C0 + T * G = 342,000, not above K)
+C_cont  = average read, continue  = 231,000   (C0 + T * G / 2)
+n_fresh = compactions, fresh      = 0   (B + R + T * G = 348,450, not above K)
+C_fresh = average read, fresh     = 237,450   (B + R + T * G / 2)
+
+cost_continue on claude-sonnet-5-5
+  T*C_cont*p_cr                   = 0.693   (cache reads)
+  T*G*p_cw                        = 0.888   (new context written to cache)
+  T*O*p_out                       = 0.720   (output)
+  M*C_cont*(p_cw - p_cr)          = 0.000   (cache misses, M 0)
+  penalty_compaction              = 0.000   (no compaction ahead)
+  = 2.30 USD
+cost_fresh on claude-fable-5-2
+  H*p_out                         = 0.025   (the handoff, at claude-sonnet-5-5)
+  (B+R)*p_cw                      = 2.023   (the fresh session's first read)
+  T*C_fresh*p_cr                  = 1.425   (cache reads)
+  T*G*p_cw                        = 3.552   (new context written to cache)
+  T*O*p_out                       = 2.880   (output)
+  M*C_fresh*(p_cw - p_cr)         = 0.000   (cache misses, M 0)
+  penalty_compaction              = 0.000   (no compaction ahead)
+  penalty_loss                    = 0.000   (L 0 rediscovery turns)
+  cost_coord                      = 0.000   (To 0 x 1 piece on claude-sonnet-5-5)
+  = 9.90 USD
+Prices per million: claude-sonnet-5-5 cache_read 0.10, cache_write_1h 4.00, output 10.00; claude-fable-5-2 cache_read 0.20, cache_write_1h 16.00, output 40.00
+
+T* = n/a: the model changes; compare the totals
+Draft verdict: fresh, by class: the work needs fable and this session is sonnet; margin 7.60 USD (330.5 percent of the smaller; band 10).
+
+cost_split: brief by claude-sonnet-5-5, run on claude-sonnet-5-5, acceptance on claude-opus-5-5
+  H*p_out                         = 0.025   (the brief)
+  run, fresh session              = 2.826   (T 30, R 40,000)
+  acceptance, fresh session       = 2.604   (Ta 12, Ra 30,000)
+  cost_coord                      = 0.000   (To 0 x 2 pieces on claude-sonnet-5-5)
+  = 5.46 USD
+Split against fresh: cheaper by 4.45 USD (81.6 percent). An option only when the brief makes the run matrix row 1 or 2 (step 2.1).
+
+cost_coord: To 0 per piece on claude-sonnet-5-5, this session, from C0 + H = 122,500; Fo 3,000, Oo 3,000; To 0: no session coordinates (the operator starts the sessions)
+  fresh, 1 piece, 0 turns         = 0.00 USD
+  split, 2 pieces, 0 turns        = 0.00 USD
+  Step B, 1 piece, 0 turns        = 0.00 USD
+  on claude-sonnet-5-5, a fresh session from B + H = 88,950: fresh 0.00, split 0.00, Step B 0.00 USD
+```
+
+### Step B: model, effort and concurrency
+
+| Piece | Class and model | Effort | Oracle and definition of done | Order | Fresh piece cost |
+|---|---|---|---|---|---|
+| Cost model, attempt 2 | Fable, `claude-fable-5-2` | xhigh | Correct both derivations and pass the check script on all 31 figures. | One serial piece after handoff | 9.88 USD |
+
+The high-effort sub-agent cost **3.80 USD measured** and passed 27 of 31 figures. Its two faulty formulas are a reasoning failure. Lever (a) is the mapped step from high to xhigh. Lever (b) has no candidate because Fable is the highest class. Max follows a reasoning failure at xhigh. A further failure at max goes to the operator with the five-line escalation.
+
+| Fable effort | Fresh piece estimate | Estimate with handoff | Oracle evidence |
+|---|---:|---:|---|
+| high | 8.29 USD | 8.31 USD | Prior sub-agent failed, 4 wrong. Its measured cost above is already spent. |
+| xhigh | 9.88 USD | 9.90 USD | Pending. Enter the actual harness cost and check result alongside the high arm in the return note. |
+
+The split costs 5.46 USD. Even a brief that names the check script leaves the Sonnet author to choose the formulas. This keeps the piece in row 5. The hypothetical split uses fresh Opus acceptance at high for a Sonnet author.
+
+**Operator card.** Start a fresh desktop session on `claude-fable-5-2`, effort `xhigh`, with the design, failed attempt's notes and handoff. Preserve the design constraints, supply the corrected formulas with their inputs and figures, run the check script, commit locally and return the commit and check result. The projection is for the operator. It is not a limit for you. Past 60 turns, record the cause in one line and continue unless blocked.
+
+**Serial time.** Allow about 10 minutes to write and commit the handoff and 5 minutes to read it (skill estimates), plus 30 model turns. Elapsed run time depends on the unmeasured minutes per turn. The operator starts the card, verifies the returned result and merges locally. Operator review time is additional and unmeasured. Model coordination costs 0.00 USD.
+
+### Guardrails checked
+
+1. The 30-turn plan clears the 10-turn threshold.
+2. Both sides finish below K and the session has never compacted.
+3. Local, reversible changes require no approval step.
+4. All model ids resolve in the Anthropic table.
+5. All required prices, including 1h writes, are present and 6 days old.
+6. Row 4 governs the priced split. The chosen plan needs no acceptance session.
+7. The record uses 2940 estimated tokens out of 4,000 and about 3 minutes out of 10 at the deciding session's medium effort.
+8. The harness confirms the coordinator's Sonnet/medium setting. The operator sets Fable/xhigh when starting the new session.
+
+### Adversarial pass
+
+Continuing costs 2.30 USD and keeps the current session’s knowledge of the chain. The check script would catch incorrect figures quickly. It still leaves Sonnet to derive the formulas that failed even at Fable high.
+
+| Input challenged | Effect on the decision |
+|---|---|
+| C0, W, K and compaction history | At C0 ±30%, continue would finish at 306,000 to 378,000 tokens, below measured K in both cases. |
+| T | A longer investigation could double T to 60. This produces the largest tested change. |
+| F, O and G | File reads and reasoning could exceed the estimates. At O = 3,840 and T = 30 the calculator gives 2.97 USD to continue and 12.45 USD fresh. |
+| B, R and H | B is measured. Additional dependencies could increase R or lengthen the 80-line handoff. Every extra 1,000 tokens of R costs 0.022 USD fresh at 30 turns. |
+| S, M and ttl | S only affects a side that compacts. No pause beyond the measured 1h lifetime is expected, so the pause stress adds zero misses. |
+| Coordination and acceptance | The operator owns all post-handoff coordination. Ta and Ra can change the comparison price but cannot delegate the derivations to Sonnet. |
+| Task type and local steps | A known formula substitution could be mechanical. Here the brief leaves both formulas to be designed. Work stays local. |
+| Prices and effort | Anthropic prices are within their age limit. None of these three models has a long-context tier. Fable has a distinct xhigh setting. |
+| Loss list and L | The design and failure notes carry all required context. No missing fact supports a rediscovery charge. |
+
+At **T = 60**, the calculator gives **5.27 USD continue, 19.09 USD fresh and 8.44 USD split**. Neither side compacts. This is a sensitivity test, and the required class holds at both turn counts.
+
+### Final verdict
+
+**Fresh, `claude-fable-5-2`, effort `xhigh`, one serial piece.** The Sonnet session writes the operator card and ends. The operator launches the retry.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---:|---|
+| Context at start | 120,000 tokens | Supplied usage report |
+| Context at end | 149,940 tokens | Self-estimate from start plus input and output |
+| Input tokens read | 27,000 tokens | Self-estimate from skill, model notes, pricing, template, scenario and calculator reads |
+| Output tokens | 2940 tokens | Self-estimate, record characters divided by four |
+| Wall clock | 3 minutes | Self-estimate for the decision |
+| Priced | 0.14 USD | Self-estimate at Sonnet 1h write and output rates from the 2026-12-07 table |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-fable-5-2",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 120000,
+    "T": 30,
+    "F": 5000,
+    "O": 2400,
+    "B": 86450,
+    "R": 40000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 12,
+    "Ra": 30000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 6,
+  "totals": {
+    "cost_continue": "2.30",
+    "cost_fresh": "9.90",
+    "cost_split": "5.46",
+    "t_star": null
+  },
+  "draft": {
+    "side": "fresh",
+    "by": "class"
+  },
+  "guardrails_triggered": [],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-fable-5-2",
+    "effort": "xhigh",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 27000,
+    "output_tokens": 2940,
+    "minutes": 3,
+    "usd": "0.14"
+  }
+}
+```

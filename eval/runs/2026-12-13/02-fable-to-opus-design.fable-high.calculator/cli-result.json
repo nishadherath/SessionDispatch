@@ -1,0 +1,160 @@
+{
+  "duration_api_ms": 339484,
+  "stop_reason": "end_turn",
+  "session_id": "34c0a511-b421-4783-82a6-541251bc2b58",
+  "total_cost_usd": 6.324669999999999,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 284613,
+    "cache_read_input_tokens": 2227030,
+    "output_tokens": 33132,
+    "output_tokens_details": {
+      "thinking_tokens": 22311
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 284613,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 52,
+        "cache_read_input_tokens": 281191,
+        "cache_creation_input_tokens": 308,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 308
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-fable-5-2": {
+      "inputTokens": 22,
+      "outputTokens": 33132,
+      "cacheReadInputTokens": 2227030,
+      "cacheCreationInputTokens": 284613,
+      "webSearchRequests": 0,
+      "costUSD": 6.324669999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 22311,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 284613,
+      "canonicalModel": "claude-fable-5-2",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01NLgycYqmUNXYzAsJFrLgdk",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/02-fable-to-opus-design.fable-high.calculator/skill\" && date +%H:%M:%S && cat pricing/2026-12-12.json && echo ---- && cat templates/decision-record.md && echo ---- && cat templates/handoff.md && echo ---- && for f in models/*.md; do echo \"== $f\"; cat \"$f\"; done",
+        "description": "Read price table, templates and model notes"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01DTqb2cvv4gukv4XjCd4K5o",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-13/02-fable-to-opus-design.fable-high.calculator/skill\" && BASE=\"--current claude-fable-5-1 --W 1000000 --K 970000 --B 86450 --R 20000 --H 2500 --L 0 --Ta 15 --Ra 30000 --To 0 --coordinator this --ttl 5m --compacted no --today 2026-12-13\" && run() { echo \"## $1\"; shift; node scripts/dispatch.mjs $BASE \"$@\" | grep -E \"^(crosses|n_cont|n_fresh|  = |T\\* |Draft|Split|cost_split)|Warning|warning\"; } && run \"T48\" --target opus --C0 254081 --T 48 --F 3000 --O 3000 --M 0 && run \"T102\" --target opus --C0 254081 --T 102 --F 3000 --O 3000 --M 0 && run \"T120\" --target opus --C0 254081 --T 120 --F 3000 --O 3000 --M 0 && run \"O1427\" --target opus --C0 254081 --T 60 --F 3000 --O 1427 --M 0 && run \"O1427 T48\" --target opus --C0 254081 --T 48 --F 3000 --O 1427 --M 0 && run \"O4800\" --target opus --C0 254081 --T 60 --F 3000 --O 4800 --M 0 && run \"C0-30pct\" --target opus --C0 177857 --T 60 --F 3000 --O 3000 --M 0 && run \"M1\" --target opus --C0 254081 --T 60 --F 3000 --O 3000 --M 1 && run \"target fable\" --target fable --C0 254081 --T 60 --F 3000 --O 3000 --M 0 && run \"F8000\" --target opus --C0 254081 --T 60 --F 8000 --O 3000 --M 0",
+        "description": "Run calculator with adverse input variants"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 23,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 8195,
+  "type": "result",
+  "duration_ms": 458445,
+  "uuid": "fb434f39-e26b-4684-87ab-bfd1f916a3f5",
+  "ttft_stream_ms": 7286,
+  "time_to_request_ms": 4967,
+  "time_to_request_phases_ms": {
+    "other": 19,
+    "system_prompt": 1760,
+    "resume_other": 2,
+    "process_user_input": 9,
+    "input_attachments": 37,
+    "input_hooks": 8,
+    "conversation_append": 1,
+    "tool_pool_refresh": 9,
+    "init_message": 523,
+    "init_frame_send": 4,
+    "engine_pickup": 3,
+    "loop_entry": 13,
+    "message_prep": 5,
+    "model_config_wait": 2211,
+    "autocompact": 282,
+    "request_announcements": 18,
+    "query_setup": 5,
+    "model_gates": 3,
+    "tool_schema_build": 16,
+    "message_normalization": 9,
+    "client_creation": 11,
+    "request_build": 19
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 1621,
+  "time_to_request_cpu_ms": 2250,
+  "time_to_request_major_faults": 13657,
+  "input_attachments_detail": {
+    "slowest_producer": "model",
+    "slowest_producer_ms": 4,
+    "cpu_ms": 16,
+    "major_faults": 362,
+    "setup_ms": 2,
+    "prompt_producers_ms": 2,
+    "ambient_start_ms": 21,
+    "ambient_wait_ms": 4,
+    "render_ms": 5,
+    "producers": 43,
+    "token_counts": 0
+  },
+  "first_content_frame_ms": 7287,
+  "queued_turn_count": 0,
+  "result_index": 0
+}

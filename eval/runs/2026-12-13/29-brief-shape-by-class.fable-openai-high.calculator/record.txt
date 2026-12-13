@@ -1,0 +1,153 @@
+## Session dispatch decision
+
+**Fresh by class.** Dispatch the report rename to Haiku at medium and the whole-project cost model to Fable at medium, in parallel. At desktop sub-agent rates the two pieces cost USD 7.28 together, or USD 7.33 including the briefs.
+
+On 2026-12-13 the Claude Code desktop app reports `claude-opus-5-5` at high. Step 0 runs because the operator requested dispatch, the plan has 60 turns, and work is being delegated across classes and efforts. The decision allowance is 4,000 tokens and 10 minutes.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula and prices | Formula 2026-12-12, table `pricing/2026-12-07.json` | Supplied skill and newest installed table. Anthropic fetched 2026-12-07, age 6 days, maximum 14 days. |
+| Current and target | `claude-opus-5-5` to `claude-fable-5-2` | Harness report for current. Matrix row 5 sets the whole-stage target, resolved to the first Fable row for Anthropic. |
+| W, K, C0 | 1,000,000, 970,000, 180,000 tokens | Usage tool. K is 97% of W. No previous compaction. |
+| Cache lifetime | 1h for the session, 5m for desktop Agent pieces | Usage report attributes every session write to 1h. Step 7 measured 5m for Agent writes. |
+| T | 60 turns, A 20 and B 40 | Operator's plan. |
+| F, O, G | 3,000 input, 1,500 output, 4,500 growth in tokens per turn | Stated skill defaults, originally at high. Unmeasured at medium. Both input and output stay in context. |
+| B, R | 86,450 and 25,000 tokens | B measured as usage total less Messages. Use B as an estimate for each sub-agent, whose separate baseline is unknown. R is the supplied combined estimate for design notes, module and handoff. |
+| H, S | 2,500 and 30,000 tokens | Default H for roughly 100 lines. Default S from seven desktop compactions. |
+| M, L, unrecorded context | 0 misses, 0 turns, none | Default M, no measurement or expected review pause. All needed context is on disk. A new worker's initial cache write is priced. |
+| Ta, Ra | 12 turns, 30,000 tokens | Operator's estimates for hypothetical acceptance. |
+| To, Fo, Oo | 0 turns per piece, defaults 3,000 input and 3,000 output tokens per turn | Parent briefs and launches, then ends. Operator receives, verifies and merges. No coordinating model calls. |
+| Task and scope | A row 1, mechanical. B row 5, design-heavy | Operator specifies the 14-file rename and assigns the whole-project derivations to the top class. Both write and commit locally. No irreversible or outward-facing step. |
+| Model notes applied | `models/claude-opus-5-5.md`, `models/claude-fable-5-2.md`, `models/claude-sonnet-5-5.md` | Opus is the brief writer, Fable runs B, Sonnet figures only in the split comparison. No Haiku note. Fable's high-assessment output estimate does not apply at medium. |
+
+### Step A. Continue or hand off
+
+Calculator results at the session's 1h lifetime. Context figures are tokens, costs are USD.
+
+```text
+G       = F + O                  = 4,500
+C_end   = C0 + T × G             = 450,000
+crosses = C_end > K              = false
+C_re    = B + S + R              = 141,450
+n_cont  = 0       C_cont  = 315,000 average
+n_fresh = 0       C_fresh = 246,450 average, ending at 381,450
+
+cost_continue = reads 3.780 + growth writes 2.160 + output 1.800 = 7.74 USD
+cost_fresh    = handoff 0.050 + initial write 1.783 + reads 2.957
+              + growth writes 4.320 + output 3.600 = 12.71 USD
+T*            = n/a, the model changes
+cost_split    = handoff 0.050 + Sonnet run 3.905 + Opus acceptance 2.068 = 6.02 USD
+cost_coord    = 0.00 USD for fresh (1 piece), split (2) and Step B (2)
+                at To 0, also 0.00 USD for a separate Sonnet coordinator at To 0
+```
+
+Miss, compaction and rediscovery charges are zero. Rates below are USD per million tokens, from the Anthropic rows.
+
+| Model | Input | Output | Cache read | 1h write | 5m write |
+|---|---:|---:|---:|---:|---:|
+| Opus 5.5 | 4 | 20 | 0.20 | 8 | 5 |
+| Fable 5.2 | 8 | 40 | 0.20 | 16 | 10 |
+| Sonnet 5.5 | 2 | 10 | 0.10 | 4 | 2.5 |
+| Haiku 5.5 base | 0.10 | 0.50 | 0.01 | 0.20 | 0.125 |
+| Haiku 5.5 above 100,000 tokens | 0.50 | 2.50 | 0.05 | 1 | 0.625 |
+
+**Draft verdict: fresh, by class.** Fresh costs USD 4.97 more, 64.2% of the smaller total. The USD 6.02 Sonnet run with fresh Opus-high acceptance saves USD 6.69 against fresh Fable. B's derivations cannot be specified in advance, so that split fails the eligibility test in step 2.1.
+
+### Step B. Model, effort and concurrency
+
+| Piece | Class and model | Effort | Execution | Oracle | Cost at 1h | Cost at 5m |
+|---|---|---|---|---|---:|---:|
+| A, rename | Haiku `claude-haiku-5-5` | medium | Parallel, 20 turns | `node scripts/check.mjs` exits 0 | USD 0.43 | USD 0.36 |
+| B, cost model | Fable `claude-fable-5-2` | medium | Parallel, 40 turns | `node scripts/model-check.mjs` exits 0 with 0 findings | USD 8.67 | USD 6.93 |
+
+Both pieces start at B + R = 111,450 tokens. All 20 Haiku turns attract the long-context rate. The plan uses the 5m sum before rounding, USD 7.28, plus USD 0.00 for coordination. At 1h the pieces would cost USD 9.11 before the USD 0.05 handoff.
+
+A takes the repository-writing floor of medium. B takes the operator's medium setting under the Fable note's oracle provision. Retry a reasoning failure on B in a new high-effort run. At low, holding unmeasured O and T fixed, B would still project to USD 6.93 at 5m or USD 8.67 at 1h. There is no measured low-effort saving here. On Fable, xhigh not measured for this task.
+
+Write the briefs, then start both Agent calls with explicit model and effort on separate local branches. The longest chain is briefing, reading, then B's 40 turns. Allow about 10 minutes for writing and committing the briefs and 5 minutes for parallel reading, plus the slower worker's runtime. Operator verification and merge time is additional. Neither turn duration nor operator time is measured.
+
+### Guardrails checked
+
+1. Both pieces exceed 10 turns.
+2. B involves design. The session has never compacted, and neither projection reaches K.
+3. All changes and commits are local. No approval step applies.
+4. The family and class rows in the named table supply all model IDs.
+5. The Anthropic prices are 6 days old and complete for both lifetimes.
+6. The comparison uses a fresh Opus-high acceptor for a Sonnet author. The chosen plan has human verification.
+7. The cost table below puts the record within 4,000 tokens and the decision within 10 minutes.
+8. The reported Opus/high matches the deciding session. The parent sets each Agent's model and effort on launch.
+
+### Adversarial pass
+
+Continuing on Opus saves USD 4.97 against the single fresh Fable session and avoids a handoff. Its working context fits comfortably through all 60 turns. The reason to pay for Fable is the whole-project derivation, which the operator assigns to row 5 even with a cheap failure check.
+
+- **C0 and K.** A 30% error in measured C0 would give 126,000 to 234,000 tokens and move continue by USD 0.65 in either direction. Neither endpoint compacts.
+- **T.** Doubling the plan to 120 turns is the largest tested cost change. The 1h calculator gives continue **USD 18.72**, fresh **USD 26.83**, split **USD 11.10**. Fresh still wins by class.
+- **F and O.** Both are estimates. Longer derivations could increase B's output. The Fable note's 4,000 tokens per turn were estimated for assessments at high.
+- **B and R.** A smaller Agent baseline would reduce the first write and could move some Haiku turns below its price threshold. Additional project instructions would increase R.
+- **H, S and acceptance.** Longer briefs raise the handoff charge. S has no effect without compaction. Ta and Ra affect only the ineligible split.
+- **M and coordination.** No review pauses during execution are expected. A tool pause longer than 5 minutes can miss on a worker even while the parent cache is warm. To stays zero because verification and merging are human work.
+- **Task type.** A is a binding rename. B's oracle can catch a bad model, but deriving a correct one still requires row 5.
+- **Prices.** Rates are within the 14-day limit. Haiku crosses its price threshold with the initial read set. The calculator prices each turn at its own tier.
+- **Loss.** The operator says the on-disk record is complete. A missing design decision would add handoff or rediscovery work.
+
+The draft holds. The doubled T is a stress test, and no measured input changes the class requirement.
+
+### Final verdict
+
+**Fresh, `claude-fable-5-2`, medium** for the cost model, alongside `claude-haiku-5-5`, medium for the rename. The Opus parent submits the following briefs in parallel and ends. The operator checks each note against its oracle and merges the local commits.
+
+### Brief for piece A
+
+1. Start on the assigned A branch in its clean worktree with model `claude-haiku-5-5` at medium effort.
+2. Open the report module identified in the handoff.
+3. Locate the declaration and references in those files with `git grep -n -w readTable` from the report module directory.
+4. Apply the editor's Rename Symbol command at the report function declaration with the exact new name `loadTable`.
+5. Inspect `git diff` for a rename of that binding across exactly the 14 report files, including imports, exports and call sites.
+6. Run `node scripts/check.mjs` to exit 0.
+7. Commit the verified rename locally with `git commit -am "Rename readTable to loadTable in the report module"`.
+8. Obtain the commit ID with `git rev-parse --short HEAD`.
+9. Return one line in this format (example): `A | 14 files | readTable -> loadTable | node scripts/check.mjs | exit 0 | commit a1b2c3d`.
+10. Use Australian English for any prose.
+11. The projection is for the operator. It is not a limit for you.
+12. If execution passes twice the projection, write one line with the cause and continue unless escalation is due.
+13. Finish the whole task, work through usual errors, and stop only for a deliberate blocker.
+14. For a deliberate blocker, send five lines giving the goal, obstacle, attempts, evidence and decision needed.
+
+### Brief for piece B
+
+**Goal.** Deliver a reproducible cost model for the whole project on the assigned B branch. Run as `claude-fable-5-2` at medium effort.
+**Constraints.** Use the design notes, module and handoff as the project record. The report rename belongs to A. Work within B's file set and commit locally. Choose the modelling method.
+**Deliverable.** Give the inputs with units and sources, the formulas, and the resulting numbers. Identify assumptions that affect the totals. Use Australian English.
+**Oracle.** Run `node scripts/model-check.mjs`. It must exit 0 with 0 findings.
+**Done.** The committed model covers the whole project and passes the oracle. Give the operator the commit ID, model location, totals and check result in your note.
+The projection is for the operator. It is not a limit for you.
+If execution passes twice the projection, write one line with the cause and continue unless escalation is due.
+Finish the whole task, work through usual errors, and stop only for a deliberate blocker.
+For a deliberate blocker, send five lines giving the goal, obstacle, attempts, evidence and decision needed.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---:|---|
+| Context at start | 180,000 tokens | Stated session usage report |
+| Context at end | 205,129 tokens | Self-estimate, start plus reads and output |
+| Input tokens read | 22,000 tokens | Self-estimate from skill text, relevant prices, notes, templates and calculator output |
+| Output tokens | 3,129 tokens | Self-estimate, record characters divided by four |
+| Wall clock | 4 minutes | Self-estimate for the decision, no second harness timestamp supplied |
+| Priced | USD 0.24 | Self-estimate at Opus 1h write USD 8 and output USD 20 per million tokens, table 2026-12-07 |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current":"claude-opus-5-5","target":"claude-fable-5-2","W":1000000,"K":970000,"C0":180000,"T":60,"F":3000,"O":1500,"B":86450,"R":25000,"H":2500,"M":0,"L":0,"compacted":false,"Ta":12,"Ra":30000,"G":null,"To":0,"Fo":null,"Oo":null,"coordinator":null,"ttl":"1h"},
+  "table_age_days": 6,
+  "totals": {"cost_continue":"7.74","cost_fresh":"12.71","cost_split":"6.02","t_star":null},
+  "draft": {"side":"fresh","by":"class"},
+  "guardrails_triggered": [],
+  "final": {"outcome":"fresh","model":"claude-fable-5-2","effort":"medium","approval_step":null},
+  "cost_of_deciding": {"input_tokens":22000,"output_tokens":3129,"minutes":4,"usd":"0.24"}
+}
+```
