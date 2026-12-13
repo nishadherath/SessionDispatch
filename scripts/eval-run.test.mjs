@@ -320,9 +320,13 @@ test("C8: a codex run is started from its sandbox, its events become usage.json 
 test("C8: a class with no row of its own in the family is refused, not run as the class above", async () => {
   const work = tmpDir("eval-n2b-family");
   try {
-    prep(work, { family: "kimi" });
-    await assert.rejects(runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true }), /no model id for subject class sonnet in family kimi/);
-    // The same manifest now holds a google run too; name it, since the kimi run still has no model to plan.
+    // From the table of 2026-12-13 (decision D29) kimi has opus and sonnet rows, and no haiku or fable row.
+    // A fable subject has no row at or above its class; a haiku subject has only the sonnet row above it.
+    const fable = prep(work, { family: "kimi", subjects: ["fable"] }).runs.map((r) => r.run);
+    await assert.rejects(runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, only: fable }), /no model id for subject class fable in family kimi/);
+    const haiku = prep(work, { family: "kimi", subjects: ["haiku"] }).runs.map((r) => r.run);
+    await assert.rejects(runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, only: haiku }), /family kimi has no haiku row in the table in force \(the next class up is /);
+    // The same manifest now holds a google run too; name it, since the kimi runs still have no model to plan.
     const only = prep(work, { harness: "codex", family: "google" }).runs.map((r) => r.run);
     const dry = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, only });
     assert.equal(dry.plan[0].model, "gemini-4-hydrogen");
