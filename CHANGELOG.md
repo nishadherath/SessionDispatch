@@ -2,6 +2,13 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-13: Decision D29, option A. The 17 models of deepseek, kimi and
+  glm in the table of 2026-12-13 have a class: the vendor's flagship models
+  are `opus`, the flash models are `haiku`, the others are `sonnet`. Each
+  class is the operator's decision from the vendor's words and the prices,
+  not a measurement, and each row's note says so. The table has no
+  incomplete entry.
+
 - 2026-12-13: Stage D26 (decision D26, option A). The price table of
   2026-12-13 has figures and reasoning levels for deepseek (2 models), kimi
   (6) and glm (9), from a live read of the vendor pages with two reads that

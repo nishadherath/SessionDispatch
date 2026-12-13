@@ -7,7 +7,11 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-13, sixty-fourth update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-13, sixty-fifth update, by the coordinating session (claude-fable-5-2, high).
+The operator decided D29 on 2026-12-13: "Option A". The 17 models of deepseek, kimi and glm have a class in `pricing/2026-12-13.json` (6 opus, 8 sonnet, 3 haiku); the validator reports 0 incomplete entries. The table was changed in place on the day of its publication, because a table cannot have a later date than today; a copy that pulled the file before the change gets the classes with the next dated table (the weekly refresh of 2026-12-19 at the latest).
+Stage N3: cell A1 (Sonnet, `medium`) passed, 30 of 31 against a bar of 29 (N3's report, not yet checked here); 40.00 USD at list price of a ceiling of 260 USD. Cell A2 runs.
+Open for the operator: finding A1 of the N3 acceptance, when its record is merged.
+The sixty-fourth update, of 2026-12-13, by the coordinating session (claude-fable-5-2, high), follows.
 Done since the last update: Stage D26. The table `pricing/2026-12-13.json` has figures and reasoning levels for deepseek (2 models), kimi (6) and glm (9), from a live read with two reads that agree; each class is null. The branch is merged into `main`: 267 of 267 tests, gate exit 0 (182 files, 0 findings). Measured: 60 calls, 1.409 USD against 1.71 USD projected.
 Stage N3: the acceptance of Stage N2 and Stage M3b is complete on its branch (`refs/heads/claude/stage-n3-proof-7ec895`, not merged): accepted with 53 findings, 3 high (all fixed), 21 medium, 29 low. The one-cell guard is removed there (`8f7e57a`). Cell A1 runs.
 A cost fact from N3: one Sonnet run costs 1.12 USD at list price, and the design used 0.47 USD (it priced writes at the 5-minute figure; the subjects write 1-hour entries). The estimate for tiers A to C is now 200 to 260 USD (from one run, a rough estimate), not 110 USD. The coordinating session told N3 to finish tier A under 110 USD and to hold tiers B and C until the operator answers.
@@ -130,7 +134,7 @@ From `docs/design-2026-12-12-capability.md` section 10 and from the reports of t
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
 | 1 | The one-cell guard in `eval/run.mjs` and its test | Stage N3, as its first fix | less than 1 USD | permitted by the operator on 2026-12-13 |
-| 2 | The classes of the 17 models of deepseek, kimi and glm (D29); then a table with the classes | the operator decides; the coordinating session writes the table | 10 min of review, less than 1 USD | the operator's answer |
+| 2 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
 | 3 | The calculator refuses a `max_age_days` above 14 (low) | sonnet, medium | less than 1 USD | none |
 | 4 | The scorer takes S from the record; the calculator gives exit 3, not a stack trace, for a table with no 1-hour price (both low) | sonnet, medium | less than 2 USD | none |
 
@@ -172,7 +176,7 @@ assessment; D8 and D9 are repeated below.
 - D27 How much of Stage N3 runs (N1, 2026-12-12): decided 2026-12-13, C: tiers A, B and C in that order, about 110 USD of runs (estimate), with a stop when a cell is below the bar.
 - D28 Which logins N3 can use without a person (N1, 2026-12-12): decided 2026-12-13, A: Codex and Antigravity, after the doctor command shows a login; if it shows none, Codex only.
 - D27 again (N3, 2026-12-13): decided 2026-12-13, A ("Yes, all tiers"): all three tiers at the new estimate of 200 to 260 USD of plan usage, a ceiling of 260 USD at list price, no new cell at 90 percent of the weekly figure, a full stop when usage credits show a spend.
-- D29 The classes of the 17 models of deepseek, kimi and glm (D26, 2026-12-13): open. Recommended A: the vendor's flagship is opus (`deepseek-v4-pro`; `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `kimi-k3`; `glm-5.4`, `glm-5.3`), the flash models are haiku (`deepseek-flash`, `glm-5.3-flash`, `glm-5.3-flashx`), the others are sonnet. Each class is a proposal from the vendor's words and the prices, not a measurement.
+- D29 The classes of the 17 models of deepseek, kimi and glm (D26, 2026-12-13): decided 2026-12-13, A ("Option A"): the vendor's flagship is opus (`deepseek-v4-pro`; `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `kimi-k3`; `glm-5.4`, `glm-5.3`), the flash models are haiku (`deepseek-flash`, `glm-5.3-flash`, `glm-5.3-flashx`), the others are sonnet. Each class is a placement from the vendor's words and the prices, not a measurement.
 - F3-7 H2's runner (the coordinating session's, not the operator's): A, the `Agent` runner as H1 used it, decided 2026-10-30 so that H1 and H2 share one harness and F4 can attribute any change to the text; S4's CLI runner follows H2.
 - Carried from Stage 0: whether to paste the printed pointer blocks into `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`: answered yes by the operator on 2026-10-30 (S3); the blocks were already there and stay.
 

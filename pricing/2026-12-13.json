@@ -649,7 +649,7 @@
       "effort_fetched": "2026-12-13",
       "models": {
         "deepseek-flash": {
-          "class": null,
+          "class": "haiku",
           "effort": {
             "levels": [
               "low",
@@ -669,10 +669,10 @@
           "output": 1.2,
           "cache_read": 0.006,
           "cache_write": 0.3,
-          "note": "Peak rates read 2026-12-13 (01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays); off-peak is half: input 0.15, output 0.6, cache_read 0.003. No cache write price on the page, so cache_write equals input. Served by DeepSeek-V4.1-Flash-1017; the retired names deepseek-v4-flash and deepseek-v4-flash-vision-exp bill at this price."
+          "note": "Peak rates read 2026-12-13 (01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays); off-peak is half: input 0.15, output 0.6, cache_read 0.003. No cache write price on the page, so cache_write equals input. Served by DeepSeek-V4.1-Flash-1017; the retired names deepseek-v4-flash and deepseek-v4-flash-vision-exp bill at this price. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "deepseek-v4-pro": {
-          "class": null,
+          "class": "opus",
           "effort": {
             "levels": [
               "low",
@@ -692,7 +692,7 @@
           "output": 3.96,
           "cache_read": 0.044,
           "cache_write": 1.32,
-          "note": "Peak rates read 2026-12-13; off-peak is half: input 0.66, output 1.98, cache_read 0.022. No cache write price on the page, so cache_write equals input. Version DeepSeek-V4-Pro-0813."
+          "note": "Peak rates read 2026-12-13; off-peak is half: input 0.66, output 1.98, cache_read 0.022. No cache write price on the page, so cache_write equals input. Version DeepSeek-V4-Pro-0813. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         }
       },
       "fetched_by": "live read 2026-12-13, two reads of https://api-docs.deepseek.com/quick_start/pricing (two separate fetches, same figures); the page uses the symbol $ and names no currency code, read as USD; peak-hour rates written, off-peak rates are half (in each note); no cache write price on the page, so cache_write equals the cache-miss input price",
@@ -705,7 +705,7 @@
       "effort_fetched": "2026-12-13",
       "models": {
         "kimi-k3.1-pro": {
-          "class": null,
+          "class": "opus",
           "effort": {
             "levels": [
               "low",
@@ -726,10 +726,10 @@
           "cache_read": 0.2,
           "cache_write": 2,
           "cache_write_1h": 4,
-          "note": "Read 2026-12-13. Context 1,048,576 tokens. Vendor: a post-trained version of Kimi K3 with substantially larger post-training compute. Batch inference is 60 percent of the standard price."
+          "note": "Read 2026-12-13. Context 1,048,576 tokens. Vendor: a post-trained version of Kimi K3 with substantially larger post-training compute. Batch inference is 60 percent of the standard price. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "kimi-k3.1-pro-highspeed": {
-          "class": null,
+          "class": "opus",
           "effort": {
             "levels": [
               "low",
@@ -750,10 +750,10 @@
           "cache_read": 0.2,
           "cache_write": 4,
           "cache_write_1h": 8,
-          "note": "Read 2026-12-13. Vendor: 2 to 3 times the speed of K3.1 Pro."
+          "note": "Read 2026-12-13. Vendor: 2 to 3 times the speed of K3.1 Pro. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "kimi-k3": {
-          "class": null,
+          "class": "opus",
           "effort": {
             "levels": [
               "low",
@@ -774,34 +774,34 @@
           "cache_read": 0.3,
           "cache_write": 3,
           "cache_write_1h": 6,
-          "note": "Read 2026-12-13. Context 1,048,576 tokens. Batch inference is 60 percent of the standard price."
+          "note": "Read 2026-12-13. Context 1,048,576 tokens. Batch inference is 60 percent of the standard price. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "kimi-k2.7-code": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 0.95,
           "output": 4,
           "cache_read": 0.19,
           "cache_write": 0.95,
-          "note": "Read 2026-12-13. Context 262,144 tokens. No cache write price listed, so cache_write equals input. The vendor plans to retire all K2 models by the end of December 2026."
+          "note": "Read 2026-12-13. Context 262,144 tokens. No cache write price listed, so cache_write equals input. The vendor plans to retire all K2 models by the end of December 2026. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "kimi-k2.7-code-highspeed": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 1.9,
           "output": 8,
           "cache_read": 0.38,
           "cache_write": 1.9,
-          "note": "Read 2026-12-13. Context 262,144 tokens. No cache write price listed, so cache_write equals input. K2 retirement planned for the end of December 2026."
+          "note": "Read 2026-12-13. Context 262,144 tokens. No cache write price listed, so cache_write equals input. K2 retirement planned for the end of December 2026. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "kimi-k2.6": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 0.95,
           "output": 4,
           "cache_read": 0.16,
           "cache_write": 0.95,
-          "note": "Read 2026-12-13. Context 262,144 tokens. No cache write price listed, so cache_write equals input. K2 retirement planned for the end of December 2026."
+          "note": "Read 2026-12-13. Context 262,144 tokens. No cache write price listed, so cache_write equals input. K2 retirement planned for the end of December 2026. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         }
       },
       "fetched_by": "live read 2026-12-13, two reads in the built-in browser of https://platform.kimi.ai/docs/pricing (the old source platform.moonshot.ai/docs/pricing answers 301 to it, and it shows /docs/pricing/chat); the plain fetch tool gets empty tables, so the figures come from the rendered table; USD per MTok; K3 rows: 5m writes and 1h writes are priced, cached input at the cache-hit price; K2 rows list no cache write price, so cache_write equals input",
@@ -814,85 +814,85 @@
       "effort_fetched": "2026-12-13",
       "models": {
         "glm-5.4": {
-          "class": null,
+          "class": "opus",
           "effort": null,
           "input": 1.4,
           "output": 4.4,
           "cache_read": 0.26,
           "cache_write": 1.4,
-          "note": "Read 2026-12-13. Vendor: Z.ai's latest flagship model; context 1M tokens, maximum output 128K; thinking is forced. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Vendor: Z.ai's latest flagship model; context 1M tokens, maximum output 128K; thinking is forced. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-5.3": {
-          "class": null,
+          "class": "opus",
           "effort": null,
           "input": 1.4,
           "output": 4.4,
           "cache_read": 0.26,
           "cache_write": 1.4,
-          "note": "Read 2026-12-13. Thinking is forced. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Thinking is forced. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-5.3-flash": {
-          "class": null,
+          "class": "haiku",
           "effort": null,
           "input": 0.15,
           "output": 0.5,
           "cache_read": 0.03,
           "cache_write": 0.15,
-          "note": "Read 2026-12-13. Vendor: stronger intelligence than GLM-5.2 at an exceptionally low cost; thinking cannot be disabled. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Vendor: stronger intelligence than GLM-5.2 at an exceptionally low cost; thinking cannot be disabled. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-5.3-flashx": {
-          "class": null,
+          "class": "haiku",
           "effort": null,
           "input": 0.37,
           "output": 1.25,
           "cache_read": 0.075,
           "cache_write": 0.37,
-          "note": "Read 2026-12-13. Vendor: the faster variant, about 200 tokens per second. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Vendor: the faster variant, about 200 tokens per second. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-5.2": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 1.4,
           "output": 4.4,
           "cache_read": 0.26,
           "cache_write": 1.4,
-          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-5.1": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 1.4,
           "output": 4.4,
           "cache_read": 0.26,
           "cache_write": 1.4,
-          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-5": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 1,
           "output": 3.2,
           "cache_read": 0.2,
           "cache_write": 1,
-          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-4.7": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 0.6,
           "output": 2.2,
           "cache_read": 0.11,
           "cache_write": 0.6,
-          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Thinking is on by default. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         },
         "glm-4.6": {
-          "class": null,
+          "class": "sonnet",
           "effort": null,
           "input": 0.6,
           "output": 2.2,
           "cache_read": 0.11,
           "cache_write": 0.6,
-          "note": "Read 2026-12-13. Hybrid thinking. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input."
+          "note": "Read 2026-12-13. Hybrid thinking. Cached input storage is Limited-time Free; no write price listed, so cache_write equals input. Class: the operator's decision D29 of 2026-12-13 (option A), placed from the vendor's words and the prices, not from a measurement."
         }
       },
       "fetched_by": "live read 2026-12-13, two reads of https://docs.z.ai/guides/overview/pricing (the page states all prices are in USD, per million tokens); rows: the Latest Models text table plus the five newest-generation rows of the other text list; cached input storage is Limited-time Free on every row and is not a figure in this table; cache_write equals input (no write price listed)",
