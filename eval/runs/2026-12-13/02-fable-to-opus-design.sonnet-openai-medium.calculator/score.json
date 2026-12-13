@@ -1,0 +1,74 @@
+{
+  "scenario": "02-fable-to-opus-design",
+  "subject": "sonnet",
+  "arm": "calculator",
+  "cell": {
+    "harness": "codex",
+    "family": "openai",
+    "effort": "medium"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "fresh",
+  "final_ok": false,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 3,
+    "correct": 1,
+    "missing": 0,
+    "max_error_usd": 2.9247,
+    "rule_ok": true,
+    "errors": [
+      {
+        "figure": "cost_fresh",
+        "why": "outside half a unit of the last decimal"
+      },
+      {
+        "figure": "cost_split",
+        "why": "outside half a unit of the last decimal"
+      }
+    ]
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 19,
+    "misses": []
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 14000,
+    "reported_minutes": 3,
+    "measured_tokens": 362451,
+    "measured_minutes": 2.2257833333333332,
+    "record_tokens": 1962,
+    "usd_to_decide": 0.025,
+    "usd_measured": 0.0682,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.039
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": null,
+  "note": "first failed check: final.effort"
+}

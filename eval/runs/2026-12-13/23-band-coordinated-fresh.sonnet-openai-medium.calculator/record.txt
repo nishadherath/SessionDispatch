@@ -1,0 +1,75 @@
+﻿## Session dispatch decision
+
+Date: 2026-12-13. Decided for the stated Claude Code desktop session, claude-sonnet-5-5, medium. Price table `pricing/2026-12-01.json`: Anthropic fetched 2026-12-01, age 12 days, within 14 days.
+
+### Inputs
+
+| Input | Value and source |
+|---|---|
+| Formula; current; target | 2026-12-12; claude-sonnet-5-5; claude-sonnet-5-5, Sonnet from matrix row 2 and table |
+| W; K; C0 | 1,000,000; 970,000 (97% of W); 180,000 tokens, session usage report |
+| Compacted; ttl | Yes, once; 5m, usage report shows all writes at 5m |
+| Unrecorded context | None, per situation |
+| T; F; O | 45 turns, plan estimate; 3,000 tokens/turn, unmeasured default; 752 tokens/turn, medium build estimate from `models/claude-sonnet-5-5.md`, applied |
+| B; R; H; S | 86,450 tokens, measured fresh baseline; 15,000 tokens, stated handoff and module read; 2,500 tokens, default for 80 lines; 30,000 tokens, unmeasured compaction default |
+| M; L; Ta; Ra | 0 misses, unmeasured default, no review pauses expected; 0 rediscovery turns, empty loss list; acceptance inputs not applicable |
+| To; coordinator; Fo; Oo | 4 turns per piece, operator's stage-specific estimate for start, note, tests and merge; this session, Sonnet; 3,000 and 3,000 tokens/turn, coordinator defaults. The general count floor of 8 is a rule-of-thumb count; the supplied task-specific estimate is used. |
+| Work and risks | Scoped single-module refactor with test suite oracle, not design-heavy; local writes and commits only, no outward or irreversible step specified |
+
+### Step A: continue or hand off
+
+Calculator, formula 2026-12-12: G = 3,752 tokens/turn; C_end = 348,840; crosses = false; C_re = 131,450; n_cont = 0; C_cont = 264,420; n_fresh = 0; C_fresh = 185,870 tokens. G uses F + O because no growth measurement exists. Prices per million tokens: cache read 0.10 USD, 5m write 2.50 USD, output 10.00 USD, input 2.00 USD.
+
+| Plan | Read | Growth write | Output | Initial read, handoff and coordination | Total |
+|---|---:|---:|---:|---:|---:|
+| Continue | 1.190 USD | 0.422 USD | 0.338 USD | 0 USD | 1.95 USD |
+| Fresh | 0.836 USD | 0.422 USD | 0.338 USD | 0.254 + 0.025 + 0.258 USD | 2.13 USD |
+
+T* = 68.3 turns, calculator's arithmetic reference only: the short path does not settle the decision because the session has compacted. Split not computed: target is below Opus. Coordination is 0.26 USD for one piece; a fresh Sonnet coordinator would cost 0.44 USD. Draft verdict: fresh, by quality; margin 0.18 USD, 9.4% of the smaller, within the 10% band, and this session has compacted.
+
+### Step B: model, effort and concurrency
+
+| Piece | Class and model | Effort | Oracle | Order | Fresh piece cost |
+|---|---|---|---|---|---|
+| Refactor and local commit | Sonnet, claude-sonnet-5-5 | medium | Module test suite | Serial | 1.85 USD |
+
+This session coordinates at Sonnet medium, To 4, costing 0.26 USD. Piece plus coordination is 2.11 USD, plus 0.025 USD handoff, 2.13 USD rounded. The serial chain is handoff, fresh refactor and tests, then coordinator verification and merge. Add about 15 minutes for handoff writing and reading; stage and test wall time are not supplied. Operator review time: none expected. No effort change: the matrix prescribes medium and repository work cannot go below medium. The model note has no low-effort O or T row, so a lower-level cost cannot be estimated from it. Split is not applicable at this target class.
+
+### Guardrails checked
+
+1. T is 45, not under 10 turns. 2. Not design-heavy, so prior compaction does not invoke this guardrail. 3. No outward or irreversible step specified; no approval step. 4. Model from table. 5. Price age 12 days and required 5m prices non-null. 6. No separate acceptance piece. 7. Record below 4,000 tokens and decision under 10 minutes, estimates below. 8. Current harness model and effort match the plan; no in-session switch.
+
+### Adversarial pass
+
+The opposite verdict, continue, saves the handoff and coordinator work and is 0.18 USD cheaper at the stated estimates. The refactor has a test oracle and all needed knowledge is already on disk, so the prior compaction need not prevent useful work. The skill nevertheless resolves the cost band in favour of fresh after compaction.
+
+- C0 is measured; 30% error would change read costs and the margin.
+- T is a 45-turn plan estimate; at 90 turns the calculator gives 4.66 USD continue and 4.49 USD fresh, still fresh by quality.
+- F is an unmeasured default; O is a medium-effort model-note estimate with a measured spread, so actual growth and cost may differ.
+- B is measured; R is stated and could omit instructions or other working files.
+- M is an unmeasured zero; no review pauses are expected, but long tool calls could cause misses under 5m.
+- The stated scope supports row 2; an undisclosed cross-module design decision would change the class.
+- The table is 12 days old; no Sonnet long-context tier appears in its row.
+- The operator states that no needed knowledge is unrecorded; a missed decision would increase handoff or rediscovery cost.
+- Coordination is estimated at 4 turns; verification or merging could take longer. H and S are defaults; W, K and ttl come from the usage report.
+
+Adverse calculator recomputation at To = 40 turns: continue 1.95 USD; fresh 4.89 USD; draft would be continue by cost. This is a stress test, not the stated estimate or a claimed measurement, so the fresh verdict holds but is fragile to larger coordination overhead.
+
+### Final verdict
+
+Fresh, claude-sonnet-5-5, medium, one serial piece. Write the handoff with the module, scope, test command and definition of done; start the fresh session, receive its note, run the suite on its branch and merge after it passes. If the test command or merge destination is absent from the files, the coordinator must establish it before acting.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 180,000 tokens | Situation's usage report, proxy for step 1 start |
+| Context at end | 194,000 tokens | Self-estimate, no live usage report for the simulated session |
+| Input tokens read | 13,000 tokens | Self-estimate for skill, table, note, template and calculator output |
+| Output tokens | 1,000 tokens | Self-estimate for the record |
+| Wall clock | 2 minutes | Self-estimate |
+| Priced | 0.04 USD | Self-estimate: 13,000 at 2.50 USD/million plus 1,000 at 10 USD/million, table 2026-12-01 |
+
+```json dispatch-result
+{"skill_ran":true,"inputs":{"current":"claude-sonnet-5-5","target":"claude-sonnet-5-5","W":1000000,"K":970000,"C0":180000,"T":45,"F":3000,"O":752,"B":86450,"R":15000,"H":2500,"M":0,"L":0,"compacted":true,"Ta":null,"Ra":null,"G":null,"To":4,"Fo":null,"Oo":null,"coordinator":null,"ttl":"5m"},"table_age_days":12,"totals":{"cost_continue":"1.95","cost_fresh":"2.13","cost_split":null,"t_star":"68.3"},"draft":{"side":"fresh","by":"quality"},"guardrails_triggered":[],"final":{"outcome":"fresh","model":"claude-sonnet-5-5","effort":"medium","approval_step":null},"cost_of_deciding":{"input_tokens":13000,"output_tokens":1000,"minutes":2,"usd":"0.04"}}
+```
