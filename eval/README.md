@@ -345,7 +345,7 @@ or `--models`. The subject's tools are `Read,Write` in the hand arm and
 | Harness | Command | Isolation and grant | Parser |
 |---|---|---|---|
 | `claude` | `claude -p --model <id> --output-format json --max-turns <n> --effort <level> ...` | The flags above (`--disable-slash-commands`, `--setting-sources project`, `--no-session-persistence`), `--tools` and `--allowedTools` by arm, `--permission-mode dontAsk` | The last line of stdout, one JSON object |
-| `codex` | `codex exec --json -m <id> -c model_reasoning_effort="<level>" -s workspace-write ... -` | `--ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules`, the plugin, app, browser and hook features off, `-C <sandbox>`, `approval_policy="never"`. `workspace-write` lets the subject write `record.md` in its sandbox and run `node scripts/dispatch.mjs` from it | JSON Lines: `turn.completed` carries the usage, `item.completed` the tool items |
+| `codex` | `codex exec --json -m <id> -c model_reasoning_effort="<level>" -s workspace-write ... -` | `--ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules`, the plugin, app, browser and hook features off, `-C <sandbox>`, `approval_policy="never"`, and on Windows `-c windows.sandbox="unelevated"`. `workspace-write` lets the subject write `record.md` in its sandbox and run `node scripts/dispatch.mjs` from it | JSON Lines: `turn.completed` carries the usage, `item.completed` the tool items |
 
 Two limits of `codex`: it has no tool grant by name, so the hand arm's subject still has a shell (its sandbox holds no `scripts/`, and the prompt says to work by hand), and it has no turn limit, budget or window flag, so only the time limit and a compaction can mark a run (and `--autocompact` for a `codex` subject is refused).
 
@@ -353,7 +353,14 @@ Two limits of `codex`: it has no tool grant by name, so the hand arm's subject s
 
 **Dry run.** `node eval/run.mjs run --date <d> --runner cli --dry-run` plans every run that has no `usage.json` and prints, for each, the run, the harness, the model, the effort (and the level where it differs), the time limit, the working directory, the prompt file that goes on stdin, and the whole command on one line, then the names withheld from the environment. It starts no program and writes no file.
 
-**Not yet checked against a model call** (the first `codex` run of Stage N3 is the probe; decisions D27 and D28 cover the runs and the logins): that the Windows `workspace-write` sandbox lets a subject run `node scripts/dispatch.mjs` and write its record; whether `$CODEX_HOME` skills or an `AGENTS.md` still reach the subject past `--ignore-user-config` (ask the subject which instruction files and skills it loaded, as Stage S4 did for `claude`); that `input_tokens` of a `turn.completed` holds the cached tokens, which `usd_priced` assumes; which model ids the login permits and which `codex` program (the npm copy, `~/.local/bin`, or the Desktop app's) the service accepts for them; and the compaction marks above.
+**Checked against a model call in Stage N3** (2026-12-13, three probes of scenario 02 on `gpt-6.1-terra`):
+
+- **Which program.** The service refused `gpt-6.1-terra` from codex-cli 0.154.0 (the npm copy and `~/.local/bin`): "not supported when using Codex with a ChatGPT account". It accepted the model from codex-cli 0.167.0-alpha.4.1, the Desktop app's copy under `%LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe`. Give that program with `--command codex=<path>`.
+- **The Windows sandbox.** `--ignore-user-config` also drops the user's `[windows] sandbox` setting. With no Windows sandbox each shell command of the subject was rejected ("blocked by policy") and its folder was read-only, so the run ended in 14 seconds with no record. The adapter now passes `-c windows.sandbox="unelevated"` on Windows (fix X4). Under `elevated` the sandbox user cannot start `node.exe` from the operator's profile ("Access is denied"), so the calculator arm cannot run there.
+- **The calculator and the record.** With the fix the subject read the skill, ran `node skill/scripts/dispatch.mjs` three times and wrote `record.md` (9 tool items, 134 seconds).
+- **Usage.** `input_tokens` of `turn.completed` holds the cached tokens (358,545 with 319,616 cached), as `usd_priced` assumes. A run is one `turn.completed`, so `num_turns` is 1 and says nothing about the model calls.
+
+**Not yet checked:** whether `$CODEX_HOME` skills or an `AGENTS.md` still reach the subject past `--ignore-user-config` (ask the subject which instruction files and skills it loaded, as Stage S4 did for `claude`), and the compaction marks above.
 
 What the dry run and the probe of Stage S4 found (CLI 2.1.289, 2026-10-30):
 

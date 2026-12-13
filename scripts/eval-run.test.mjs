@@ -291,6 +291,10 @@ test("C8: the claude and codex arguments carry the model, the level, the isolati
   assert.equal(args.at(-1), "-", "the prompt comes on stdin");
   assert.equal(args.includes("danger-full-access") || args.some((a) => /bypass/.test(a)), false, "no sandbox bypass is ever passed");
   assert.equal(codexArgs({ model: "m", arm: "hand", sandbox: "/b", lastMessageFile: "/l" }).some((a) => /model_reasoning_effort/.test(a)), false);
+  const win = codexArgs({ model: "m", arm: "calculator", sandbox: "C:\\b", lastMessageFile: "C:\\l", platform: "win32" });
+  assert.equal(win[win.indexOf('windows.sandbox="unelevated"') - 1], "-c", "N3 fix X4: on Windows the adapter names the sandbox, because --ignore-user-config drops the user's setting");
+  assert.equal(codexArgs({ model: "m", arm: "calculator", sandbox: "/b", lastMessageFile: "/l", platform: "linux" }).some((a) => /windows\.sandbox/.test(a)), false);
+  assert.equal(win.some((a) => /elevated"$/.test(a) && !/unelevated"$/.test(a)), false, "the elevated sandbox user cannot start node from the operator's profile");
 });
 
 test("C8: a codex run is started from its sandbox, its events become usage.json priced from the table, and the model is the family's row", async () => {

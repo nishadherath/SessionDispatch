@@ -244,7 +244,12 @@ export const CLI_TOOLS = { hand: { tools: "Read,Write", allowed: "Read,Write" },
 // The codex subject. Flags are from `codex exec --help` (codex-cli 0.154.0, read 2026-12-12) and from the live runs of the
 // harness-dispatch skill (H3 of that skill, 2026-11-20) for the --disable names. The user's config, rules and session files stay out
 // (--ignore-user-config, --ignore-rules, --ephemeral); the plugin, app, browser and hook features that add tools outside the sandbox
-// are off. Nothing here is verified against a model call: Stage N3's first codex run is the probe (eval/README.md says what to ask).
+// are off. Stage N3's first codex runs were the probe (2026-12-13, codex-cli 0.167.0-alpha.4.1, the Desktop app's copy; the service
+// refused gpt-6.1-terra from the 0.154.0 copies). --ignore-user-config also drops the user's [windows] sandbox setting, and with no
+// Windows sandbox the service's client rejects each shell command ("blocked by policy") and the workspace is read-only. So on
+// Windows the adapter names the sandbox itself: "unelevated" (a restricted token of the same user). Under "elevated" the sandbox
+// user cannot start node.exe from the operator's profile ("Access is denied"), so the calculator arm cannot run there.
+const CODEX_WINDOWS_SANDBOX = ["-c", 'windows.sandbox="unelevated"'];
 const CODEX_OFF_FEATURES = ["plugins", "apps", "computer_use", "browser_use", "browser_use_external", "in_app_browser", "hooks"];
 const CODEX_ISOLATION = ["--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", ...CODEX_OFF_FEATURES.flatMap((f) => ["--disable", f])];
 const levelOk = (level) => level === null || (typeof level === "string" && /^[a-z0-9_-]+$/.test(level));
@@ -279,12 +284,13 @@ export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autoco
  * tool grant by name, so the arms differ only in that the calculator arm's sandbox holds scripts/ (prepare copies them for it): the
  * hand arm's subject still has a shell, which the arm's prompt tells it not to use for the arithmetic. That is a harness limit,
  * and eval/README.md says so. `effort` is the level the model takes (null: the harness's default). No turn limit, no budget and
- * no auto-compact window is passed: `codex exec` has no turn limit flag, and its compact setting is not verified.
+ * no auto-compact window is passed: `codex exec` has no turn limit flag, and its compact setting is not verified. On Windows
+ * (`platform` win32) the Windows sandbox is named on the command line, because --ignore-user-config drops the user's setting.
  */
-export function codexArgs({ model, arm, effort = null, sandbox, lastMessageFile }) {
+export function codexArgs({ model, arm, effort = null, sandbox, lastMessageFile, platform = process.platform }) {
   if (!CLI_TOOLS[arm]) throw new Error(`arm ${JSON.stringify(arm)} must be one of ${ARMS.join(", ")}`);
   if (!levelOk(effort)) throw new Error(`effort ${JSON.stringify(effort)} is not a level name`);
-  const args = ["exec", "--json", ...CODEX_ISOLATION, "-C", sandbox, "-m", model];
+  const args = ["exec", "--json", ...CODEX_ISOLATION, ...(platform === "win32" ? CODEX_WINDOWS_SANDBOX : []), "-C", sandbox, "-m", model];
   if (effort !== null) args.push("-c", `model_reasoning_effort="${effort}"`);
   args.push("-s", "workspace-write", "-c", 'approval_policy="never"', "-o", lastMessageFile, "-");
   return args;
