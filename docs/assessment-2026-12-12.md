@@ -108,6 +108,9 @@ about 1 USD). The standing approval for a push permits this.
   must give a measurement for each change (D10).
 - Prices stay in `pricing/<date>.json`. A change to the formula gets a new worked example
   (`AGENTS.md`, non-negotiable 8).
+- Added on 2026-12-19: stages Q1 to Q10 (skills, settings and sub-agent files for the latest
+  Claude Code and models) are in `docs/optimisation-2026-12-19.md`. They come after the stages
+  above. The order of this file does not change.
 
 ## 5. Limits of this file
 

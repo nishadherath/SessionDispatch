@@ -46,6 +46,10 @@ cost. The procedure is written for a model one or two classes below the
 frontier. The verdict comes from stated inputs and a formula, not from the
 model's confidence.
 
+The skills and Claude Code features that cut the cost of a session and raise
+the quality of its work, with a plan of ten stages (Q1 to Q10), are in
+[`docs/optimisation-2026-12-19.md`](docs/optimisation-2026-12-19.md).
+
 ## Layout
 
 | Path | What it is |
@@ -59,7 +63,7 @@ model's confidence.
 | `models/` | One model note per model that needs one, `<model id>.md`, read on demand by step 1.4.6. The gate checks its shape. Today: `claude-fable-5-2.md`. |
 | `scripts/` | `check.mjs` (the gate), `install.mjs` (installs the skill, checks installed copies, seeds a new project), `pricing-new.mjs` (starts a refresh), `dispatch.mjs` (the step 2 and 3.3 calculator) with `dispatch-core.mjs` (its arithmetic, shared with the gate), `*.test.mjs` with `fixtures/` (tests for the three). |
 | `eval/` | The skill's evaluation: 25 scenarios the calculator scores, each with the brief a subject sees and the expected verdict and guardrails; the rubric; the subject prompt. See `eval/README.md`. |
-| `docs/` | `operator-protocol.md` (the operator's standing instructions), `handoffs/`, `status.md` (the live status), `operator-preferences.json` (the two questions asked once) and the dated assessments. |
+| `docs/` | `operator-protocol.md` (the operator's standing instructions), `handoffs/`, `status.md` (the live status), `operator-preferences.json` (the two questions asked once), the dated assessments and `optimisation-2026-12-19.md` (skills and settings that cut cost, and their plan). |
 | `.github/workflows/` | `ci.yml` (the gate and the tests on Windows, Linux and macOS for each push and pull request) and `price-table.yml` (the weekly alarm for a stale price table). No secret, no model. |
 | `ENGINEERING_PERSONA.*.md`, `ENGINEERING_PERSONA_LANGUAGES/` | The engineering persona, one edition per model class, copied from the operator's Orchestrator repository. |
 

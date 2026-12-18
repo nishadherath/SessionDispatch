@@ -2,6 +2,11 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-19: New guide `docs/optimisation-2026-12-19.md` in ASD-STE100. It explains the
+  skills and Claude Code features that cut cost and raise quality for this project, with
+  the baseline measured on that day, and a plan of ten stages (Q1 to Q10) and three
+  decisions (D31 to D33). No change to `SKILL.md`, the scripts or the price table.
+
 - 2026-12-13: Version 1.3.0 (`package.json`; the tag `v1.3.0`). The work
   since `v1.2.1`: formula 2026-12-12 (each compaction priced on each side),
   the effort data and the level map, the rules for the top class and the

@@ -7,7 +7,10 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-13, sixty-ninth update, by the coordinating session (claude-fable-5-2, high).
+Last updated: 2026-12-19, seventieth update, by a session on claude-sonnet-5-5.
+Done since the last update: `docs/optimisation-2026-12-19.md`, the guide to the skills and Claude Code features that cut cost, with the plan Q1 to Q10 (first five stages 5.57 USD, projected) and decisions D31 to D33. No change to `SKILL.md`, the scripts or the price table. Gate exit 0 (185 files, 0 findings); 4 installed copies, 0 files behind.
+Faults found and not fixed: `docs/status.md` is 35,846 bytes (Stage Q4 trims it); its line D2 says ASD-STE100 is "no" and `docs/operator-preferences.json` says `true`. The Anthropic prices are good until 2026-12-20; no table of 2026-12-19 exists yet (the weekly task was not checked). Stage T1 is open and unblocked; its handoff stays the active one.
+The sixty-ninth update, of 2026-12-13, by the coordinating session (claude-fable-5-2, high), follows.
 Done since the last update: the release `v1.3.0`. On the merged `main` (`80c7c4b`): 267 of 267 tests, gate exit 0 in local time and in UTC (184 files, 0 findings). The annotated tag `v1.3.0` is on `80c7c4b`; `main` and the tag are on `origin`, confirmed by a read of the remote. The four installed copies are current.
 The clean-up that the operator asked for is done: 14 merged worktrees and their 14 local branches are removed, and the merged branch `claude/stage-m5-public-repo-3fb24b` is deleted on `origin`. Each branch had 0 commits outside `main` and each worktree had 0 uncommitted files. Two empty folders stay under `.claude/worktrees` (`stage-n3-proof-7ec895`, `stage-s7-fable-note-45951a`): an idle session of the app holds each one.
 Next: Stage T1 (decision D30), `docs/handoffs/2026-12-13-stage-t1-both-sides-compact.md`: two Opus pieces at `high`, in series, 20.21 USD with the coordinator. It starts after the weekly reset of 2026-12-13T12:00 UTC: the weekly Fable figure was 97 percent at 03:35 UTC, with usage credits on and 0.00 USD spent.
@@ -93,6 +96,7 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 - `docs/dispatch/calibration.md`: the cost ledger. It shows the projected cost and the measured cost of each stage.
 - `docs/handoffs/`: one file for each stage. The file of the active stage has the status `ready` or `in-progress`.
 - `docs/assessment-2026-12-12.md`: the order of the stages in force, by value for cost: M2 to M7 and N1 to N3.
+- `docs/optimisation-2026-12-19.md`: the skills and Claude Code features that cut cost, the measured baseline, and the stages Q1 to Q10.
 - `docs/assessment-2026-12-06.md`: the analysis in force for the other questions: deliverables, how it works, assessment, status and decisions D21 to D25.
 - `docs/assessment-2026-11-12.md`: the plan for the Fable 5.2 model note, its stages and decision D17.
 - `models/claude-fable-5-2.md`: the model note. The skill reads it only when a session, a piece or a coordinator runs on `claude-fable-5-2`.
@@ -155,6 +159,8 @@ From `docs/design-2026-12-12-capability.md` section 10 and from the reports of t
 | 4 | Gate and scenarios: a gate check of the Model and effort section of each adapter (P1-1); scenarios 02 and 09 get a table with effort data (R6); the two model notes follow the ledger (P1-3, P1-4) | sonnet, medium | 2 to 3 USD (estimate) | row 1 for the notes |
 | 5 | The cells that did not run: Haiku at `low`; the Codex Sonnet-class cell again after rows 1 and 4; the Antigravity cells | fable, high, as coordinator | 5 to 20 USD of runs (estimate) | rows 1, 3 and 4; the operator's yes for the runs |
 | 6 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
+| 7 | Stages Q1 to Q5 of `docs/optimisation-2026-12-19.md`: prune the baseline, the allowlist, four event scripts, the size of this file, four sub-agent files | sonnet, medium | 5.57 USD (projection); 20 to 45 min each | D31; Q4 waits for row 1 |
+| 8 | Stages Q6 to Q10 of the same file: the trigger measurement, the audit against the latest models, its proof, the security scan, the plugin design | sonnet and opus, high | 10.06 USD (projection) without runs; Q6 runs 6 to 24 USD and Q8 cells 14 to 40 USD (estimate) | D32; row 1; the operator's yes |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 
@@ -164,6 +170,7 @@ The history of the earlier chains is in `docs/status-archive.md`.
 Each is set out in the five-part shape in section 7 of the newest
 assessment; D8 and D9 are repeated below.
 
+- D31 Where the connector and plugin pruning is stored (A: `.claude/settings.local.json`, recommended; B: the shared file; C: none), D32 the spend for the trigger measurement (A: 2 iterations, cap 25 USD, recommended; B: none; C: 60 USD), D33 the always-loaded kit (A: keep, trim only this file, recommended; B: lazy load; C: B with a test). Set out in the five-part shape in `docs/optimisation-2026-12-19.md` section 7. All three wait for the operator.
 - D1 Autonomy: yes, recorded 2026-10-29 in `docs/operator-preferences.json`. Finishing sessions start the next stage themselves where the class allows; a higher class is started by the Fable coordinating session or by the operator.
 - D2 ASD-STE100 (key `ste100`): no, recorded 2026-10-30 (option A). Variant C is D8 below.
 - D3 How price refreshes are filled: live reads (option b), 2026-10-29, for the Anthropic family first.
