@@ -2,6 +2,12 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-19: Price table of 2026-12-19. Families re-read live on that day: anthropic,
+  openai, deepseek, kimi and glm. No figure changed. The google family keeps its figures
+  and its `fetched` date of 2026-12-06: its page no longer shows `gemini-4-argon`, so the
+  family was not read in full (its other ten rows equal the page), and it goes stale on
+  2026-12-21.
+
 - 2026-12-19: New guide `docs/optimisation-2026-12-19.md` in ASD-STE100. It explains the
   skills and Claude Code features that cut cost and raise quality for this project, with
   the baseline measured on that day, and a plan of ten stages (Q1 to Q10) and three
