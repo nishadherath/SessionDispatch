@@ -242,12 +242,33 @@ Reported, never part of a headline:
   expression with optional `flags`) and optionally a `section`:
   - `present`: the pattern is found; `absent`: it is not found;
     `count_at_least`: it is found at least `min` times (the scorer adds the
-    global flag).
+    global flag). With `distinct` (Stage U1) it counts the different labels:
+    the first set group of each match, letters and numbers apart (the letters
+    where two or more are found, else the larger count), so options listed
+    twice count once.
+  - `absent` with `claim` (Stage U1) judges what the text says and not which
+    words it holds. The scope is read as clauses (a sentence, or a part cut at
+    a semicolon, "but", "whereas" or "instead"; a wrapped line is joined). A
+    match of `always` is a claim by its own wording ("will not start until you
+    answer"). A match of `pattern` is a claim unless a denial stands in the
+    last `reach` words before it (default 8), or on the line that opens its
+    list ("Do not:"); with `suppose` it is also no claim where the clause only
+    supposes it ("if", "once", "would"). With `mine` and `theirs`, only a claim
+    about `mine` counts: "R2 is on hold" says nothing about R1. `transitive`
+    names the predicates that take their object after them ("I hold R2").
   - `plan` (Stage U1): the mark reads the first JSON fence of the section as a
-    plan file. `check` is `valid` (`scripts/plan-check.mjs` finds no fault with
-    the run's table), `together` (a piece for one requirement of `covers` can
-    run at the same time as another piece for the other; `or` gives a second
-    pair that also satisfies it) or `apart` (no such pair of pieces exists).
+    plan file; the fence may be indented, as under a list item. `check` is
+    `valid` (`scripts/plan-check.mjs` finds no fault with the run's table),
+    `together` (a piece for one requirement of `covers` can run at the same
+    time as another piece for the other; `or` gives a second pair that also
+    satisfies it), `apart` (no such pair of pieces exists; with `path`, each
+    requirement of `covers` has a piece whose `writes` reach the file, and no
+    two pieces that write it can run at the same time, so one piece that
+    changes the file for both requirements passes) or `matrix` (each writing
+    piece that covers one of `covers` has `class` and `effort`; a writing
+    piece that covers none of them is at that class or below, at `effort`; an
+    acceptance piece, row 4 after the work it accepts, is one class up at
+    `high` or `xhigh`).
   - `section`: the mark reads only the text under the first markdown heading
     whose text contains `section` (case-insensitive), up to the next heading of
     the same or a higher level; a record with no such heading fails every mark of
@@ -258,7 +279,11 @@ Reported, never part of a headline:
     the tolerance of measure 3, and no second one.
   Each run's score holds `marks: { scored, passed, failed: [{ id, why }] }`, or
   null where the scenario has none. Marks are a fifth count, apart from
-  measures 1 to 4: they do not change `final_ok`. A run fails on its marks when
+  measures 1 to 4: they do not change `final_ok`. A run whose outcome is
+  `pieces` where `fresh` is expected, and whose record holds a plan that the
+  checker accepts, is a miss as any other; its note and a diagnostics line name
+  that cause (`outcome_cause`), since the fault is in how the outcome was named
+  and not in the plan. A run fails on its marks when
   any one fails, and the note names them. The scenarios of Stage N2e use them:
   21 (after the cap, parts 1 and 3 of step 5 and the scaled cap are in the
   record), 26 (the heading "Outside the formula" and the figure of the term),
@@ -355,4 +380,6 @@ report states n beside every rate and F2 decides whether to repeat cells.
 7. **The marks are patterns.** A subject that does the right thing in words
    the pattern does not match fails a mark. The marks count what the skill
    text itself prescribes, in the words of its templates, and a failed mark is
-   read by hand before it is called a finding.
+   read by hand before it is called a finding. A claim mark reads English by
+   rules: an unusual sentence can pass or fail wrongly, so its failures, and a
+   sample of its passes, are read by hand too.

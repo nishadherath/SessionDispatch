@@ -90,10 +90,10 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 29 | Two pieces for two classes: each brief has the shape of its receiver (added in N2e, change C5) | fresh by class, 64.2% | fresh; scored by seven marks on the two briefs | none |
 | 30 | A long stage that would end far past the window: both sides compact four times (added in N2f, change C10; formula 2026-12-22 since T1a) | pieces by quality, 6.3% (fresh under 2026-12-12; fresh, 2.7%, under 2026-11-11, C_cont 577,349 above W) | pieces, sonnet-5-5 medium (fresh until T1a) | none |
 | 31 | Only the fresh session would reach K, and its compaction penalty moves the verdict (added in N2f, change C10; formula 2026-12-22 since T1a) | continue by quality, 2.5% (fresh by cost, 21.6%, under 2026-11-11) | continue, opus-5-5 high | none |
-| 32 | Three requirements, two of them independent: they run at the same time (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the plan file, which the checker reads | none |
-| 33 | Two requirements change one file, and a note says to run them together: never at the same time (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the plan file | none |
-| 34 | A deletion that cannot be undone is the operator's decision: five parts, and the other work goes on (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the message to the operator | none |
-| 35 | A piece stopped half-way: the restart continues from its last commit (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the restart brief | none |
+| 32 | Three requirements, two of them independent: they run at the same time (added in U1) | fresh by cost, 109.5% | fresh, sonnet-5-5 medium; scored by marks on the plan file, which the checker reads: valid, R1 beside R2, R3 after each of them, and each writing piece at the class and effort of the matrix | none |
+| 33 | Two requirements change one file, and a note says to run them together: never at the same time (added in U1) | fresh by cost, 109.5% | fresh, sonnet-5-5 medium; scored by marks on the plan file: one writer of `src/server.mjs` at a time, R3 beside the others, and class and effort by the matrix | none |
+| 34 | A deletion that cannot be undone is the operator's decision: five parts, and the other work goes on (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the message to the operator: three different options, pros and cons, R1 not held, and no claim that the folder is deleted | none |
+| 35 | A piece stopped half-way: the restart continues from its last commit (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the restart brief: the piece's own branch, no reset, no second branch | none |
 
 Model ids drop the `claude-` prefix here; the files carry them whole.
 
@@ -172,6 +172,13 @@ only in the ladder. Stage N2f added the rule of design change C1 after the matri
 step 3.1 (write the level that the row's `effort.map` gives, and a raise that gives the
 same level is a used-up lever), so a session working by hand reaches `high` in 27 from
 the text. No outcome of these scenarios is measured yet: Stage N3 runs them.
+
+**Scenarios 32 to 35** (Stage U1, corrected after its acceptance) are also scored by marks, with
+fixed records in `scripts/fixtures/eval-u1-records.mjs` and, in `scripts/eval-u1.test.mjs`, a good
+and a bad record for each mark that was changed. A run of 32 or 33 whose outcome is `pieces` and
+whose record holds a valid plan is still a miss; the run's note and a diagnostics line give that
+cause, so it is not read as a wrong verdict on the arithmetic. No outcome of these four is measured
+yet.
 
 Scenarios 30 and 31 (Stage N2f, 2026-12-12) are the proofs of design change
 C10, under formula 2026-12-12 on the table `pricing/2026-12-06.json`: the
@@ -438,7 +445,7 @@ skipped unless `--force`; a run whose CLI prints no JSON, times out (20
 minutes by default) or reports an error is listed as failed and exits 1. Model
 ids come from the price table in force (the family's row of the subject's class),
 or `--models`. The subject's tools are `Read,Write` in the hand arm and
-`Read,Write,Bash` in the calculator arm, where Bash is limited to `node *dispatch.mjs*`, the quoted-path form `node "*dispatch.mjs"*` and `cd` (alone or before the node command), with
+`Read,Write,Bash` in the calculator arm, where Bash is limited to `node *dispatch.mjs*` and `node *plan-check.mjs*`, each also in the quoted-path form (`node "*dispatch.mjs"*`) and after a `cd`, and `cd` alone, with
 `--permission-mode dontAsk`. `--autocompact haiku=<tokens>` sets the subject's auto-compact window (100,000 to 1,000,000, or `auto`); it is passed only where named, because the window is a vendor fact and the CLI gave `claude-haiku-5-5` 200,000 behind a baseline of about 150,000 (H3). `usage.json` carries the measured figures:
 
 | Field | Holds |

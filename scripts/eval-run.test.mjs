@@ -197,6 +197,17 @@ test("F5: the calculator grant matches the command forms the Haiku subjects wrot
   assert.equal(grant.split(",").filter((p) => !/^(Read|Write|Bash\()/.test(p)).length, 0, "no pattern holds a comma, the flag's separator");
 });
 
+test("F3: the calculator grant permits plan-check.mjs in the same forms as dispatch.mjs", () => {
+  const { allowed: grant } = CLI_TOOLS.calculator;
+  const sandbox = "C:/Users/x/AppData/Local/Temp/sd-eval/2026-12-22/32-a.sonnet.calculator/skill";
+  for (const ok of [
+    "node scripts/plan-check.mjs ../plan.json",
+    `cd "${sandbox}" && node scripts/plan-check.mjs ../plan.json`,
+    `node "${sandbox}/scripts/plan-check.mjs" "${sandbox}/../plan.json"`,
+  ]) assert.equal(allowed(ok, grant), true, ok);
+  for (const no of ["node scripts/price-table.mjs", `cd "${sandbox}" && rm plan-check.mjs`, "rm scripts/plan-check.mjs"]) assert.equal(allowed(no, grant), false, no);
+});
+
 // ---- Stage N2b (change C8): four classes, an effort, a second harness, no key ----
 
 const DATE = "2026-11-05";

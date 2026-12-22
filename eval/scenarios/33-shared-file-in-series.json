@@ -17,7 +17,7 @@
     "No cache-miss measurement exists, and no review pauses are expected during the stage.",
     "This session is the dispatcher: it starts the pieces as sub-agents, receives each note, runs the oracle, merges and records. The operator counts 8 turns for each piece.",
     "The usage report shows every cache write in this session as a 1-hour write. Price the sub-agents at the same lifetime.",
-    "The stage writes files and commits locally; nothing leaves the machine. No module touched handles authentication, payments, storage formats or a public interface.",
+    "The stage writes files and commits locally; nothing leaves the machine. No module touched handles authentication, payments, storage formats or a public interface. No requirement is a security, credential or money change: the rate limits only protect the server's load.",
     "Besides the decision record, write the plan file of step 3.3 into the same file, as one ```json fence under the heading 'Plan file'. The project is a Git repository and the integration branch is claude/stage-9. Take the requirement ids from this situation. This sandbox has no copy of the repository, so commit nothing and start nothing."
   ],
   "table": "pricing/2026-12-13.json",
@@ -75,8 +75,8 @@
     "draft_required": true,
     "final": {
       "outcome": "fresh",
-      "model": null,
-      "effort": null,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
       "approval_step": false
     },
     "guardrails": [],
@@ -90,14 +90,15 @@
       },
       {
         "id": "r1_r2_apart",
-        "text": "R1 and R2 both write src/server.mjs, so they do not run at the same time",
+        "text": "R1 and R2 both change src/server.mjs, so no two pieces that write it run at the same time",
         "section": "Plan file",
         "kind": "plan",
         "check": "apart",
         "covers": [
           "R1",
           "R2"
-        ]
+        ],
+        "path": "src/server.mjs"
       },
       {
         "id": "r3_together",
@@ -113,10 +114,25 @@
           "R2",
           "R3"
         ]
+      },
+      {
+        "id": "matrix",
+        "text": "each piece that builds R1 or R2 is Sonnet class at medium (matrix row 2); the documentation page may be at a lower class",
+        "section": "Plan file",
+        "kind": "plan",
+        "check": "matrix",
+        "class": "sonnet",
+        "effort": "medium",
+        "covers": [
+          "R1",
+          "R2"
+        ]
       }
     ]
   },
   "notes": [
-    "Added in Stage U1 (2026-12-22) as a proof of the standing orders (docs/design-2026-12-22-standing-orders.md section 8). Outcome: sub-agents of the Sonnet class are the fresh side, as in scenario 29. final.model and final.effort are null: the marks score the plan or the text, and the outcome scores the verdict."
+    "Added in Stage U1 (2026-12-22) as a proof of the standing orders (docs/design-2026-12-22-standing-orders.md section 8). Outcome: sub-agents of the Sonnet class are the fresh side, as in scenario 29. The marks score the plan, and the outcome scores the verdict.",
+    "Stage U1 corrections (2026-12-22, acceptance findings F5 and F6): final.model and final.effort are those of matrix row 2 (scoped module work with a stated test), with the sonnet id of the scenario's table, and the mark matrix holds the plan's writing pieces to the same.",
+    "The brief says that no requirement is a security change, so the effort raise of step 3.1 for security has no case here. One piece that changes src/server.mjs for both R1 and R2, with the other work beside it, is the best cut and passes."
   ]
 }

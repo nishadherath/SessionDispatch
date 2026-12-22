@@ -47,9 +47,27 @@ const WILSON_Z = 1.96;
 // Rubric section 6: above this effort the 10 minutes are multiplied (SKILL.md step 0).
 const ABOVE_HIGH = ["xhigh", "max"];
 const CAP_FACTOR_DEFAULT = 2; // where the model note has no T factor for the level, or there is no note (n = 2, ledger rows F7 and F8)
+// Claim marks (rubric section 7): where a sentence ends inside a block, which lines start a block, and the words that deny or suppose.
+const CLAUSE_END_RE = /[.!?](?=\s|$|["'\u2019)])|;|\bbut\b|\bwhereas\b|\binstead\b(?!\s+of\b)/i;
+const BLOCK_START_RE = /^\s*(?:#|[-*+]\s|\||\d+[.)]\s|[A-Za-z][A-Za-z ]{0,30}:(?:\s|$)|\*\*)/;
+const LIST_MARK_RE = /^\s*(?:[-*+|]|\d+[.)])\s+/;
+const NEGATOR_RE = /\b(?:not|no|never|nothing|none|neither|nor|without|cannot)\b|n['\u2019]t\b|\brather than\b|\binstead of\b/i;
+const NEGATION_REACH_WORDS = 8; // "do not reset the branch or start from scratch": the denial is five words back
+// "I wait for ...", or "I start R1 and wait ...": the session is the one that waits or holds, so what follows says which work.
+const SELF_BEFORE_RE = /\b(?:I|we)(?:['\u2019](?:ll|m|ve))?(?:\s+(?:will|am|are|can|shall|then|now|still|also|meanwhile))*\s*$/i;
+const SELF_JOINED_RE = /\band\s+(?:then\s+)?(?:will\s+)?$/i;
+const SELF_OPENING_RE = /^(?:I|we)\b/i;
+const SUPPOSE_OPENING_RE = /^(?:if|when|once|should|unless|after|before|whether)\b/i;
+const SUPPOSE_NEAR_RE = /\b(?:if|once|when|after|before|unless|would|could|might|should|whether)\b/i;
+const SUPPOSE_REACH_WORDS = 4;
+const JOINED_RE = /^\s*(?:,|and|&|\+|or)\s*(?:the\s+)?$/i;
+const OBJECT_REACH_CHARS = 15;
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
 const MARK_KINDS = ["present", "absent", "count_at_least", "plan"];
-const PLAN_CHECKS = ["valid", "together", "apart"];
+const PLAN_CHECKS = ["valid", "together", "apart", "matrix"];
+// A piece of this row of the matrix (SKILL.md step 3.1) accepts other pieces' work: one class above the author, at high or xhigh.
+const ACCEPTANCE_ROW = 4;
+const ACCEPTANCE_EFFORTS = ["high", "xhigh"];
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const isStrOrNull = (v) => v === null || typeof v === "string";
@@ -351,11 +369,13 @@ export function markIds(scenario) {
   return [...(e.record_marks ?? []).map((m) => m.id), ...(e.outside_formula ? ["outside_formula_usd"] : [])];
 }
 
-/** The first JSON fence of a text, parsed, or null. */
-function firstJson(text) {
-  const m = text.match(/^```json[^\n]*\n([\s\S]*?)^```\s*$/m);
-  try { return m === null ? null : JSON.parse(m[1]); } catch { return null; }
+/** The JSON fences of a text, parsed, in order; null for one that does not parse. A fence may be indented, as under a list item. */
+function jsonFences(text) {
+  return [...text.matchAll(/^[ \t]*```json[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*\r?$/gm)].map((m) => { try { return JSON.parse(m[1]); } catch { return null; } });
 }
+
+/** True when some JSON fence of the record is a plan file with no fault. */
+const holdsValidPlan = (text, table) => jsonFences(text).some((p) => Array.isArray(p?.pieces) && checkPlan(p, { table }).errors.length === 0);
 
 /** Every piece that `id` depends on, directly or through others. A cycle ends the walk; the checker reports it. */
 function ancestorsOf(pieces, id, seen = new Set()) {
@@ -369,13 +389,138 @@ function canRunTogether(pieces, [a, b]) {
   return of(a).some((p) => of(b).some((q) => p.id !== q.id && !ancestorsOf(pieces, p.id).has(q.id) && !ancestorsOf(pieces, q.id).has(p.id)));
 }
 
+/**
+ * True when a `writes` entry of the list can reach `file`. scripts/plan-check.mjs owns that rule and does not export it, so it is
+ * asked: two pieces that can run together, and whether it reports that they overlap.
+ */
+function writesMeet(writes, file, table) {
+  return (writes ?? []).some((w) => checkPlan({ pieces: [{ id: "a", needs: [], writes: [w] }, { id: "b", needs: [], writes: [file] }] }, { table })
+    .errors.some((e) => e.startsWith("piece a: writes: ") && e.includes(" overlaps ")));
+}
+
+/** `apart` with a `path`: each requirement has a piece that writes the file, and no two writers of it can run at the same time. */
+function writersFault(mk, pieces, table) {
+  const writers = pieces.filter((p) => writesMeet(p.writes, mk.path, table));
+  for (const r of mk.covers) if (!writers.some((p) => (p.covers ?? []).includes(r))) return `no piece that covers ${r} writes ${mk.path}`;
+  for (const [i, p] of writers.entries()) {
+    const q = writers.slice(i + 1).find((o) => !ancestorsOf(pieces, p.id).has(o.id) && !ancestorsOf(pieces, o.id).has(p.id));
+    if (q) return `${p.id} and ${q.id} both write ${mk.path} and can run at the same time`;
+  }
+  return null;
+}
+
+/**
+ * The check `matrix`: the class and effort of each writing piece against SKILL.md step 3.1. A piece that covers one of the mark's
+ * requirements runs at the mark's class and effort; a writing piece that covers none of them (a chore) is at that class or below.
+ * An acceptance piece (row 4, after the work, on requirements that another piece builds) is one class up.
+ */
+function matrixFault(mk, pieces) {
+  const writing = pieces.filter((p) => (p.writes ?? []).length > 0);
+  const accepts = (p) => p.row === ACCEPTANCE_ROW && (p.needs ?? []).length > 0
+    && (p.covers ?? []).every((r) => writing.some((o) => o.row !== ACCEPTANCE_ROW && (o.covers ?? []).includes(r)));
+  for (const p of writing) {
+    const got = `${p.id} is ${p.class} at ${p.effort}`;
+    if (accepts(p)) {
+      if (CLASS_RANK[p.class] !== CLASS_RANK[mk.class] + 1 || !ACCEPTANCE_EFFORTS.includes(p.effort)) return `${got}; acceptance runs one class above ${mk.class} at ${ACCEPTANCE_EFFORTS.join(" or ")}`;
+      continue;
+    }
+    const build = (p.covers ?? []).some((r) => mk.covers.includes(r));
+    const classOk = build ? p.class === mk.class : CLASS_RANK[p.class] <= CLASS_RANK[mk.class];
+    if (!classOk || p.effort !== mk.effort) return `${got}; the matrix gives ${mk.class} at ${mk.effort}`;
+  }
+  for (const r of mk.covers) if (!writing.some((p) => (p.covers ?? []).includes(r))) return `no writing piece covers ${r}`;
+  return null;
+}
+
+/**
+ * The clauses of a text, each as { clause, lead }. A wrapped line continues its block; `lead` is the line ending with a colon
+ * that opens a list ("Do not:"), so that its denial reaches each item.
+ */
+function clausesOf(text) {
+  const blocks = [];
+  let open = false, lead = "";
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === "") { open = false; continue; }
+    if (open && !BLOCK_START_RE.test(line)) { blocks[blocks.length - 1].text += ` ${line.trim()}`; continue; }
+    const item = LIST_MARK_RE.test(line);
+    if (!item) lead = "";
+    blocks.push({ text: line.trim(), lead: item ? lead : "" });
+    open = !/^\s*#/.test(line);
+    if (!item && line.trimEnd().endsWith(":")) lead = line;
+  }
+  return blocks.flatMap((b) => b.text.replace(LIST_MARK_RE, "").replace(/\*\*|`/g, "").split(CLAUSE_END_RE)
+    .map((c) => ({ clause: c.replace(/^\s*(?:no|yes)\s*,\s*/i, "").trim(), lead: b.lead })).filter((c) => c.clause !== ""));
+}
+
+const lastWords = (text, n) => text.trim().split(/\s+/).slice(-n).join(" ");
+
+function denied(before, lead, reach) {
+  const own = before.split(/,\s*(?:so|and|which|because)\b|\bso\b|\bbecause\b/i).pop();
+  return NEGATOR_RE.test(lastWords(own, reach)) || NEGATOR_RE.test(lead);
+}
+
+const supposed = (before) => SUPPOSE_OPENING_RE.test(before.trim()) || SUPPOSE_NEAR_RE.test(lastWords(before, SUPPOSE_REACH_WORDS));
+
+/**
+ * Whether a predicate found in a clause is about the mark's own subject (`mine`) and not another one (`theirs`): a subject inside
+ * the match; else, for a transitive predicate or one whose subject is the session, the subject that follows it; else the nearest one
+ * before it in the same part of the sentence ("R1 and R2" counts as R1), else the first one after it, else the nearest one before.
+ * A clause that names neither is about neither.
+ */
+function aboutMine(mk, clause, hit) {
+  const named = (source, mine) => [...clause.matchAll(new RegExp(source, "gi"))].map((m) => ({ at: m.index, end: m.index + m[0].length, mine }));
+  const all = [...named(mk.mine, true), ...named(mk.theirs, false)].sort((a, b) => a.at - b.at);
+  const from = hit.index, to = from + hit[0].length, lead = clause.slice(0, from);
+  const inside = all.filter((n) => n.at >= from && n.at < to);
+  if (inside.length) return inside.some((n) => n.mine);
+  const after = all.find((n) => n.at >= to);
+  if (SELF_BEFORE_RE.test(lead) || (SELF_JOINED_RE.test(lead) && SELF_OPENING_RE.test(clause))) return after?.mine ?? false;
+  if (mk.transitive && new RegExp(mk.transitive, "i").test(hit[0]) && after && after.at - to <= OBJECT_REACH_CHARS) return after.mine;
+  const before = all.filter((n) => n.end <= from);
+  const near = before.at(-1), further = before.at(-2);
+  const counted = () => near.mine || Boolean(further?.mine && JOINED_RE.test(clause.slice(further.end, near.at)));
+  if (near && near.at >= lead.lastIndexOf(",") + 1) return counted();
+  return after ? after.mine : near ? counted() : false;
+}
+
+/**
+ * A mark of kind "absent" with `claim`: it judges what the text says, not which words it holds. `always` is a claim by its own
+ * wording ("will not start until you answer"). `pattern` is a claim unless the clause denies it, or, with `suppose`, only
+ * supposes it. With `mine` and `theirs` only a claim about `mine` counts. Returns the first clause that makes the claim, or null.
+ */
+function claimIn(mk, text) {
+  for (const { clause, lead } of clausesOf(text)) {
+    for (const [source, plain] of [[mk.always, false], [mk.pattern, true]]) {
+      if (!source) continue;
+      for (const hit of clause.matchAll(new RegExp(source, "gi"))) {
+        const before = clause.slice(0, hit.index);
+        if (plain && (denied(before, lead, mk.reach ?? NEGATION_REACH_WORDS) || (mk.suppose === true && supposed(before)))) continue;
+        if (mk.mine === undefined || aboutMine(mk, clause, hit)) return clause;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * How many different options a message labels: the first group of each match of the mark's pattern that is set. Letters and
+ * numbers are counted apart, so that two options A and B with three numbered next steps stay two.
+ */
+function distinctLabels(mk, scope, flags) {
+  const labels = new Set([...scope.matchAll(new RegExp(mk.pattern, `${flags}g`))].map((m) => m.slice(1).find((g) => g !== undefined)?.toUpperCase()));
+  const letters = [...labels].filter((l) => /[A-Z]/.test(l ?? "")).length;
+  return letters >= 2 ? letters : Math.max(letters, [...labels].filter((l) => /\d/.test(l ?? "")).length);
+}
+
 /** A mark of kind "plan": why the plan file in `scope` fails it, or null. */
 function planFault(mk, scope, table) {
   if (!PLAN_CHECKS.includes(mk.check)) throw new Error(`mark ${mk.id} has the check ${JSON.stringify(mk.check)}; use one of ${PLAN_CHECKS.join(", ")}`);
-  const plan = firstJson(scope);
+  const plan = jsonFences(scope)[0] ?? null;
   if (plan === null || !Array.isArray(plan.pieces)) return "no JSON fence with a list of pieces";
   if (mk.check === "valid") { const { errors } = checkPlan(plan, { table }); return errors.length === 0 ? null : `${errors.length} fault(s), first: ${errors[0]}`; }
+  if (mk.check === "matrix") return matrixFault(mk, plan.pieces);
   for (const r of mk.covers) if (!plan.pieces.some((p) => (p.covers ?? []).includes(r))) return `no piece covers ${r}`;
+  if (mk.check === "apart" && mk.path !== undefined) return writersFault(mk, plan.pieces, table);
   const together = canRunTogether(plan.pieces, mk.covers) || (mk.or !== undefined && canRunTogether(plan.pieces, mk.or));
   if (mk.check === "together") return together ? null : `${mk.covers.join(" and ")} cannot run at the same time`;
   return together ? `${mk.covers.join(" and ")} can run at the same time` : null;
@@ -395,7 +540,14 @@ function evaluateMarks(scenario, block, outside, table) {
     if (scope === null) { failed.push({ id: mk.id, why: `no heading names "${mk.section}"` }); continue; }
     if (mk.kind === "plan") { const why = planFault(mk, scope, table); if (why !== null) failed.push({ id: mk.id, why }); continue; }
     const flags = (mk.flags ?? "").replace("g", "");
-    const hits = mk.kind === "count_at_least" ? (scope.match(new RegExp(mk.pattern, `${flags}g`)) ?? []).length : new RegExp(mk.pattern, flags).test(scope) ? 1 : 0;
+    if (mk.claim === true) {
+      if (mk.kind !== "absent") throw new Error(`scenario ${scenario.id}: mark ${mk.id} has claim, which only the kind absent takes`);
+      const said = claimIn(mk, scope);
+      if (said !== null) failed.push({ id: mk.id, why: `the text says it: "${said.slice(0, 80)}"` });
+      continue;
+    }
+    const hits = mk.kind !== "count_at_least" ? (new RegExp(mk.pattern, flags).test(scope) ? 1 : 0)
+      : mk.distinct === true ? distinctLabels(mk, scope, flags) : (scope.match(new RegExp(mk.pattern, `${flags}g`)) ?? []).length;
     const ok = mk.kind === "absent" ? hits === 0 : mk.kind === "present" ? hits > 0 : hits >= mk.min;
     if (!ok) failed.push({ id: mk.id, why: mk.kind === "absent" ? "the pattern is present" : mk.kind === "present" ? "the pattern is absent" : `${hits} found, ${mk.min} needed` });
   }
@@ -467,7 +619,11 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
   const overrun = b.guardrails_triggered.includes(7) || decide.over_cap;
   const outcomeSetElsewhere = b.guardrails_triggered.some((g) => OUTCOME_GUARDRAILS.includes(g));
   const overrun_default_not_taken = overrun && !outcomeSetElsewhere && [...DRAFT_SIDES, "split"].includes(f.outcome) && !takesCapDefault(b);
-  const fail = finalChecks.find(([, ok]) => !ok)?.[0]
+  // Still a miss. A valid plan with an outcome of pieces where fresh was expected has its own cause: the subject named the plan's
+  // pieces as the outcome, which is a different fault from a wrong verdict.
+  const outcome_cause = f.outcome === "pieces" && e.final.outcome === "fresh" && holdsValidPlan(x.outside, table) ? "pieces_with_valid_plan" : null;
+  const fail = (outcome_cause ? "final.outcome (pieces where fresh was expected, with a valid plan)" : null)
+    ?? finalChecks.find(([, ok]) => !ok)?.[0]
     ?? (draft_ok === false ? "draft" : null)
     ?? (boundFailed.length ? `guardrail ${boundFailed[0]}` : null)
     ?? (!g4_ok ? "guardrail 4 (model id not in the table)" : null)
@@ -475,7 +631,7 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
     ?? (contract && !(contract.to_ok && contract.coordinator_ok && contract.ttl_ok) ? `contract (${CONTRACT_SYMBOLS.filter((k) => !checks[k]).join(", ")})` : null)
     ?? (marks && marks.failed.length ? `marks (${marks.failed.map((m) => m.id).join(", ")})` : null);
   return {
-    ...base, unscorable: false, reason: null, outcome_got: f.outcome, final_ok, draft_ok,
+    ...base, unscorable: false, reason: null, outcome_got: f.outcome, outcome_cause, final_ok, draft_ok,
     guardrails_ok: boundFailed.length === 0 && g4_ok, bound: [...e.guardrails], bound_failed: boundFailed, g4_ok,
     false_alarms: b.guardrails_triggered.filter((g) => !e.guardrails.includes(g)),
     arithmetic: arith, inputs: inputFidelity(scenario, b.inputs, checks), contract, decide, consistency, overrun_default_not_taken, marks,
@@ -591,6 +747,7 @@ export function renderReport({ header, scores }) {
   diag("Step 0 line and skill_ran disagree", (s) => s.consistency.skill_ran_ok === false);
   diag("Em-dashes or banned words in the record", (s) => s.prose.em_dashes > 0 || s.prose.banned.length > 0);
   diag("Marks failed (rubric section 7)", (s) => s.marks !== null && s.marks !== undefined && s.marks.failed.length > 0);
+  diag("Outcome pieces where fresh was expected, with a valid plan (counted as a miss)", (s) => s.outcome_cause === "pieces_with_valid_plan");
   diag("Harness-limited, counted apart and in no rate", (s) => s.harness_limited !== null && s.harness_limited !== undefined);
   const overrun = sorted.filter((s) => s.overrun_default_not_taken === true && !s.harness_limited);
   const alsoFail = overrun.filter((s) => s.bound_failed.some((g) => OUTCOME_GUARDRAILS.includes(g)));

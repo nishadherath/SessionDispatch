@@ -234,11 +234,12 @@ export const childEnv = (env = process.env) => Object.fromEntries(Object.entries
 // --setting-sources project the user-level settings and hooks; the sandbox sits outside any
 // repository, so no project settings, CLAUDE.md or AGENTS.md is found either.
 const CLI_ISOLATION = ["--disable-slash-commands", "--setting-sources", "project", "--no-session-persistence"];
-// The hand arm needs no shell. The calculator arm gets Bash for the one script its sandbox holds.
+// The hand arm needs no shell. The calculator arm gets Bash for the two scripts the skill has it run: the calculator and the plan checker.
 // F5: the Haiku subjects wrote `cd "<sandbox>/skill" && node scripts/dispatch.mjs ...` and `node "<absolute path>/dispatch.mjs" ...`
 // (eval/runs/2026-11-01, permission_denials); the CLI checks each part of a compound command, so `cd` is granted too. No pattern holds a
 // comma, which --allowedTools uses as its separator.
-const CALCULATOR_GRANT = ["Bash(node *dispatch.mjs*)", 'Bash(node "*dispatch.mjs"*)', "Bash(cd *)", "Bash(cd * && node *dispatch.mjs*)"];
+const scriptGrant = (name) => [`Bash(node *${name}*)`, `Bash(node "*${name}"*)`, `Bash(cd * && node *${name}*)`];
+const CALCULATOR_GRANT = ["Bash(cd *)", ...["dispatch.mjs", "plan-check.mjs"].flatMap(scriptGrant)];
 export const CLI_TOOLS = { hand: { tools: "Read,Write", allowed: "Read,Write" }, calculator: { tools: "Read,Write,Bash", allowed: ["Read,Write", ...CALCULATOR_GRANT].join(",") } };
 
 // The codex subject. Flags are from `codex exec --help` (codex-cli 0.154.0, read 2026-12-12) and from the live runs of the
