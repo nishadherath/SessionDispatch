@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
+import { ROOT, newestTableDay, rm, tmpDir } from "./fixtures/helpers.mjs";
 
 const BASE = ["--W", "1000000", "--K", "970000", "--C0", "400000", "--T", "13", "--F", "2000", "--O", "1000",
   "--B", "86450", "--R", "13550", "--H", "2500", "--M", "0", "--L", "0", "--compacted", "no"];
@@ -92,7 +92,7 @@ function stepB(current, target, pieces, extra = []) {
   try {
     const file = path.join(dir, "in.json");
     fs.writeFileSync(file, JSON.stringify({ pieces: pieces.map((p, i) => ({ name: `p${i}`, T: 20, F: 2000, O: 1000, R: 10000, ...p })) }));
-    return calc(["--json", file, "--current", current, "--target", target, "--today", "2026-12-13", ...extra]);
+    return calc(["--json", file, "--current", current, "--target", target, "--today", newestTableDay(), ...extra]);
   } finally { rm(dir); }
 }
 
@@ -135,7 +135,7 @@ function totals(args) {
 }
 
 test("formula 2026-12-12 gives the N2f example's figures; --formula 2026-11-11 gives the handoff's, past the window", () => {
-  const json = ["--json", "docs/dispatch/2026-12-12-example-n2f.json", "--today", "2026-12-13"];
+  const json = ["--json", "docs/dispatch/2026-12-12-example-n2f.json", "--table", "pricing/2026-12-06.json", "--today", "2026-12-13"];
   const now = totals(json);
   assert.deepEqual(now.usd, ["36.22", "23.86"]);
   assert.match(now.out, /^n_cont  = compactions, continue\s+= 2 /m);

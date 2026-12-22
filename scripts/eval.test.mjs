@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { copyTree, rm, run, tmpDir } from "./fixtures/helpers.mjs";
+import { copyTree, newestTableDay, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 
-// A fixed day inside the table of 2026-12-13 and on or after the newest model note's fetched date (2026-12-12), so neither a stale table nor a future note adds a finding.
-const FIXED_DAY = ["--today", "2026-12-13"];
+// The day of the newest price table, so neither a stale table nor a future note adds a finding.
+const FIXED_DAY = ["--today", newestTableDay()];
 
 function edit(tree, id, fn) {
   const file = path.join(tree, "eval", "scenarios", `${id}.json`);

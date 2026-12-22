@@ -8,12 +8,12 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { addNullPrice, copyTree, FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
+import { addNullPrice, copyTree, FIXTURES, ROOT, newestTableDay, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 
 const runGate = (tree, args = []) => run(path.join(tree, "scripts", "check.mjs"), args, { cwd: tree });
 
-// A fixed day inside the table of 2026-12-13 (its anthropic family was read 7 days before, and deepseek, kimi and glm that day) and on or after the newest model note's fetched date (2026-12-12), so neither a stale table nor a future note can fail a test that expects a finding count.
-const FIXED_DAY = ["--today", "2026-12-13"];
+// The day of the newest price table: its families are then inside max_age_days and no model note is dated after it, so neither a stale table nor a future note can fail a test that expects a finding count.
+const FIXED_DAY = ["--today", newestTableDay()];
 
 function withTree(label, fn) {
   const tree = tmpDir(label);
