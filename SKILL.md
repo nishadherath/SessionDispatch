@@ -65,6 +65,9 @@ Files this skill uses, relative to its own folder:
 - `templates/dispatch-plan.json` and `templates/dispatch-run.md`: the plan
   file, and how to run it, for a plan with a delegated piece.
 - `scripts/plan-check.mjs`: refuses a plan with a fault (step 3.3).
+- `examples/2026-12-22-sessiondispatch-stage-t1.md`: a filled record
+  under the formula of 2026-12-22, with the verdict `pieces`, the panel
+  table, and the measured figures of the first piece.
 - `examples/2026-12-12-sessiondispatch-stage-n2f.md`: a filled record
   under the formula of 2026-12-12, where both sides compact, with the
   figures of the formula of 2026-11-11 beside it.
@@ -264,10 +267,12 @@ unmeasured, use 25,000 and say so.
    stage at the turn where the context passes the threshold.
 6. Look for `models/<model id>.md` for the model you are on, for each
    piece's model and for the coordinator's model. Where the file exists,
-   read it now and apply it: for that model only, it replaces the effort
-   cell of step 3.1 and can restate inputs of step 1.2, and where it
-   differs from this text it is in force. No file, no change. Name each
-   note you applied in the record.
+   read it now and apply it, for that model only. It can restate inputs
+   of step 1.2. It changes the effort cell or a raise of step 3.1 only
+   where its section 1 says so in words; `effort_start` in its front
+   matter is the level to start from when no raise applies, and never
+   cancels one. Where the note's text differs from this text, the note is
+   in force. No file, no change. Name each note you applied in the record.
 
 Never pick a model by name from memory. Pick a class from step 3, then
 the model the table lists for that class in the family the harness
@@ -743,6 +748,11 @@ are cut.
    a C0 30 percent off is a stress test: a verdict that flips under it
    (in practice a band verdict) is recorded as "fragile: flips at T of
    n or more" (or the input and value that flip it) and kept.
+   The range that step 1.2 or a model note prints beside a figure (To 20
+   to 40, for example) is the spread of other stages and not a stated
+   range: a value from it is a stress test too. It becomes a stated range
+   only when your Inputs table gives it, before the draft, with the reason
+   that this stage can reach it.
    Preference, confidence or tidiness never change the verdict, and
    neither does an input nobody claims is true. Both passes stay in the
    record.
