@@ -225,3 +225,30 @@ runs without that flag. `--check` reports the hook's state.
    one file must not; a decision for the operator has the five parts; a
    stopped piece is restarted from its save point.
 4. Acceptance by the class above the author (matrix row 4).
+
+## 9. Changes after the acceptance (2026-12-22)
+
+`docs/acceptance-2026-12-22-stage-u1.md` holds the findings. These rules
+replace what sections 5 and 6 say where they differ.
+
+1. **Own worktree.** In a plan with `repository: true`, the hook refuses the
+   start of a piece that has `writes`, unless the piece gets its own
+   worktree: `isolation: "worktree"` on an `Agent` call, a
+   `Worktree: <path>` line in the prompt, or, for `start_session`,
+   `use_worktree` not `false`.
+2. **The exit is the operator's.** A typed `/session-dispatch off` (the
+   hook reads `command_args`; the whole text is the word `off`) disarms the
+   session. A `Skill` call with the same argument does not, because the
+   model makes that call. Each refusal for a missing line names this exit as
+   a thing to ask the operator for, and names `templates/dispatch-plan.json`.
+3. **A sub-agent never arms** the session it runs in.
+4. **A workflow called by `name`** passes with a `systemMessage`: its script
+   is not in the call, so no line can be added.
+5. **One start for each piece.** The armed state keeps each started id with
+   its `restarts`. A second start needs a higher `restarts` in the plan. At
+   `restarts` 3 or more the hook refuses: the operator decides after the
+   second failed restart.
+6. **Effort is stated.** A start gives the plan's effort in the call, or in an
+   `Effort: <level>` line of the prompt where the tool has no such input.
+7. **A fork** by `start_session` (`context: "fork"`) is refused like an
+   agent's fork. A plan inside the skill's own folder is refused.
