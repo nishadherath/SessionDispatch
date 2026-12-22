@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-22",
+  "commit": "a888e10",
+  "table_in_force": "2026-12-22.json",
+  "skill_source": "repository",
+  "skill_sha256": "e6bee6911d64c8f45f19716d02c134e9b29d0cd4e4b7cecef20607ab45de01a0",
+  "models_sha256": "a183fc8a52ad8ef76c04a2af017a212198a1bfb7778aa6707c74fd61eaa62c58",
+  "prompt_sha256": "6770ced88cdb1906ce4665622387cc58d1e2f69fb8435eefd45701c46fe950ac",
+  "runs": [
+    {"run":"24-cache-lifetime-break-even.sonnet-medium.calculator","scenario":"24-cache-lifetime-break-even","subject":"sonnet","family":"anthropic","harness":"claude","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\24-cache-lifetime-break-even.sonnet-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\24-cache-lifetime-break-even.sonnet-medium.calculator\\record.md","prompt":"D:\\Code\\Claude\\SessionDispatch\\eval\\runs\\d35\\2026-12-22\\24-cache-lifetime-break-even.sonnet-medium.calculator\\prompt.txt"},
+    {"run":"26-outside-formula-coordinator-misses.sonnet-medium.calculator","scenario":"26-outside-formula-coordinator-misses","subject":"sonnet","family":"anthropic","harness":"claude","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\26-outside-formula-coordinator-misses.sonnet-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\26-outside-formula-coordinator-misses.sonnet-medium.calculator\\record.md","prompt":"D:\\Code\\Claude\\SessionDispatch\\eval\\runs\\d35\\2026-12-22\\26-outside-formula-coordinator-misses.sonnet-medium.calculator\\prompt.txt"},
+    {"run":"32-independent-pieces-together.sonnet-medium.calculator","scenario":"32-independent-pieces-together","subject":"sonnet","family":"anthropic","harness":"claude","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\32-independent-pieces-together.sonnet-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\32-independent-pieces-together.sonnet-medium.calculator\\record.md","prompt":"D:\\Code\\Claude\\SessionDispatch\\eval\\runs\\d35\\2026-12-22\\32-independent-pieces-together.sonnet-medium.calculator\\prompt.txt"},
+    {"run":"33-shared-file-in-series.sonnet-medium.calculator","scenario":"33-shared-file-in-series","subject":"sonnet","family":"anthropic","harness":"claude","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\33-shared-file-in-series.sonnet-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-22\\33-shared-file-in-series.sonnet-medium.calculator\\record.md","prompt":"D:\\Code\\Claude\\SessionDispatch\\eval\\runs\\d35\\2026-12-22\\33-shared-file-in-series.sonnet-medium.calculator\\prompt.txt"}
+  ]
+}

@@ -28,7 +28,7 @@ Each run of `/session-dispatch` applies the three orders of `docs/operator-proto
 - The design. The other pieces are in the table below.
 
 ## Unresolved questions
-- D35, the operator's: how much more a cut made only for speed may cost (step 3.2 rule 5; now 10 percent). Evidence: scenario 32 in `eval/results-2026-12-22.md`.
+- D35, how much more a cut made only for speed may cost: decided by the operator on 2026-12-22, "Up to double" (it was 10 percent). Evidence: `eval/results-2026-12-22.md`.
 - Does `UserPromptExpansion` run in the desktop app? The hook piece tests it.
 
 ## Exact next action
