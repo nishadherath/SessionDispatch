@@ -28,6 +28,7 @@ Each run of `/session-dispatch` applies the three orders of `docs/operator-proto
 - The design. The other pieces are in the table below.
 
 ## Unresolved questions
+- D35, the operator's: how much more a cut made only for speed may cost (step 3.2 rule 5; now 10 percent). Evidence: scenario 32 in `eval/results-2026-12-22.md`.
 - Does `UserPromptExpansion` run in the desktop app? The hook piece tests it.
 
 ## Exact next action
@@ -44,8 +45,10 @@ Rough estimates from the calculator's figures for pieces of 30 to 60 turns; low 
 | U1b checker, Sonnet high | 3 | 45 | 33 | 1.98 | sub-agent |
 | U1c text, this session, Opus | 8 | 60 | pending | pending | this session |
 | U1d hook, Sonnet high | 2 | 35 | 26 | 1.55 | sub-agent |
-| U1e 14 runs, Sonnet medium | 16 | n/a | pending | pending | `eval/run.mjs` |
-| U1f acceptance, Fable high | 5 | 25 | pending | pending | sub-agent |
+| U1e 17 runs, Sonnet medium | 16 for 14 runs | n/a | 17 runs | 23.59 | `eval/run.mjs` |
+| U1f acceptance, Fable high | 5 | 25 | 40 | 9.75 | sub-agent |
+| Corrections A1 to A3, Sonnet high | not projected | 105 | 65 | 4.82 | three sub-agents |
+| U1g second look, Fable high | not projected | 20 | 40 | 6.48 | sub-agent |
 
 ## Time projection
 The serial chain: T1a, then the text and T1b, then the runs, then the acceptance. The full test run takes 15 to 30 minutes each time and is the largest part. Operator review: about 10 minutes.

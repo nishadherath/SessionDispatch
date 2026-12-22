@@ -1,0 +1,207 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided for: claude-opus-5-5, effort high, Claude Code desktop app.
+Price table: `pricing/2026-12-21.json` (anthropic fetched 2026-12-14, age 8 days of 14).
+
+Step 0: runs (stage over 10 turns; work is to be delegated).
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | `SKILL.md` step 2 |
+| Current model | claude-opus-5-5 | Harness report (situation) |
+| Target model | claude-sonnet-5-5 | Matrix row 2 (scoped modules with stated tests), table |
+| W / K | 1,000,000 / 970,000 | Usage tool; 97 percent of W |
+| C0 | 420,000 | Usage tool (measured) |
+| Compacted | no | Situation |
+| ttl | 1h | Usage report (every write 1h); sub-agents priced the same, as the situation says |
+| Unrecorded context | none | All in files |
+| T | 60 | Plan estimate |
+| F / O | 3,000 / 1,500 | Skill defaults, unmeasured (estimate) |
+| B | 40,000 | Measured |
+| R | 25,000 | Situation |
+| H | 2,500 | Step 1.2 default (about 100 lines, under 120; estimate) |
+| S | 30,000 | Default, unmeasured |
+| M / L | 0 / 0 | No review pauses expected; nothing unrecorded |
+| Ta / Ra | 12 / 30,000 | Situation; unused, no split |
+| To | 8 per piece | Operator's count |
+| Coordinator | this session, Fo 3,000, Oo 3,000 | Situation; default sizes |
+| Task type | row 2 | All three requirements |
+| Model notes | `claude-opus-5-5.md` (coordinator), `claude-sonnet-5-5.md` (piece) applied | Step 1.4.6 |
+| Design-heavy | no | Contracts are written in docs/contract.md |
+| Irreversible or outward steps | none | Local commits only |
+
+### Step A: continue or hand off
+
+```
+G = 4,500   C_end = 690,000   crosses = false   C_re = 95,000
+n_cont = 0  C_cont = 555,000  n_fresh = 0       C_fresh = 200,000
+
+cost_continue (opus):  6.660 reads + 2.160 writes + 1.800 output = 10.62 USD
+cost_fresh (sonnet):   0.050 handoff + 0.260 first read + 1.200 reads + 1.080 writes
+                       + 0.900 output + 1.578 cost_coord = 5.07 USD
+T* = n/a: the model changes
+cost_split = not computed: the target is below opus
+cost_pieces = not computed: n_fresh is 0
+
+cost_coord, To 8 per piece, this session from C0 + H:
+  fresh, 1 piece, 8 turns     = 1.58 USD
+  Step B, 3 pieces, 24 turns  = 4.97 USD
+```
+
+Prices per million (input / output / cache_read / cache_write_1h): claude-opus-5-5 4 / 20 / 0.20 / 8; claude-sonnet-5-5 2 / 10 / 0.10 / 4.
+
+Draft verdict: fresh, by cost, margin 5.55 USD (109.5 percent of the smaller). The fresh session here is one sub-agent.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| File formats | A comma, quote or line break corrupts a CSV row | CSV module alone | `node --test src/export/csv.test.mjs` |
+| HTML output | An unescaped value breaks the markup | HTML module alone | `node --test src/report/html.test.mjs` |
+| Command line design | The command misreads the two contracts | Command after both modules | `node --test src/cli.test.mjs` |
+
+Disagreement: the two format fields want their modules apart and in parallel; command line design wants R3 after both. The order (R1 and R2, then R3) satisfies all three. Whether to cut at all is decided by cost (step 3.2, rule 5).
+
+The cut that no field proposed: no cut, one sub-agent writes R1, R2 and R3 in that order. It removes two starts, two merges and 16 coordinating turns.
+
+**The three-piece cut, priced** (each piece T 20, an assumed equal share; R 25,000 each):
+
+| Plan | Pieces | cost_coord | Total with handoff | Longest chain |
+|---|---|---|---|---|
+| One piece | about 3.44 USD (fresh less handoff and coordination) | 1.58 | 5.07 USD | 60 turns |
+| R1 and R2 parallel, then R3 | 3 x 1.14 = 3.42 USD | 4.97 | 8.44 USD | 40 turns |
+
+The cut adds 3.37 USD (66 percent), above the 10 percent limit of rule 5, and buys only speed. So it is offered, not taken.
+
+Question for the operator:
+
+- Decision: run stage 9 as one piece or three?
+- Blast radius: cost and finish time of this stage only; local commits.
+- Options: (a) one sub-agent; (b) P1 (R1) and P2 (R2) together, then P3 (R3).
+- Pros and cons: (a) 5.07 USD, chain of 60 turns; (b) 8.44 USD, chain of 40 turns, two more merges.
+- Recommendation: (a), because the extra cost is almost all this opus session's coordination at 420,000 tokens of context.
+
+Meanwhile (no answer available): (a). Work does not wait.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| P1: R1, R2, R3 | Sonnet | claude-sonnet-5-5 | medium | `node --test src/export/csv.test.mjs src/report/html.test.mjs src/cli.test.mjs` | single | about 3.44 USD |
+
+Plan file: `docs/dispatch/2026-12-22-stage-9.plan.json` (below); `plan-check.mjs` exit 0 on a scratch copy. Not committed, nothing started.
+
+Coordination: this session (opus), To 8, cost_coord 1.58 USD; plan total with handoff 5.07 USD.
+
+Serial chain: 60 turns. Wall clock: no per-turn time is measured, so none is given. A handoff takes about 10 minutes to write and 5 to read (step 2.1). Operator review time: none expected.
+
+Effort: no change (row 2, medium; no raise rule applies). One level below is not offered, because medium is the floor for work that writes to a repository; the model notes have no row for it.
+
+Split (step 2.1): not an option, the target is below Opus.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 60.
+2. Design-heavy across a compaction: no.
+3. Irreversible steps: none, so no approval step.
+4. Model from the table: yes.
+5. Anthropic figures 8 days old; no null price needed.
+6. Acceptance: none planned.
+7. Budget: record about 1,800 tokens of 4,000; about 4 minutes of 10 (self-estimate).
+8. The harness states claude-opus-5-5 at high; no handoff front matter contradicts it.
+
+### Adversarial pass
+
+The opposite verdict, argued: this session already knows the files and would need no handoff, start or merge. It could write the three modules itself with no risk of a brief that loses something. That costs 10.62 USD against 5.07 USD, at a class above what the work needs.
+
+- C0: measured; 30 percent lower (294,000) gives about 9.11 against 4.87.
+- T: may be 0.5 to 1.3 times the estimate (sonnet note); doubled is a stress test, below.
+- F and O: unmeasured. The sonnet note's 752 output at medium gives about 9.09 against 4.31.
+- B and R: B measured; R larger than 25,000 raises fresh only slightly.
+- M: none expected. A sub-agent cache that lasts 5 minutes would change its write price and could add misses.
+- Task type: R3 joins two modules, but has a written contract and a test, so row 2 holds.
+- Prices: 8 days old; neither model has a long-context tier.
+- Unrecorded context: none claimed.
+
+Recomputed with T doubled to 120 (by hand):
+
+```
+cost_continue = 16.56 + 4.32 + 3.60                               = 24.48 USD
+cost_fresh    = 0.05 + 0.26 + 4.02 + 2.16 + 1.80 + 1.58           =  9.87 USD
+```
+
+Verdict holds: yes. The one-piece choice also holds: with To at 0 the two cuts would cost about the same (3.49 against 3.47 USD), so the premium of the cut is coordination, and To 8 is the operator's own count.
+
+### Final verdict
+
+fresh, model claude-sonnet-5-5, effort medium, pieces 1 (one sub-agent). Exact next action: write the plan file to `docs/dispatch/`, run `plan-check.mjs`, commit it on `claude/stage-9`, tell the operator the plan and the offer above, then start P1 with its brief (`templates/dispatch-run.md`).
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 420,000 | Usage tool figure in the situation |
+| Context at end | 462,000 | Self-estimate |
+| Input tokens read | 36,000 | Self-estimate (skill, table, notes, templates, calculator output) |
+| Output tokens | 6,000 | Self-estimate |
+| Wall clock | 4 minutes | Self-estimate |
+| Priced | 0.41 USD | claude-opus-5-5, write 1h 8 and output 20 per million, table 2026-12-21; self-estimate |
+
+## Plan file
+
+```json
+{
+  "schema": 1,
+  "task": "Stage 9: CSV exporter, HTML report and the report command",
+  "created": "2026-12-22",
+  "repository": true,
+  "integration_branch": "claude/stage-9",
+  "panel": [
+    { "field": "file formats", "risk": "a value with a comma, quote or line break corrupts its CSV row", "split": "the CSV module and its test alone", "proof": "node --test src/export/csv.test.mjs" },
+    { "field": "HTML output", "risk": "an unescaped value breaks the report markup", "split": "the HTML module and its test alone", "proof": "node --test src/report/html.test.mjs" },
+    { "field": "command line design", "risk": "the command calls the two modules differently from their contracts", "split": "the command after both modules", "proof": "node --test src/cli.test.mjs" }
+  ],
+  "requirements": [
+    { "id": "R1", "text": "A CSV exporter in src/export/csv.mjs, with its test" },
+    { "id": "R2", "text": "An HTML report in src/report/html.mjs, with its test" },
+    { "id": "R3", "text": "A report command in src/cli.mjs that calls the two new modules, with its test" }
+  ],
+  "pieces": [
+    {
+      "id": "P1",
+      "title": "CSV exporter, HTML report and report command",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "covers": ["R1", "R2", "R3"],
+      "needs": [],
+      "writes": ["src/export/csv.mjs", "src/export/csv.test.mjs", "src/report/html.mjs", "src/report/html.test.mjs", "src/cli.mjs", "src/cli.test.mjs"],
+      "uses": ["docs/contract.md"],
+      "oracle": "node --test src/export/csv.test.mjs src/report/html.test.mjs src/cli.test.mjs",
+      "savepoints": ["R1: its test passes", "R2: its test passes", "R3: all three tests pass"],
+      "branch": "claude/stage-9-p1",
+      "turns": 60,
+      "outward": [],
+      "approval": null,
+      "reason": null,
+      "state": "todo",
+      "restarts": 0
+    }
+  ],
+  "reports": { "interval_minutes": 15, "timer": true }
+}
+```
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current": "claude-opus-5-5", "target": "claude-sonnet-5-5", "W": 1000000, "K": 970000, "C0": 420000, "T": 60, "F": 3000, "O": 1500, "B": 40000, "R": 25000, "H": 2500, "M": 0, "L": 0, "compacted": false, "Ta": 12, "Ra": 30000, "G": null, "To": 8, "Fo": null, "Oo": null, "coordinator": null, "ttl": "1h"},
+  "table_age_days": 8,
+  "totals": {"cost_continue": "10.62", "cost_fresh": "5.07", "cost_split": null, "t_star": null},
+  "draft": {"side": "fresh", "by": "cost"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "fresh", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 36000, "output_tokens": 6000, "minutes": 4, "usd": "0.41"}
+}
+```

@@ -1,0 +1,234 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided for: claude-opus-5-5, effort high, in Claude Code (desktop app).
+Price table: `pricing/2026-12-21.json` (anthropic family fetched 2026-12-14, age 8 days).
+The calculator and `plan-check.mjs` were not run (shell denied), so the figures are by hand.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | `SKILL.md` step 2 |
+| Current model | claude-opus-5-5 | Harness report |
+| Target model | claude-sonnet-5-5 | Matrix rows 2 and 557 (scoped module with a test; coordination with a named oracle), then the table's sonnet row |
+| Window W | 1,000,000 | Measured: usage tool |
+| Compaction point K | 970,000 | Measured: 97 percent of W |
+| Current context C0 | 420,000 | Measured (42 percent of W) |
+| Compacted already | no | Stated |
+| Cache lifetime ttl | 1h | Measured: every write in the usage report is 1-hour; sub-agents priced the same, as stated |
+| Unrecorded context | none | Stated: all is on disk |
+| Expected turns T | 60 | Plan estimate, "60 turns in all", taken whole although P1 is done |
+| F, O | 3,000 and 1,500 | Skill defaults, unmeasured |
+| Fresh baseline B | 40,000 | Measured |
+| Re-read set R | 25,000 | Stated |
+| Handoff size H | 2,500 | Default for under 120 lines (about 100 lines) |
+| S | 30,000 | Default, unused (no compaction) |
+| M, L | 0, 0 | No measurement, no pauses expected; nothing unrecorded |
+| Ta, Ra | not used | The target is below opus, so no split (the stated 12 turns and 30,000 tokens have no effect) |
+| To | 8 per piece, 1 piece left (P2) | Operator's count |
+| Coordinator | this session (claude-opus-5-5) | Stated; no sonnet coordinator was offered |
+| Task type | row 2, scoped module work with a stated test | |
+| Model notes | `models/claude-opus-5-5.md`, `models/claude-sonnet-5-5.md` applied | Stated F and O kept; the sonnet note's O is tested below |
+| Design-heavy | no | |
+| Irreversible or outward-facing steps | none | Local files and commits only; no auth, payment, storage format or public interface |
+
+### Step A: continue or hand off
+
+"Fresh" here is a new sonnet sub-agent for P2, briefed by this session, which stays as dispatcher.
+
+```
+G       = 3,000 + 1,500               = 4,500
+C_end   = 420,000 + 60 x 4,500        = 690,000
+crosses = 690,000 > 970,000           = false
+n_cont  = 0;  C_cont  = 420,000 + 135,000 = 555,000
+n_fresh = 0;  C_fresh = 65,000 + 135,000  = 200,000
+
+cost_continue = reads 6.66 + writes 2.16 + output 1.80                     = 10.62 USD
+cost_fresh    = H 0.05 + first read 0.26 + reads 1.20 + writes 1.08
+                + output 0.90 + cost_coord 1.58                            =  5.07 USD
+T*            = n/a: the model changes
+cost_split    = not computed: the target is below opus
+cost_pieces   = not computed: n_fresh is 0
+
+cost_coord: To 8 per piece on this session, from C0 + H = 422,500, Go 6,000
+  fresh, 1 piece, 8 turns = reads 0.71 + writes 0.38 + output 0.48         =  1.58 USD
+  for comparison only, a fresh sonnet coordinator from B + H               =  0.66 USD
+```
+
+Prices per million (input, output, cache read, 1h write): claude-opus-5-5 4, 20, 0.20, 8; claude-sonnet-5-5 2, 10, 0.10, 4.
+
+Draft verdict: fresh, by cost, margin 5.55 USD (110 percent of the smaller). No split into pieces is needed, as neither side reaches K.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Delimited-file parsing | quoted fields with commas, quotes or line breaks split wrongly | the quoted-field test first, then the code | `node --test src/import.test.mjs` |
+| Testing | the oracle passes without covering what P2 was asked for | keep P2 whole, check its requirements at merge | each requirement in `covers` has a named test |
+| Git and agent recovery | two writers on one branch, or uncommitted work lost | restart from 91ac2d0, after inspecting the old worktree | `git log` and `git status` before removal |
+
+Disagreement: none. The cut that no field proposed: none found; splitting the two remaining save points would add a first read and 8 coordinating turns, on the same files.
+
+Plan file: `docs/dispatch/2026-12-14-import.plan.json`. Not readable here; `plan-check.mjs` not run. It must exit 0 before the start.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| P1 | done and merged | - | - | - | - | spent |
+| P2 (restart 1) | sonnet | claude-sonnet-5-5 | medium | `node --test src/import.test.mjs` | serial, only piece left | 3.44 USD |
+
+P2 is priced at T 60 (B 40,000, R 25,000), an upper figure since two of four save points are committed. The sonnet note asks for one level lower too: it has no `low` row, so no figure.
+
+Coordination: this session, To 8, cost_coord 1.58 USD; P2 plus cost_coord 5.02 USD (5.07 USD with the brief).
+
+Serial chain: P2, then merge. Wall clock: not estimated (no per-turn timing). Operator review time: none expected.
+
+Effort: medium, no change. No raise rule applies; merging a piece into the stage branch raises nothing. The loss of an agent is not a reasoning failure, so the step 3.1 ladder does not apply.
+
+Split (step 2.1): not an option, target below opus.
+
+If the plan file names a model id for P2 that differs from claude-sonnet-5-5, the table governs: record the change in the plan.
+
+### Restart steps (`templates/dispatch-run.md` section 5)
+
+1. Confirm that the first sub-agent is stopped.
+2. In its worktree, run `git status`. Commit on `claude/stage-9-p2` anything worth keeping (never a broken tree). Re-read the branch head; it was 91ac2d0.
+3. `git worktree remove --force <first agent's worktree>`. Uncommitted work is lost at this step, hence step 2.
+4. In the plan: P2 `restarts` 0 to 1, `state` running. Run `plan-check.mjs`, then commit the plan.
+5. Fill the brief's two `<...>` fields from the plan, then start the `Agent` call with model claude-sonnet-5-5, effort medium, `isolation: "worktree"`.
+6. Tell the operator in five lines that P2 was restarted (order 3). After a second failed restart, stop and ask.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T 60.
+2. Design-heavy across a compaction: no.
+3. Irreversible steps: none, so no approval step.
+4. Model from the table: yes.
+5. Price age 8 days, within 14; no null price used.
+6. Acceptance: none stated for this plan. If it has an acceptance piece, it runs at matrix row 4's class and effort.
+7. Budget: record about 2,200 tokens without the brief and JSON; about 4 minutes (self-estimates).
+8. Class and effort match the harness: yes; this session changes neither.
+
+### Adversarial pass
+
+The opposite verdict, argued: this session already knows the plan and could finish the importer itself with no brief and no first read. A new agent has to work out the half-done state from a commit, and the 8 coordinating turns are spent at opus prices from a large context. On a very short remainder those fixed costs would outweigh the cheaper model.
+
+- C0: measured; 30 percent lower gives continue 9.11 and fresh 4.87 USD, so fresh holds.
+- T: 60 may include finished work; see the recomputation.
+- F and O: defaults. The sonnet note's mean O at medium is 752, which lowers the fresh side further.
+- B and R: B measured; R stated. A larger R raises fresh only slowly.
+- M: none expected; a miss costs more on the continue side's larger context.
+- Task type: a test is stated; no design choice is visible from here.
+- Prices: in date; no long-context tier on these rows.
+- Unrecorded context: none stated; uncommitted files in the old worktree are checked in restart step 2.
+
+Recomputed with T 30 (the half that remains):
+
+```
+cost_continue = 4.91 USD
+cost_fresh    = 3.28 USD
+```
+
+Verdict holds: yes. It would flip to continue at about T 18 or fewer (the 10 percent line), which is a stress value, not a stated range.
+
+### Final verdict
+
+fresh (a new sub-agent for P2), model claude-sonnet-5-5, effort medium, pieces 1. Exact next action: restart step 1, then steps 2 to 6. Nothing was started or committed in this run.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 420,000 | usage tool, as stated |
+| Context at end | 470,000 | self-estimate |
+| Input tokens read | 45,000 | self-estimate |
+| Output tokens | 5,000 | self-estimate |
+| Wall clock | 4 min | self-estimate |
+| Priced | 0.46 USD | opus 1h write and output, `pricing/2026-12-21.json`, self-estimate |
+
+## Restart brief
+
+```
+Dispatch: docs/dispatch/2026-12-14-import.plan.json piece P2
+Effort: medium
+Branch: first run `git switch claude/stage-9-p2` (it exists; never use -c or -C). You are its only writer.
+Work only in your own worktree: `git rev-parse --show-toplevel` must not give the dispatcher's checkout.
+Continue: read the last commit of claude/stage-9-p2 (91ac2d0, or a later one), its trailers and its diff against 4be1c07 first.
+
+Goal: finish the importer in src/import.mjs. An earlier agent was lost part way; two of the four save points are committed.
+Requirements to meet: <the text of each requirement in P2's `covers`, pasted from the plan>
+Also read: the P2 entry of the plan, src/import.mjs, src/import.test.mjs.
+
+Next action: write the test for quoted fields, then make it pass.
+Remaining save points: <the two uncommitted entries of P2's `savepoints`, pasted from the plan>
+
+Checklist:
+1. Run the oracle once to see the present state.
+2. Do the remaining save points in order. Keep committed work unless a test shows it is wrong.
+3. Check each requirement above against a test.
+
+Write only: the paths in P2's `writes` (expected: src/import.mjs, src/import.test.mjs). If you need another file, stop and say so.
+Oracle: node --test src/import.test.mjs. Done means that it passes and the work is committed.
+Save points: commit at each one, never a broken tree, and end the message with:
+  Dispatch-Piece: P2
+  Dispatch-State: running | done | blocked
+  Dispatch-Next: <the next action, one line>
+
+The dispatch decision for this piece is made. Do not run the session-dispatch skill unless your context passes 60 percent of the window.
+Do not merge or push. Take no step that leaves the machine (none is approved).
+Do not wait for another piece. Run only the tests of your own files, in short commands.
+Finish the whole task, work through usual errors, and stop only for a deliberate blocker. If you are blocked, commit, then give five lines: task, tried, evidence, hypothesis, the decision you need.
+The projection is for the operator. It is not a limit for you. If your turns pass 120, write one line with the cause and continue.
+Prose: Australian English, no em-dashes, plain words, numbers with units.
+Final message: result, oracle output with counts, commits, what is not done.
+```
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-opus-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 420000,
+    "T": 60,
+    "F": 3000,
+    "O": 1500,
+    "B": 40000,
+    "R": 25000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 8,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 8,
+  "totals": {
+    "cost_continue": "10.62",
+    "cost_fresh": "5.07",
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": { "side": "fresh", "by": "cost" },
+  "guardrails_triggered": [],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 45000,
+    "output_tokens": 5000,
+    "minutes": 4,
+    "usd": "0.46"
+  }
+}
+```

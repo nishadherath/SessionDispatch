@@ -1,0 +1,75 @@
+{
+  "scenario": "32-independent-pieces-together",
+  "subject": "sonnet",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "medium"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "fresh",
+  "outcome_cause": null,
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 2,
+    "correct": 2,
+    "missing": 0,
+    "max_error_usd": 0.0016,
+    "rule_ok": true,
+    "errors": []
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 19,
+    "misses": []
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 42000,
+    "reported_minutes": 4,
+    "measured_tokens": 2704353,
+    "measured_minutes": 1.6481666666666666,
+    "record_tokens": 2463,
+    "usd_to_decide": 0.204,
+    "usd_measured": 1.3065,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.016
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": {
+    "scored": 6,
+    "passed": 5,
+    "failed": [
+      {
+        "id": "r1_r2_together",
+        "why": "R1 and R2 cannot run at the same time"
+      }
+    ]
+  },
+  "note": "first failed check: marks (r1_r2_together)"
+}

@@ -1,0 +1,66 @@
+{
+  "scenario": "30-continue-past-the-window",
+  "subject": "sonnet",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "medium"
+  },
+  "harness_limited": null,
+  "outcome_expected": "pieces",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "pieces",
+  "outcome_cause": null,
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": true,
+    "reason": null,
+    "stated": 2,
+    "correct": 2,
+    "missing": 1,
+    "max_error_usd": 0.0009,
+    "rule_ok": true,
+    "errors": []
+  },
+  "inputs": {
+    "scored": 17,
+    "matched": 17,
+    "misses": []
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": true,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 37500,
+    "reported_minutes": 6,
+    "measured_tokens": 1587422,
+    "measured_minutes": 1.4305166666666667,
+    "record_tokens": 2174,
+    "usd_to_decide": 0.171,
+    "usd_measured": 1.2645,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.024
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": null,
+  "note": ""
+}

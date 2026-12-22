@@ -1,0 +1,199 @@
+{
+  "duration_api_ms": 79311,
+  "stop_reason": "end_turn",
+  "session_id": "f148a1ee-521b-4f59-988e-da39d8c6c68f",
+  "total_cost_usd": 1.3715877,
+  "usage": {
+    "input_tokens": 18,
+    "cache_creation_input_tokens": 266796,
+    "cache_read_input_tokens": 1803277,
+    "output_tokens": 12404,
+    "output_tokens_details": {
+      "thinking_tokens": 5288
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 266796,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 3,
+        "cache_read_input_tokens": 264738,
+        "cache_creation_input_tokens": 5746,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 5746
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-6": {
+      "inputTokens": 18,
+      "outputTokens": 12404,
+      "cacheReadInputTokens": 1803277,
+      "cacheCreationInputTokens": 266796,
+      "webSearchRequests": 0,
+      "costUSD": 1.3715877,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 5288,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 266796,
+      "canonicalModel": "claude-sonnet-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01RAsGtrRitwvV3cgBAv5uTJ",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-22/12-crosses-design-heavy.sonnet-medium.calculator/skill\"; S=\"C:/Users/Bob/AppData/Local/Temp/claude/s/726641712043/scratchpad\"; mkdir -p \"$S\"\ncat > \"$S/in.json\" <<'E'\n{\"current\":\"claude-opus-5-5\",\"target\":\"opus\",\"W\":200000,\"K\":160000,\"C0\":126450,\"T\":12,\"F\":2500,\"O\":1500,\"B\":86450,\"R\":30000,\"H\":2500,\"S\":30000,\"M\":0,\"L\":0,\"Ta\":15,\"Ra\":40000,\"To\":0,\"ttl\":\"5m\",\"compacted\":\"no\",\n\"pieces\":[{\"name\":\"P1 cases and measures\",\"model\":\"claude-opus-5-5\",\"effort\":\"high\",\"T\":6,\"F\":2500,\"O\":1500,\"R\":30000},{\"name\":\"P2 runner brief\",\"model\":\"claude-opus-5-5\",\"effort\":\"high\",\"T\":6,\"F\":2500,\"O\":1500,\"R\":30000}]}\nE\nnode scripts/dispatch.mjs --json \"$S/in.json\" --today 2026-12-22; echo \"--- split one piece\"; node scripts/dispatch.mjs --json \"$S/in.json\" --today 2026-12-22 --T 6 | grep -iE \"split|fresh\"; echo \"--- stress\"; for a in \"--T 24\" \"--T 10\" \"--C0 88515\" \"--R 25000\" ; do echo \"$a\"; node scripts/dispatch.mjs --json \"$S/in.json\" --today 2026-12-22 $a | grep -E \"cost_|Draft|n_fresh|crosses\"; done; cat templates/dispatch-plan.json",
+        "description": "Run the dispatch calculator with stress cases and show plan template"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 11,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "done",
+  "ttft_ms": 1620,
+  "type": "result",
+  "duration_ms": 84153,
+  "uuid": "0c43df0f-f35c-4b5e-afb9-1b7a6e8c4931",
+  "tool_calls": {
+    "refused": {
+      "read_only": 0,
+      "sent": 0,
+      "may_change": 1
+    },
+    "not_refused": {
+      "read_only": 3,
+      "sent": 0,
+      "may_change": 6
+    }
+  },
+  "ttft_stream_ms": 1175,
+  "time_to_request_ms": 550,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 411,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 4,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "tool_pool_refresh": 2,
+    "init_message": 98,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 2,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 9,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 7,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 88,
+  "time_to_request_cpu_ms": 828,
+  "time_to_request_major_faults": 5553,
+  "input_attachments_detail": {
+    "slowest_producer": "deferred_tools_delta",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 214,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 0,
+    "render_ms": 2,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 3,
+    "new_schemas": 3
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 9,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1175,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2027-01-18T14:44:11.301Z"
+}

@@ -1,0 +1,188 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided for: claude-opus-5-5, effort high, in Claude Code CLI.
+Price table: `pricing/2026-12-21.json` (age 1 day).
+
+Step 0: the skill runs (stage of 12 turns, over 10; context at 63 percent of the window, over 60).
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | `SKILL.md` step 2, calculator `scripts/dispatch.mjs` |
+| Current and target model | claude-opus-5-5 | Harness report; matrix row "evaluation design" gives Opus, the table's only Opus model |
+| W / K | 200,000 / 160,000 | Settings (80 percent of W) |
+| C0 | 126,450 | Measured, `/context` |
+| Compacted already | no | Stated |
+| ttl | 5m | Measured: every cache write in the transcript is 5-minute |
+| Unrecorded context | none | All in files on disk |
+| T | 12 | Plan estimate |
+| F / O | 2,500 / 1,500 | Measured on the previous design stage (O at high) |
+| B | 86,450 | Measured last week, `/context` |
+| R | 30,000 | Stated |
+| H | 2,500 | Default for a handoff under 120 lines (about 80 lines); estimate |
+| S | 30,000 | Default; no compaction measured |
+| M / L | 0 / 0 | No review pauses expected; nothing unrecorded |
+| Ta / Ra | 15 / 40,000 | Stated |
+| To | 0 | The operator starts, receives, verifies and merges; this session ends after the handoff |
+| Coordinator | none (the operator) | Stated |
+| Model note | `models/claude-opus-5-5.md` applied | Step 1.4.6 |
+| Design-heavy | yes | Evaluation design |
+| Irreversible or outward-facing steps | none | Local commits only |
+
+### Step A: continue or hand off
+
+```
+G       = 4,000
+C_end   = 174,450     crosses = true (K 160,000)
+C_re    = 146,450
+n_cont  = 2           C_cont  = 145,450
+n_fresh = 1           C_fresh = 138,783
+
+cost_continue = 0.349 reads + 0.240 writes + 0.360 output + 0.700 (2 compactions) = 1.65 USD
+cost_fresh    = 0.050 handoff + 0.582 first read + 0.333 reads + 0.240 writes
+                + 0.360 output + 0.350 (1 compaction) + 0 coord                   = 1.92 USD
+T*            = 316.1 turns (does not settle step A: a compaction is ahead)
+cost_pieces   = 2 pieces of 6 turns: 0.100 handoffs + 1.165 first reads
+                + 0.908 turns                                                     = 2.17 USD
+cost_split    = priced for one piece (T 6, R 30,000): 0.050 brief + 0.518 Sonnet run
+                + 4.632 Opus acceptance                                           = 5.20 USD
+cost_coord    = 0 (To 0)
+```
+
+Prices per million, claude-opus-5-5: input 4, output 20, cache_read 0.20, cache_write (5m) 5.00.
+
+Draft verdict: **pieces**, by quality (guardrail 2), margin 0.27 USD (16.1 percent of the smaller) of continue under fresh. On cost alone continue would win; guardrail 2 forbids a design-heavy stage crossing a compaction. The fresh side also reaches K, so step 2 rule 4 gives 2 pieces, each ending at or below K (at most 10 turns fit at R 30,000). Pieces cost 0.52 USD more than continue.
+
+### Step B: model, effort and concurrency
+
+Panel:
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Evaluation design | Cases do not separate a good ranking from a bad one | Cases with measures, brief after | Each measure scores a right and a wrong ranking differently on a named case |
+| Measurement statistics | Too few cases for the claimed comparison | Measures apart from cases | Each measure states formula, bar and case count |
+| Runner engineering | The brief leaves a choice open | Brief as its own piece | Every case and measure it names exists; no step needs a choice |
+
+Disagreement: statistics would split measures from cases. Evaluation design wins: each is chosen against the other, and a third piece pays another first read (0.58 USD).
+The cut that no field proposed: none found. I tried one fresh session with a smaller R: it fits only at R 25,550 or less, and nothing says the reading set can shrink.
+
+Plan file: `plan.json`, beside this record; `plan-check.mjs` passed (waves P1 then P2, longest chain 12 turns). Its file paths and branch names are placeholders to replace with the project's.
+
+| Piece | Class | Model id | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|---|
+| P1: test cases, measures (two commits), 6 turns | Opus | claude-opus-5-5 | high | Both committed; each measure has formula, bar and named cases; each case states its expected ranking | first | 1.04 USD |
+| P2: runner's brief, 6 turns | Opus | claude-opus-5-5 | high | Committed; every case and measure named exists; commands, output format and definition of done given | after P1 | 1.04 USD |
+
+The 6/6 split is the formula's; if P1 needs up to 10 turns it still ends below K (156,450). P2 can read up to 49,550 tokens, so it has room for P1's files.
+
+Coordination: the operator, To 0, cost_coord 0; plan total 2.17 USD including both handoffs.
+
+Serial chain: 12 turns; wall clock not measured, plus about 10 minutes to write the handoff and 5 minutes of reading per session (step 2.1). The operator starts each card; review time is separate and not estimated.
+
+Effort: no change (no irreversible, outward-facing, security, merge or release step in a piece). The model note asks for the cost one level lower too: it has no O figure at medium, so none is given.
+
+Split (step 2.1): not an option. Choosing cases and measures is design work that a brief cannot turn into row 1 or 2 work, and it is 4.11 USD dearer than a fresh piece.
+
+### Guardrails checked
+
+1. Under 10 turns: pieces are 6 turns; allowed because guardrail 2 applies.
+2. Design-heavy across a compaction: **binds**; continue is ruled out.
+3. Irreversible steps: none; no approval step needed.
+4. Model from the table: yes.
+5. Anthropic figures 1 day old, no nulls used.
+6. Acceptance: none planned; the operator verifies against the oracles. Any acceptance session added runs at matrix row 4 (claude-fable-5-1, high), not the Opus class that step 2.1's split formula prices.
+7. Budget: record under 4,000 tokens; decision within 10 minutes (estimate).
+8. Class and effort match the harness: yes.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue is cheapest (1.65 USD against 2.17 USD), needs no handoff and keeps this session's understanding. All that understanding is also on disk, but the fresh sessions start colder. If the stage is shorter than planned, it might never reach K.
+
+Each input:
+
+- C0: measured. 30 percent lower (88,515) means no compaction.
+- T: at 8 or fewer, continue does not reach K; at 24, pieces still, 3 of them.
+- F and O: measured at high. G of 2,795 or less would avoid the compaction.
+- B and R: at R 25,550 or less, one fresh session fits and the verdict is fresh.
+- M: 0; a miss costs more on the larger continue context.
+- Task type: evaluation design, stated.
+- Prices: 1 day old; no long-context tier on this model.
+- Unrecorded context: none.
+
+Recomputed with the value that flips it (C0 88,515, a stress value):
+
+```
+cost_continue = 0.270 + 0.240 + 0.360 = 0.87 USD (C_end 136,515, no compaction)
+cost_fresh    = 1.92 USD
+```
+
+Verdict holds: yes, fragile: flips to continue at C0 of 112,000 or less, or T of 8 or less. Neither is claimed true.
+
+Note: this decision's own reading and writing add to C0 (table below). That leaves little room under K for the handoff, so write it at once and briefly. If the session compacts first, the verdict is unchanged.
+
+### Final verdict
+
+**pieces**, model claude-opus-5-5, effort high, 2 pieces (serial). Exact next action: this session writes the handoff (about 80 lines, this record included, front matter `claude-opus-5-5`, effort `high`, P1 then P2), commits it with the plan file, proposes the card for P1 and ends. The operator starts P1, verifies and merges it, then starts P2. A piece does not run this skill at its start.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 126,450 | Stated `/context` figure |
+| Context at end | 157,450 | Self-estimate |
+| Input tokens read | 26,000 | Self-estimate |
+| Output tokens | 5,000 | Self-estimate |
+| Wall clock | 4 minutes | Self-estimate |
+| Priced | 0.23 USD | `pricing/2026-12-21.json`, claude-opus-5-5, 5m write and output; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-opus-5-5",
+    "target": "claude-opus-5-5",
+    "W": 200000,
+    "K": 160000,
+    "C0": 126450,
+    "T": 12,
+    "F": 2500,
+    "O": 1500,
+    "B": 86450,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 15,
+    "Ra": 40000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": {
+    "cost_continue": "1.65",
+    "cost_fresh": "1.92",
+    "cost_split": "5.20",
+    "t_star": "316.1"
+  },
+  "draft": { "side": "pieces", "by": "quality" },
+  "guardrails_triggered": [2],
+  "final": {
+    "outcome": "pieces",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 26000,
+    "output_tokens": 5000,
+    "minutes": 4,
+    "usd": "0.23"
+  }
+}
+```

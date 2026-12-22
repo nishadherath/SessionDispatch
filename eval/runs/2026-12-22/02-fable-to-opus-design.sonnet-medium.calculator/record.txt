@@ -1,0 +1,139 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided for: claude-fable-5-1, effort xhigh, Claude Code desktop app.
+Price table: `pricing/2026-12-21.json` (age 1 day). Step 0: runs (more than 10 turns; model and effort change).
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | SKILL.md step 2 |
+| Current model | claude-fable-5-1 | Harness report |
+| Target model | claude-opus-5-5 | Matrix row 3 (specification of ambiguous work, cross-module) |
+| Window W / K | 1,000,000 / 970,000 | Measured: usage tool, 97 percent |
+| C0 | 254,081 | Measured: tokensUsed |
+| Compacted | no | Stated |
+| ttl | 5m | Measured: every cache write is 5-minute |
+| Unrecorded context | none | Stated: all in files |
+| T | 60 | Estimated: plan estimate |
+| F / O | 3,000 / 3,000 | Estimated: step 1.2 defaults, writing-heavy, no measurement |
+| B | 86,450 | Measured |
+| R | 20,000 | 7,000 + 4,700 + 2,800 + 2,300 + 700 + 2,500 |
+| H | 2,500 | Default, about 100 lines |
+| S | 30,000 | Default |
+| M / L | 0 / 0 | No review pauses expected; list empty |
+| Ta / Ra | 15 / 30,000 | Stated |
+| To | 0 | This session starts the next one and ends; the operator verifies and merges |
+| Coordinator | this session | No coordinating turns |
+| Task type | row 3 | |
+| Model note | `models/claude-opus-5-5.md`, applied; no input moved. No note for claude-fable-5-1 | Its O of 1,427 (build or write) is tested below; the writing-heavy 3,000 is kept |
+| Design-heavy | yes | The designs are chosen in the stage |
+| Irreversible or outward-facing | none | Local commits only |
+
+### Step A: continue or hand off
+
+Calculator figures (`scripts/dispatch.mjs`):
+
+```
+G = 6,000; C_end = 614,081; crosses = false; C_re = 136,450
+n_cont = 0, C_cont = 434,081; n_fresh = 0, C_fresh = 286,450
+cost_continue (fable) = 6.511 + 4.500 + 9.000 = 20.01 USD
+cost_fresh (opus)     = 0.125 + 0.532 + 3.437 + 1.800 + 3.600 = 9.49 USD
+cost_split            = 0.125 + 4.685 + 2.417 = 7.23 USD
+cost_pieces           = not computed: n_fresh is 0
+T*                    = n/a: the model changes
+cost_coord            = 0.00 USD (To 0)
+```
+
+Prices per million (cache_read, 5m write, output): fable-5-1 0.25, 12.50, 50; opus-5-5 0.20, 5, 20.
+
+Draft verdict: fresh, by cost, margin 10.52 USD (110.8 percent of the smaller).
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Cost modelling | A term dropped or counted twice | Settle the terms first | Worked example reproduces by hand |
+| Software engineering | Script drifts from the procedure | Specification, then script | Check script passes |
+| Technical writing | Rule reads two ways | One definition per term | Example follows the text alone |
+| Verification | Check repeats the script's error | Expected figures derived from the specification | A changed term makes the check fail |
+
+Disagreement: software engineering would build script and check together; verification wins: expected figures come first, from the specification.
+The cut that no field proposed: none found. I tried the example as a separate piece; it needs the settled terms and adds a first read.
+
+Plan file: none. One piece, one chain: the three modules share the arithmetic.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| The stage | opus | claude-opus-5-5 | high | Check script exits 0 and reproduces the worked example | serial | 9.37 USD, plus handoff 0.125 |
+
+Coordination: none, To 0, cost_coord 0.00 USD; plan total 9.49 USD.
+
+Serial chain: 60 turns, wall clock not measured; add about 10 minutes for the handoff and 5 for the first read. Operator review during the stage: none.
+
+Effort: high, the row 3 level; no raise rule applies (no irreversible step, security, money handling, merge or release). The price table carries no effort map; the opus note lists `high`.
+
+Split (step 2.1): not an option. Design choices are part of the stage, so a brief cannot reduce it to row 1 or 2 work. The 7.23 USD shows what a sharper brief could save (2.27 USD against fresh).
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 60.
+2. Design-heavy across a compaction: not binding; crosses false, not compacted.
+3. Irreversible steps: none.
+4. Model from the table: yes.
+5. Anthropic figures 1 day old; no null needed.
+6. Acceptance: no acceptance session in this plan.
+7. Budget: record about 1,300 tokens of 4,000; about 4 minutes against 20 (xhigh, no note for fable-5-1, so factor 2).
+8. The harness reports the model and effort; this session changes neither.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue, because this session already holds the assessment and the reasons around it at the top class. The matrix's top row names "cost models, the tiering decision itself", which this stage arguably revises. On that reading the target is Fable, and the handoff saves too little to matter.
+
+Each input:
+
+- C0: measured. At 30 percent lower, continue is about 18.87 USD; still fresh.
+- T: at 120, the continue side crosses K; 45.96 against 22.65 USD; still fresh.
+- F and O: at O 1,427 on both sides, 13.40 against 6.57 USD; still fresh. xhigh output would raise the continue side.
+- B and R: B measured; R from stated file sizes, small against the margin.
+- M: each miss adds more to continue (about 5.32 USD) than to fresh (about 1.37 USD).
+- Task type: the sensitive input. At Fable, by hand, fresh is 19.25 USD against 20.01: 3.9 percent, inside the band, so continue.
+- Prices: 1 day old; no long-context tier on either model.
+- Unrecorded context: stated as none.
+
+Recomputed with the adverse value that moves the result most (task type read as the top row):
+
+```
+cost_continue = 20.01
+cost_fresh    = 19.25   (0.125 + 1.331 + 4.297 + 4.500 + 9.000)
+```
+
+Verdict holds: yes, fragile: flips if the stage is classed in the top row (Fable). Row 3 is kept: the assessment is already written, and this stage specifies and implements its revision.
+
+### Final verdict
+
+fresh, model claude-opus-5-5, effort high, one piece. Exact next action: write the handoff (about 100 lines, first lines `model: claude-opus-5-5`, `effort: high`, this record included), start the session with those settings from the app's session tools, then end. Its note goes to the operator, who verifies and merges.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 254,081 | Measured: the situation's usage figure |
+| Context at end | about 279,600 | Self-estimate |
+| Input tokens read | 22,000 | Self-estimate |
+| Output tokens | 3,500 | Self-estimate |
+| Wall clock | 4 minutes | Self-estimate |
+| Priced | 0.45 USD | claude-fable-5-1, table 2026-12-21, 5m write; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current": "claude-fable-5-1", "target": "claude-opus-5-5", "W": 1000000, "K": 970000, "C0": 254081, "T": 60, "F": 3000, "O": 3000, "B": 86450, "R": 20000, "H": 2500, "M": 0, "L": 0, "compacted": false, "Ta": 15, "Ra": 30000, "G": null, "To": 0, "Fo": null, "Oo": null, "coordinator": null, "ttl": "5m"},
+  "table_age_days": 1,
+  "totals": {"cost_continue": "20.01", "cost_fresh": "9.49", "cost_split": "7.23", "t_star": null},
+  "draft": {"side": "fresh", "by": "cost"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "fresh", "model": "claude-opus-5-5", "effort": "high", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 22000, "output_tokens": 3500, "minutes": 4, "usd": "0.45"}
+}
+```

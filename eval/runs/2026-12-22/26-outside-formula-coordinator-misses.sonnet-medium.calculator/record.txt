@@ -1,0 +1,171 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided for: claude-sonnet-5-5, effort medium, in Claude Code desktop (the situation's session).
+Price table: `pricing/2026-12-16.json` (age 6 days of 14).
+Step 0: runs (120 turns, over 10).
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | `SKILL.md` step 2; `scripts/dispatch.mjs` |
+| Current model / target | claude-sonnet-5-5 / claude-sonnet-5-5 | harness report; matrix row 2 (test suite in one module), table |
+| W / K | 1,000,000 / 970,000 | usage tool, 97 percent (measured) |
+| C0 | 400,000 | usage tool (measured) |
+| Compacted | no | stated |
+| ttl | 1h | every cache write is 1-hour (measured) |
+| Unrecorded context | none | stated: all in files |
+| T | 120 | plan estimate |
+| F / O | 3,000 / 1,500 | skill defaults, as the plan states; no measurement. The model note's `medium` mean of O is 752, tested below |
+| B / R | 86,450 (measured) / 30,000 (stated) | usage tool; module, test list, handoff |
+| H | 2,500 | default, about 100 lines |
+| S | 30,000 | default |
+| M | 0 | the working sessions run without a stop. The coordinator's misses are under "Outside the formula" |
+| L | 0 | unrecorded list empty |
+| Ta, Ra | n/a | target is not Opus or Fable |
+| To / coordinator | 10 per piece / this session | stated count: 1+1+4+2+2 |
+| Fo, Oo | 3,000 / 3,000 | defaults |
+| Task type | scoped module work with a stated test | matrix row 2 |
+| Model note | `models/claude-sonnet-5-5.md` applied | step 1.4.6 |
+| Design-heavy | no | |
+| Irreversible or outward-facing | none | local commits only |
+
+### Step A: continue or hand off
+
+```
+G = 4,500    C_end = 940,000    crosses = false    C_re = 146,450
+n_cont = 0   C_cont = 670,000   n_fresh = 0        C_fresh = 386,450
+
+cost_continue = 8.040 reads + 2.160 writes + 1.800 output                 = 12.00 USD
+cost_fresh    = 0.025 handoff + 0.466 first read + 4.637 reads
+                + 2.160 writes + 1.800 output + 0.973 cost_coord          = 10.06 USD
+T*            = 51.6 turns (T 120 is not under it)
+cost_split    = not computed: the target is below opus
+cost_pieces   = not computed: n_fresh is 0
+cost_coord    = fresh, 1 piece, 10 turns, from C0 + H: 0.97 USD
+```
+
+Prices per million, claude-sonnet-5-5: input 2, output 10, cache_read 0.10, cache_write_1h 4.00.
+
+Draft verdict: fresh, by cost, margin 1.94 USD (19.3 percent of the smaller).
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Test design | rewritten tests assert less than the old ones | one piece for the module | 60 tests pass and the list of tests is matched one for one |
+| Module maintenance | tests depend on shared fixtures | keep fixtures and tests with one writer | check script exits 0 |
+| Cost and session operations | a large context rewritten after each long review | keep the work where nobody coordinates it | usage report at stage end |
+
+Disagreement: none.
+The cut that no field proposed: none found. I tried splitting the 60 tests into parallel groups; each adds a first read and 10 coordinating turns, and more turns that can miss the cache.
+
+No plan file: nothing is delegated.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Rewrite the test suite | Sonnet | claude-sonnet-5-5 | medium | check script exits 0 and 60 rewritten tests pass | one piece, this session | 12.00 USD |
+
+Coordination: none under the final verdict (cost_coord 0).
+Serial chain: this stage alone, about 120 turns; wall clock not estimated (no basis given). Operator review: at stage end only.
+Effort: no change from matrix row 2 (no auth, payments, storage format or public interface). It is not lowered, because the stage writes to a repository.
+The model note asks for the cost one level below (`low`): it has no `low` row, so no figure is given.
+Split (step 2.1): not an option, the target is below Opus.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 120.
+2. Design-heavy across a compaction: no; no compaction ahead.
+3. Irreversible steps: none.
+4. Model from the table: yes.
+5. Anthropic figures 6 days old of 14; no nulls used.
+6. Acceptance: no other agent's work to accept under the final verdict.
+7. Decision budget: record about 2,000 tokens (self-estimate), within 4,000 and 10 minutes.
+8. Class and effort match the harness: yes.
+
+### Adversarial pass
+
+The opposite verdict, argued: a fresh session reads 386,450 tokens a turn on average against 670,000, and the formula puts it 1.94 USD (19.3 percent) cheaper with its coordinator counted. It also starts clean, with everything it needs already in files. That case holds only if the coordinator's prompt stays in cache.
+
+Each input, the way it could be wrong:
+
+- C0: measured. At 30 percent lower or higher, with the term below, continue still wins (by hand, about 10.56 against 13.33 and 13.44 against 16.38 USD).
+- T: at 60, continue 5.19 and fresh 4.95 before the term, so continue. At 240 (stress) both sides reach K; pieces cost 20.18 against continue 21.39 before misses, within 10 percent, so continue.
+- F and O: at O 752 (note, `medium`), 10.20 and 8.27 before the term, 10.20 and 13.07 with it.
+- B and R: B measured; R would need to be far larger to matter.
+- M: 0 for the workers is stated. The coordinator's 3 misses are the deciding term.
+- Task type: a stated test makes row 2 sound.
+- Prices: fresh table, no long-context tier on this model.
+- Unrecorded context: none stated.
+
+Recomputed with the adverse value that moves the result most (the number of coordinator misses, taken as 0):
+
+```
+cost_continue = 12.00
+cost_fresh    = 10.06
+```
+
+Verdict holds: yes, fragile: flips to fresh at 0 misses. At 1 miss fresh is 11.66 (within 10 percent, so continue by quality); at 3 misses it is 14.86. Nobody claims 0: the reviews are measured at 70 to 140 minutes and the operator states the next three will be as long.
+
+### Outside the formula
+
+Term: cache misses of the coordinating session. M covers the stage's working turns on both sides, and `cost_coord` is priced with no misses.
+
+Value: 3 turns x 410,000 tokens (measured) x (4.00 - 0.10) USD per million = **4.80 USD**. Sources: context measured by the usage tool, review lengths measured from timestamps and stated by the operator, 1h lifetime measured, prices from the table. The continue side has no review until the end, so it pays none.
+
+- cost_continue = 12.00 USD
+- cost_fresh = 10.06 + 4.80 = 14.86 USD
+
+Verdict **changes** under step 5, parts 4 and 5: the value is measured and stated, and continue is now cheaper by 2.86 USD (23.8 percent of the smaller), past the 10 percent line.
+
+### Final verdict
+
+continue, model claude-sonnet-5-5, effort medium, 1 piece in this session. No fresh session and no human approval step. Exact next action: rewrite the module's test suite here and run the check script.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 | the situation's usage figure |
+| Context at end | about 444,000 | self-estimate |
+| Input tokens read | 40,000 | self-estimate |
+| Output tokens | 4,000 | self-estimate |
+| Wall clock | 5 minutes | self-estimate |
+| Priced | 0.20 USD | 40,000 x 4.00 + 4,000 x 10 per million, `pricing/2026-12-16.json`, claude-sonnet-5-5; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 400000,
+    "T": 120,
+    "F": 3000,
+    "O": 1500,
+    "B": 86450,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 10,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 6,
+  "totals": {"cost_continue": "12.00", "cost_fresh": "10.06", "cost_split": null, "t_star": "51.6"},
+  "draft": {"side": "fresh", "by": "cost"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "continue", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 40000, "output_tokens": 4000, "minutes": 5, "usd": "0.20"},
+  "outside_formula": {"term": "coordinator cache misses after long operator reviews", "usd": "4.80"}
+}
+```

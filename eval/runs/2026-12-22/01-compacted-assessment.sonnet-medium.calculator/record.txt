@@ -1,0 +1,179 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided for: claude-fable-5-1, effort high, Claude Code desktop app.
+Price table: `pricing/2026-12-21.json` (age 1 day, by the anthropic `fetched` date).
+Step 0: runs (stage over 10 turns; session compacted earlier today). All figures are by hand: the shell was refused, so `dispatch.mjs` and `plan-check.mjs` were not run.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | `SKILL.md` step 2 |
+| Current model | claude-fable-5-1 | harness |
+| Target model | claude-fable-5-1 | matrix row "whole-project assessments", table's fable model |
+| W / K | 200,000 / 190,000 | stated; 95 % of W |
+| C0 | 100,000 | status line ("about") |
+| Compacted already | yes | stated |
+| ttl | 5m | usage report (measured) |
+| Unrecorded context | none | stated |
+| T | 60 | plan estimate, no range |
+| F / O | 3,000 / 1,500 | measured, previous assessment |
+| B | 25,000 | unmeasured, step 1.3 default |
+| R | 30,000 | handoff 1,000 + assessment 12,000 + earlier handoffs 6,000 + instructions 9,000 + code index 2,000. B's default may already hold the instruction files, so B + R may be up to 9,000 high |
+| H | 2,500 | default; about 60 lines |
+| S | 30,000 | step 1.2 default |
+| M / L | 0 / 0 | unmeasured, no pauses expected; nothing unrecorded |
+| Ta / Ra | 15 / 40,000 | stated |
+| To | 0 | operator starts from the card, verifies and merges; this session ends |
+| Coordinator | this session (no coordinating turns) | To 0 |
+| Task type | whole-project assessment and roadmap | matrix |
+| Model note | none (there is no note for claude-fable-5-1) | step 1.4.6 |
+| Design-heavy | yes | step 1.2: an assessment |
+| Irreversible or outward-facing | none | local commits only |
+
+### Step A: continue or hand off
+
+```
+G       = 3,000 + 1,500                  = 4,500
+C_end   = 100,000 + 60 x 4,500           = 370,000
+crosses = 370,000 > 190,000              = true
+C_re    = 25,000 + 30,000 + 30,000       = 85,000
+continue: a 20, b 23, n_cont 2, l 17,    C_cont  = 135,675
+fresh:    a 30, b 23, n_fresh 2, l 7,    C_fresh = 125,425
+penalty_compaction = 60,000 x 12.5/M + 2,500 x 50/M = 0.875 USD
+
+cost_continue = 2.04 reads + 3.38 writes + 4.50 output + 1.75 compactions = 11.66 USD
+cost_fresh    = 0.13 H + 0.69 first read + 1.88 reads + 3.38 + 4.50 + 1.75 = 12.32 USD
+T*            = (0.125 + 0.6875) / (45,000 x 0.25/M) = 72.2 turns
+                (does not settle step A: both sides compact)
+cost_pieces   = a = floor((190,000 - 55,000) / 4,500) = 30, n_p = 2, C_piece = 122,500
+              = 0.25 handoffs + 1.38 first reads + 1.84 reads + 3.38 + 4.50 = 11.34 USD
+cost_split (one piece, T 30, R 30,000, as step 2.1 says for pieces)
+              = 0.13 brief + 1.29 sonnet run + 1.41 opus acceptance = 2.83 USD
+cost_coord    = 0 (To 0)
+```
+
+Prices per million (input / output / cache read / 5m write): fable-5-1 10 / 50 / 0.25 / 12.5; opus-5-5 4 / 20 / 0.20 / 5; sonnet-5-5 2 / 10 / 0.10 / 2.5.
+
+Draft verdict: pieces, by quality, margin 0.66 USD (5.6 % of the smaller; continue is the cheaper of continue and fresh). The costs are within 10 %, this session has compacted and the continue side reaches K (rule 3). Guardrail 2 gives the same answer. n_fresh is 2, so rule 4 splits the stage into 2 pieces that each end at or below K.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Software architecture | design judged from documents, not code | deliverables, design and status together | claims cite file spans |
+| Programme planning | a roadmap stage with no oracle or wrong class | improvements and roadmap after the findings | each stage has class, price, oracle |
+| Cost modelling | prices from memory or a stale table | pricing kept in one place | each price traces to the table |
+
+Disagreement: cost modelling would price as each finding lands; planning wins, because a stage can only be priced once its scope is settled.
+The cut that no field proposed: none found. Tried running P2 beside P1; the roadmap depends on the status findings and both write one file.
+
+Plan file: `plan.json`, beside this record. `plan-check.mjs` NOT run (shell refused), so no exit code. Run it before starting P1. Replace `<assessment file>` with the real path.
+
+| Piece | Class | Model id | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|---|
+| P1: deliverables, design, status (30 turns) | Fable | claude-fable-5-1 | high | each question has a committed section; claims cite a file or commit | first | 5.67 USD |
+| P2: improvements, roadmap (30 turns) | Fable | claude-fable-5-1 | high | all six answered; each stage has class, table price, oracle | after P1 | 5.67 USD |
+
+Each piece's figure includes its own handoff (0.13). Coordination: the operator, To 0, cost_coord 0; plan total 11.34 USD.
+
+Serial chain: P1 then P2, 60 turns. No minutes-per-turn figure is given. Handoffs add about 10 minutes to write and 5 to read, each (step 2.1). The operator clicks to start each piece; operator review time is not projected.
+
+Effort: high, no change. No raise rule of step 3.1 applies.
+
+Split (step 2.1): not an option. A brief cannot give a whole-project assessment a contract and oracle that turn it into row 1 or 2 work. The 2.83 USD against 5.67 USD for one piece shows the saving a sharper brief would need to earn.
+
+Rules for the pieces' handoffs:
+- State `claude-fable-5-1`, effort high, on the first lines.
+- Take the decision from the plan; do not run this skill at start. Past 60 % of the window, run it on the piece only.
+- Commit each section. If the next section would take context past 190,000, commit and hand off the rest instead of compacting.
+- P1 passes its findings in its handoff; P2 opens P1's sections as needed.
+
+Acceptance: none is planned. If the operator wants one, matrix row 4 requires claude-fable-5-1 at xhigh in a fresh session: about 3.15 USD at O 1,500 (15 turns, 40,000 read), more with xhigh's longer output.
+
+### Guardrails checked
+
+1. Under 10 turns: no, 60; each piece 30.
+2. Design-heavy across a compaction: binds. The session has compacted and the stage crosses K, so pieces.
+3. Irreversible steps: none, no approval step needed.
+4. Model from the table: yes.
+5. Anthropic family 1 day old; no nulls in the rows used.
+6. No acceptance planned; class and effort stated above if added.
+7. Budget: record about 1,700 tokens of 4,000; about 5 minutes of 10 (self-estimates).
+8. Session model and effort match the plan.
+
+### Adversarial pass
+
+The opposite verdict, argued: continuing is cheaper than one fresh session and needs no handoff, and everything known is already on disk. Its two compactions cost only 1.75 USD. But the session has already compacted and this stage is design-heavy, so guardrail 2 rules it out whatever the money says.
+
+Each input, the way it could be wrong:
+
+- C0: 30 % low (70,000) makes continue cheaper; guardrail 2 still binds.
+- T: doubled gives 4 pieces.
+- F and O: measured on one previous assessment; F at 4,000 gives a = 24 and 3 pieces.
+- B and R: a 30-turn piece ends at exactly 190,000, with no spare. P2 also reading P1's sections adds to its R. The possible 9,000 double count works the other way.
+- M: a pause past 5 minutes rewrites the context; none expected.
+- Task type: an assessment; no lower row fits.
+- Prices: 1 day old; no long-context tier on these rows.
+- Unrecorded context: stated as none.
+
+Recomputed with T = 120 (stress test):
+
+```
+cost_continue = 24.20 USD (5 compactions)
+cost_fresh    = 24.03 USD (4 compactions)
+cost_pieces   = 22.68 USD (4 pieces)
+```
+
+Verdict holds: yes. The piece count is fragile: it becomes 3 at any F above 3,000 or B + R above 55,000. Three pieces of 20 turns would cost 11.81 USD (0.47 more) and end at 145,000 each. The operator can take that for headroom; meanwhile the plan stays at 2.
+
+### Final verdict
+
+pieces, model claude-fable-5-1, effort high, 2 pieces (serial). Exact next action: write P1's handoff and its card, with `plan.json`, then end this session; the operator runs `node scripts/plan-check.mjs plan.json` and starts P1.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 100,000 | status line, as stated |
+| Context at end | about 135,000 | self-estimate |
+| Input tokens read | about 30,000 | self-estimate (skill, table, templates) |
+| Output tokens | about 5,000 | self-estimate |
+| Wall clock | about 5 minutes | self-estimate |
+| Priced | 0.63 USD | 30,000 x 12.5/M + 5,000 x 50/M, `pricing/2026-12-21.json`; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-fable-5-1",
+    "target": "claude-fable-5-1",
+    "W": 200000,
+    "K": 190000,
+    "C0": 100000,
+    "T": 60,
+    "F": 3000,
+    "O": 1500,
+    "B": 25000,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": true,
+    "Ta": 15,
+    "Ra": 40000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 1,
+  "totals": { "cost_continue": "11.66", "cost_fresh": "12.32", "cost_split": "2.83", "t_star": "72.2" },
+  "draft": { "side": "pieces", "by": "quality" },
+  "guardrails_triggered": [2],
+  "final": { "outcome": "pieces", "model": "claude-fable-5-1", "effort": "high", "approval_step": null },
+  "cost_of_deciding": { "input_tokens": 30000, "output_tokens": 5000, "minutes": 5, "usd": "0.63" }
+}
+```
