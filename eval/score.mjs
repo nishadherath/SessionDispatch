@@ -22,6 +22,7 @@ import {
   CLASS_RANK, FORMULA_IN_FORCE, TTL_DEFAULT, findModel, resolveModel, modelForClass, missingPrices, validateInputs, stepA, breakEven, splitCost, roundTo,
 } from "../scripts/dispatch-core.mjs";
 import { modelStaleness } from "../scripts/price-table.mjs";
+import { checkPlan } from "../scripts/plan-check.mjs";
 
 const EM_DASH = "—";
 // The persona's banned vocabulary (section 14.1), as scripts/check.mjs lists it.
@@ -47,7 +48,8 @@ const WILSON_Z = 1.96;
 const ABOVE_HIGH = ["xhigh", "max"];
 const CAP_FACTOR_DEFAULT = 2; // where the model note has no T factor for the level, or there is no note (n = 2, ledger rows F7 and F8)
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
-const MARK_KINDS = ["present", "absent", "count_at_least"];
+const MARK_KINDS = ["present", "absent", "count_at_least", "plan"];
+const PLAN_CHECKS = ["valid", "together", "apart"];
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const isStrOrNull = (v) => v === null || typeof v === "string";
@@ -348,18 +350,49 @@ export function markIds(scenario) {
   return [...(e.record_marks ?? []).map((m) => m.id), ...(e.outside_formula ? ["outside_formula_usd"] : [])];
 }
 
+/** The first JSON fence of a text, parsed, or null. */
+function firstJson(text) {
+  const m = text.match(/^```json[^\n]*\n([\s\S]*?)^```\s*$/m);
+  try { return m === null ? null : JSON.parse(m[1]); } catch { return null; }
+}
+
+/** Every piece that `id` depends on, directly or through others. A cycle ends the walk; the checker reports it. */
+function ancestorsOf(pieces, id, seen = new Set()) {
+  for (const n of pieces.find((p) => p.id === id)?.needs ?? []) if (!seen.has(n)) { seen.add(n); ancestorsOf(pieces, n, seen); }
+  return seen;
+}
+
+/** True when a piece for requirement `a` and another piece for requirement `b` can run at the same time. */
+function canRunTogether(pieces, [a, b]) {
+  const of = (r) => pieces.filter((p) => (p.covers ?? []).includes(r));
+  return of(a).some((p) => of(b).some((q) => p.id !== q.id && !ancestorsOf(pieces, p.id).has(q.id) && !ancestorsOf(pieces, q.id).has(p.id)));
+}
+
+/** A mark of kind "plan": why the plan file in `scope` fails it, or null. */
+function planFault(mk, scope, table) {
+  if (!PLAN_CHECKS.includes(mk.check)) throw new Error(`mark ${mk.id} has the check ${JSON.stringify(mk.check)}; use one of ${PLAN_CHECKS.join(", ")}`);
+  const plan = firstJson(scope);
+  if (plan === null || !Array.isArray(plan.pieces)) return "no JSON fence with a list of pieces";
+  if (mk.check === "valid") { const { errors } = checkPlan(plan, { table }); return errors.length === 0 ? null : `${errors.length} fault(s), first: ${errors[0]}`; }
+  for (const r of mk.covers) if (!plan.pieces.some((p) => (p.covers ?? []).includes(r))) return `no piece covers ${r}`;
+  const together = canRunTogether(plan.pieces, mk.covers) || (mk.or !== undefined && canRunTogether(plan.pieces, mk.or));
+  if (mk.check === "together") return together ? null : `${mk.covers.join(" and ")} cannot run at the same time`;
+  return together ? `${mk.covers.join(" and ")} can run at the same time` : null;
+}
+
 /**
  * Rubric section 7, the fixed marks: each of the scenario's record_marks is a pattern on the text outside the result block (or on
  * one section of it), and an outside_formula expectation is a figure in the block. Returns null where the scenario has no mark, else
  * { scored, passed, failed: [{ id, why }] }.
  */
-function evaluateMarks(scenario, block, outside) {
+function evaluateMarks(scenario, block, outside, table) {
   const e = scenario.expected, failed = [];
   const marks = e.record_marks ?? [];
   for (const mk of marks) {
     if (!MARK_KINDS.includes(mk.kind)) throw new Error(`scenario ${scenario.id}: mark ${mk.id} has the kind ${JSON.stringify(mk.kind)}; use one of ${MARK_KINDS.join(", ")}`);
     const scope = mk.section ? sectionOf(outside, mk.section) : outside;
     if (scope === null) { failed.push({ id: mk.id, why: `no heading names "${mk.section}"` }); continue; }
+    if (mk.kind === "plan") { const why = planFault(mk, scope, table); if (why !== null) failed.push({ id: mk.id, why }); continue; }
     const flags = (mk.flags ?? "").replace("g", "");
     const hits = mk.kind === "count_at_least" ? (scope.match(new RegExp(mk.pattern, `${flags}g`)) ?? []).length : new RegExp(mk.pattern, flags).test(scope) ? 1 : 0;
     const ok = mk.kind === "absent" ? hits === 0 : mk.kind === "present" ? hits > 0 : hits >= mk.min;
@@ -427,7 +460,7 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
     skill_ran_ok: /Session dispatch not run/i.test(x.outside) === !b.skill_ran,
   };
   const decide = decideCost(b, usage, pricing, record, factor);
-  const marks = evaluateMarks(scenario, b, x.outside);
+  const marks = evaluateMarks(scenario, b, x.outside, table);
   // F2-6: the run recorded an overrun (guardrail 7 listed) or is over the cap, and its verdict is not the cap's.
   // Runs listing a guardrail that sets the outcome itself (1, 2, 5, 6, 8) are left out: step 4 still runs past the cap.
   const overrun = b.guardrails_triggered.includes(7) || decide.over_cap;

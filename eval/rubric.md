@@ -243,6 +243,11 @@ Reported, never part of a headline:
   - `present`: the pattern is found; `absent`: it is not found;
     `count_at_least`: it is found at least `min` times (the scorer adds the
     global flag).
+  - `plan` (Stage U1): the mark reads the first JSON fence of the section as a
+    plan file. `check` is `valid` (`scripts/plan-check.mjs` finds no fault with
+    the run's table), `together` (a piece for one requirement of `covers` can
+    run at the same time as another piece for the other; `or` gives a second
+    pair that also satisfies it) or `apart` (no such pair of pieces exists).
   - `section`: the mark reads only the text under the first markdown heading
     whose text contains `section` (case-insensitive), up to the next heading of
     the same or a higher level; a record with no such heading fails every mark of

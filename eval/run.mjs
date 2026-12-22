@@ -45,9 +45,9 @@ const SLOW_STEPS = ["xhigh", "max"];
 // Each harness runs one family of models with the operator's login; --family names another for a harness that offers it.
 const HARNESS_FAMILY = { claude: "anthropic", codex: "openai" };
 const ARMS = ["calculator", "hand"];
-// dispatch.mjs and every script it imports: a file missing here stops the sandbox's calculator at
+// dispatch.mjs, plan-check.mjs and every script they import: a file missing here stops the sandbox's calculator at
 // its first line (F8-1; scripts/eval-score.test.mjs runs the sandbox's own copy).
-const CALCULATOR_FILES = ["dispatch.mjs", "dispatch-core.mjs", "price-table.mjs"];
+const CALCULATOR_FILES = ["dispatch.mjs", "dispatch-core.mjs", "price-table.mjs", "plan-check.mjs"];
 const SKILL_ENTRIES = ["SKILL.md", "templates", "examples", "models"];
 const DAY_MS = 86400000;
 
