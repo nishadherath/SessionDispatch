@@ -14,6 +14,52 @@ A Haiku-class or Sonnet-class model does each step as written and
 escalates when a step does not fit; an Opus-class or Fable-class model
 does the same arithmetic and can add a priced term (step 5, part 5).
 
+## Standing orders
+
+The operator's orders for each run. They hold from the call of this skill
+until the last piece is merged. After a compaction, read this block again,
+and `templates/dispatch-run.md` when a plan is running.
+
+**Order 0: analyse as a panel of the best experts in the task's own
+fields.** Name 3 to 5 fields that the task needs. For each, write the
+largest risk, the best place to cut the work, and the test that proves the
+result. Where two fields disagree on a cut, say which wins and why. Then
+look for a cut that none of them proposed and that removes work or shortens
+the longest chain. The pieces come from this, not from the headings of the
+request.
+
+**Order 1: the best result for the lowest cost.** Each piece runs on the
+class and effort of step 3.1, on a model from the table, with the smallest
+reading set that lets it work. Count the whole cost: first read, cache
+writes and reads, output at that effort, and the dispatcher's turns.
+
+**Order 2: the fastest finish, with nothing lost.** Start all pieces that
+can run together in the same turn. Before the first start, write the plan
+file (step 3.3) and run `node scripts/plan-check.mjs <plan>` until it exits
+0. It refuses a requirement without a piece, two concurrent writers of one
+file, a circular dependency, and a piece without an oracle or a save point.
+A piece never waits for another piece; the dispatcher starts it when its
+inputs are merged. Each piece can stop at a save point and start again from
+it.
+
+**Order 3: keep the operator informed, and ask well.** This session is the
+dispatcher and the operator's one contact. Report when the plan is ready,
+when a piece is done, fails or stalls, at the plan's interval, and at the
+end. When a decision is the operator's, give five parts: the decision, the
+blast radius, the options, the pros and cons of each, and your
+recommendation with the reason. Continue all work that does not depend on
+the answer.
+
+In a session or sub-agent that runs one piece of a plan, orders 2 and 3
+belong to the dispatcher: do the piece, commit at each save point, and
+report to the dispatcher.
+
+When the orders conflict: quality first (each piece passes its oracle), then
+time (a faster plan may cost up to 2 times the cheapest one, step 3.2
+rule 5), then cost. The guardrails of step 4 stay in force. One piece is a
+correct answer when the work is one chain or is short: then nothing is
+delegated, there is no plan file, and the record holds the panel's lines.
+
 Files this skill uses, relative to its own folder:
 
 - `pricing/<date>.json`: the price table. The newest file by name is the
@@ -21,8 +67,14 @@ Files this skill uses, relative to its own folder:
 - `templates/decision-record.md`: the section you fill in and paste
   into the handoff.
 - `templates/handoff.md`: the handoff shape, if the project has none.
+- `templates/dispatch-plan.json` and `templates/dispatch-run.md`: the plan
+  file, and how to run it, for a plan with a delegated piece.
+- `scripts/plan-check.mjs`: refuses a plan with a fault (step 3.3).
+- `examples/2026-12-22-sessiondispatch-stage-t1.md`: a filled record
+  under the formula of 2026-12-22, with the verdict `pieces`, the panel
+  table, and the measured figures of the first piece.
 - `examples/2026-12-12-sessiondispatch-stage-n2f.md`: a filled record
-  under the formula in force, where both sides compact, with the
+  under the formula of 2026-12-12, where both sides compact, with the
   figures of the formula of 2026-11-11 beside it.
 - `examples/2026-11-10-sessiondispatch-stage-o6.md`: a filled record
   under the formula of 2026-11-11, at the 1-hour cache lifetime, with
@@ -44,7 +96,7 @@ Prose rules for everything you write under this skill: Australian
 English, no em-dashes, no AI-telltale vocabulary (the engineering
 persona's section 14.1 lists it), numbers with their units and sources.
 
-**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status).
+**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status). The verdict `pieces` (step 2, rules 4 and 5, formula 2026-12-22) and the standing orders are newer than these runs: on 2026-12-22 `claude-sonnet-5-6` at `medium` gave 3 of 3 on the scenarios with that verdict, 4 of 4 on those of the standing orders and 10 of 10 on the core set (`eval/results-2026-12-22.md`); no other class has run them.
 
 ## 0. Should this skill run at all
 
@@ -56,7 +108,12 @@ Run it when any of these holds:
    percent of the window.
 4. Work is about to be delegated to a sub-agent, a sub-session or
    another harness.
-5. The operator asked for it.
+5. The operator asked for it, with `/session-dispatch` or in words. Then it
+   always runs, for work of each size. One exception: when the whole text
+   after the command is `off`, the operator ends the orders for this
+   session. Say so in one line and do nothing else of this skill. After
+   that, items 1 to 4 do not call the skill again in this session; only
+   the operator starts it again.
 
 Do not run it when the remaining work is under 10 turns and no other
 trigger holds. Write one line in the handoff instead: "Session dispatch
@@ -113,7 +170,7 @@ say so. Never present an estimate as a measurement.
 | Cache misses over the stage | M | Turns whose prompt is no longer in cache and is written again in full. Pauses longer than the cache lifetime ttl cause them (operator review, a long tool run): under `5m` a short pause misses, under `1h` few do. So does any change early in the prompt, and so does a model switch, which writes the whole context to the new model's cache once (measured: 160,458 tokens, 2.06 USD in six calls, Stage S6 2026-11-10). Unmeasured so far for pauses: default 0 (n = 0), say so, and in step 5 count one miss per review pause longer than ttl that you expect. |
 | Rediscovery turns | L | Turns a fresh session would spend finding again the unrecorded context you choose not to write down. 0 when that list is empty. |
 | Acceptance turns and re-read | Ta, Ra | For the split of step 2.1 only: the turns an acceptance session takes and what it reads (the brief, the diff, the files named). |
-| Coordinating turns per piece | To | Turns the coordinating session spends after the briefs are written: starting each session, receiving its note, running the oracle on its result, merging, re-exporting, recording the outcome and talking to the operator. Count per piece: start 1, note 1, verification 3 to 10, merge 2 to 5, record 1 to 3; the floor by count is 8. Default 30 per piece, range 20 to 40 (n = 1, Tsunami 2026-11-02, an upper bound that included other work); test 40 in step 5. 0 when nobody coordinates: the operator starts the next session from a card, or this session starts it itself and ends (that one turn is already in T); say which. The fresh plan has 1 piece, the split 2 (run and acceptance), a step 3.3 plan as many as it lists. |
+| Coordinating turns per piece | To | Turns the coordinating session spends after the briefs are written: starting each session, receiving its note, running the oracle on its result, merging, re-exporting, recording the outcome and talking to the operator. Count per piece: start 1, note 1, verification 3 to 10, merge 2 to 5, record 1 to 3; the floor by count is 8. Add the reports at an interval: the chain's minutes divided by the interval. Default 30 per piece, range 20 to 40 (n = 1, Tsunami 2026-11-02, an upper bound that included other work); test 40 in step 5. 0 when nobody coordinates: the operator starts the next session from a card, or this session starts it itself and ends (that one turn is already in T); say which. The fresh plan has 1 piece, the split 2 (run and acceptance), a step 3.3 plan as many as it lists. |
 | Coordinator and its turn sizes | Fo, Oo | The session that coordinates: this session unless the plan names another session (step 3.2, rule 7), on any model, the current one included. Its turns are writing-heavy: Fo 3,000 and Oo 3,000 unless measured (n = 1, the same stage: 6,446 tokens written and 2,825 output per call). |
 | Task type | one of the rows in step 3.1 | Decides the model class. If the stage mixes types, split it into pieces and dispatch each piece. |
 | Design-heavy | yes or no | Yes when the stage involves choosing between designs, cross-module changes, evaluation design, or an assessment. Guardrail 2 depends on this. |
@@ -219,10 +276,12 @@ unmeasured, use 25,000 and say so.
    stage at the turn where the context passes the threshold.
 6. Look for `models/<model id>.md` for the model you are on, for each
    piece's model and for the coordinator's model. Where the file exists,
-   read it now and apply it: for that model only, it replaces the effort
-   cell of step 3.1 and can restate inputs of step 1.2, and where it
-   differs from this text it is in force. No file, no change. Name each
-   note you applied in the record.
+   read it now and apply it, for that model only. It can restate inputs
+   of step 1.2. It changes the effort cell or a raise of step 3.1 only
+   where its section 1 says so in words; `effort_start` in its front
+   matter is the level to start from when no raise applies, and never
+   cancels one. Where the note's text differs from this text, the note is
+   in force. No file, no change. Name each note you applied in the record.
 
 Never pick a model by name from memory. Pick a class from step 3, then
 the model the table lists for that class in the family the harness
@@ -331,7 +390,8 @@ compaction: n_cont times to continue, n_fresh times in a fresh session,
 and a coordinator, an acceptance session or a piece on its own working
 set (C_re = B + S + its R, Ra for an acceptance; a piece's own B). If
 the stage is design-heavy and `crosses` is true, guardrail 2 applies
-and the arithmetic is moot: the verdict is "fresh".
+and the arithmetic is moot: the verdict is "fresh", or "pieces" where
+n_fresh is 1 or more (rule 4 below).
 
 `penalty_loss`: the unrecorded context you choose not to write into the
 handoff. Price it as L turns at the fresh session's average:
@@ -357,6 +417,21 @@ fresh never pays off on cost. If T is under T*, write "Draft verdict:
 continue, by break-even, T <n> under T* <n>" and go to step 3; Step A
 is settled in one line. Otherwise compute both sides in full.
 
+`cost_pieces`: only where n_fresh is 1 or more. It prices the stage as
+n_p fresh sessions that each end at or below K (rule 4 below), so no
+session pays penalty_compaction. The calculator prints it. By hand, with
+a = floor((K - B - R) / G), the turns that fit in one piece at the
+stage's R:
+
+```
+n_p         = ceil(T / a)                          (pieces, as equal as whole turns allow)
+C_piece     = B + R + (T / n_p) * G / 2
+cost_pieces = H * p_output[current] + (n_p - 1) * H * p_output   (one handoff for each piece)
+            + n_p * (B + R) * p_cache_write                      (one first read for each piece)
+            + the T, M and L terms of cost_fresh, with C_piece for C_fresh
+            + cost_coord for n_p pieces
+```
+
 Verdict rule:
 
 1. If the target class is above the current one, fresh wins, by class.
@@ -367,12 +442,53 @@ Verdict rule:
    continue side reaches K); otherwise
    continue, because a handoff is work and a fresh session starts
    colder.
-4. Write the verdict as: "Draft verdict: <continue | fresh>, by <class |
-   cost | quality | break-even>, margin <amount and percent of the
-   smaller>."
+4. Where rules 1 to 3 or guardrail 2 give fresh and n_fresh is 1 or
+   more, the verdict is `pieces`, by the same reason: split the stage
+   into pieces that each end at or below K. One fresh session would reach
+   K too, and this skill at its start would say fresh again, with no end.
+   A verdict of continue stays, whatever n_fresh is.
+   - A piece of T_i turns that reads R_i ends at or below K when
+     B + R_i + T_i * G is not above K. At the stage's R a piece holds at
+     most `a` turns, so there are n_p pieces. A piece with a smaller R_i
+     can hold more turns; where `a` is 0, only a smaller R_i can help.
+   - By cost, the pieces must win themselves: where cost_pieces is not
+     below cost_continue by more than 10 percent of the smaller, the
+     quality terms of rule 3 decide between pieces and continue.
+   - The session of a piece takes its decision from the plan and does not
+     run this skill at its start. If its context later passes 60 percent of
+     the window, it runs the skill on that piece, not on the stage. The
+     piece does not reach K, so the verdict there is continue.
+5. Where no split helps, the stage runs whole, in one session. There are
+   three cases:
+   - No turn fits: B + R_i + G is above K at the smallest R_i that a
+     piece can have. C_re + G above K is not this case, because a piece
+     never compacts.
+   - The pieces have fewer than 10 turns each at the smallest R_i, and
+     guardrail 2 does not apply: guardrail 1 refuses such handoffs.
+   - The stage is one piece: no point inside it leaves a consistent tree,
+     an oracle that can run, and a rest that a handoff can carry.
 
+   A fresh session then reaches K too, so `crosses` counts against
+   neither side. Read rules 1 to 3 again with it as false: within 10
+   percent, fresh only when this session has compacted, else continue.
+   Write "one piece, <n> compactions accepted, because <case>" in the
+   record and in the handoff; the session that runs the stage does not
+   hand it off again because of K. Two stages must not run
+   whole on this rule: a design-heavy one that would compact (guardrail 2)
+   and one where C_re + G is above K (it compacts before every turn). For
+   these, stop and give the operator the five-line escalation (the
+   persona's section 3.4) with three options: a smaller stage or R, a
+   model or harness with a larger window, or a yes to the compactions.
+6. Write the verdict as: "Draft verdict: <continue | fresh | pieces>, by
+   <class | cost | quality | break-even>, margin <amount and percent of
+   the smaller>." The margin is always cost_continue against cost_fresh.
+
+Records that name the formula of 2026-12-12 (those dated 2026-12-12 to
+2026-12-22, before Stage T1) used the same costs without rules 4 and 5: a
+fresh side that also compacts got "fresh". `node scripts/dispatch.mjs
+--formula 2026-12-12` reproduces them.
 Records that name the formula of 2026-11-11 (those dated 2026-11-11 to
-2026-12-12, before Stage N2f) used everything above without
+2026-12-12, before Stage N2f) used those costs without
 compactions: the context grows as C0 + T * G with no limit, C_cont and
 C_fresh are always the usual case's figures of step 1.3, and only the
 continue side and a coordinator that cross K pay penalty_compaction,
@@ -415,6 +531,8 @@ matrix row 1 or 2 work (the persona's section 3.5). If it cannot, the
 split is a figure in the record that shows what a sharper brief would
 save, not a plan. When it is an option and is cheaper than fresh by
 more than 10 percent, it is the plan for step 3, with three pieces.
+Where the verdict is `pieces`, price this split for one piece (its T and
+R), not for the stage: its run would reach K as the fresh side does.
 
 Time: a handoff costs about 10 minutes to write and commit and about 5
 minutes for the new session to read. Add this to the fresh side's
@@ -485,11 +603,21 @@ measured failure or an escalation trigger (the persona's section 3.3).
 
 ### 3.2 Concurrency
 
-1. Steps that share none of a gate, a file set or a branch may run at
-   the same time, as parallel sub-agents in this session or as
-   separate sessions.
+Fill the panel table of the record first (order 0): the pieces come from
+it. Under it, write where two fields disagree, which one wins and why, and
+the cut that none of them proposed, or "none found" with what you tried.
+Like the plan file, the panel does not count against the 10 minutes or
+the 4,000 tokens.
+
+1. Steps that share none of a gate, a file set or a branch run at the
+   same time, as parallel sub-agents in this session or as separate
+   sessions: start all of them in one turn. The same pieces cost the
+   same in parallel as in series, because each has its own first read
+   either way.
 2. Steps that share any of those run in series, in the order the
-   dependency dictates. Two writers never touch the same files.
+   dependency dictates. Two writers never touch the same files, and never
+   share one checkout: in a repository each piece that writes has its own
+   worktree.
 3. Every delegated piece names its oracle: the test command, the check
    script, or the observable artefact that proves it done. No oracle,
    no delegation; write the oracle first.
@@ -515,22 +643,34 @@ measured failure or an escalation trigger (the persona's section 3.3).
      says: finish the whole task, work through usual errors, and stop
      only for a deliberate blocker.
 5. Time to results is the longest serial chain, not the sum. State the
-   chain.
+   chain in turns, and cut that chain first. Each cut costs a first read
+   and To more turns, so price two plans, each with its `cost_coord`: the
+   cheapest one, and the one with the shortest chain. Take the shortest
+   chain when it costs up to 2 times the cheapest plan (the operator's
+   limit, 2026-12-22). Above that, take the fastest plan inside the limit,
+   and offer the faster one to the operator with both figures. A cut that
+   does not shorten the chain is made only when it lowers the cost. This
+   chooses the plan of step 3; it does not change the verdict of step 2.
 6. Sub-agents in the same session are started by this session with
    their model and effort set. A fresh session gets them from whoever
    starts it: where the harness lets a session start one with both set
    (step 7), at or below this session's own; otherwise, or above that,
    the operator picks. Either way the handoff states the model id and
    the effort on its first lines.
-7. The session that writes the briefs starts or proposes every session
-   of the chain in its last turns and then ends; it does not stay alive
-   to coordinate when its class is above the coordinator row of step
-   3.1. In the Claude Code desktop app a session started by another
+7. The session that ran this skill is the dispatcher (order 3): it starts
+   the pieces, stays until the last one is merged, and reports. Its turns
+   are priced at its own model, so it keeps them few: it does no piece's
+   work, reads results and not transcripts, and lets the oracle and
+   `plan-check.mjs --progress` do the checking. When the operator says who
+   coordinates, or that this session ends after the briefs, that is the
+   plan. When its class is above the coordinator row of step 3.1 and the
+   operator offers a coordinating session of that row's class, price both
+   (step 2) and take the offer when it saves more than 10 percent of the
+   plan; that session is then the dispatcher and these orders are its
+   orders. In the Claude Code desktop app a session started by another
    session cannot start sessions (verified 2026-10-29), and a session
-   starts only models at or below its own class, so the coordinator is
-   either the operator or a session the operator starts. The plan names
-   the coordinator, its class and To, and prices To at that class as
-   another session (step 2), even on this session's model.
+   starts only models at or below its own class. The plan names the
+   dispatcher, its class and To.
 
 ### 3.3 Write the plan
 
@@ -548,6 +688,17 @@ pieces at the coordinator's model; with To 0, the pieces alone. Add the
 time projection: the serial chain's wall clock plus the operator's
 review time, stated separately.
 
+When a piece is delegated, write the plan file from
+`templates/dispatch-plan.json`, run `node scripts/plan-check.mjs <plan>`,
+and correct it until it exits 0. Then read `templates/dispatch-run.md` and
+run the plan by it. The plan file is work product: it does not count
+against the record's 4,000 tokens or the 10 minutes of step 0. A plan of
+one delegated piece needs the file also, a sub-agent of guardrail 1
+included, because the piece needs its oracle, its branch and its save
+points. Only an agent that only reads needs none. A verdict of `pieces` (step 2, rule 4) is run the same way: cut
+where order 0 says, each piece at or below K, in parallel where the cuts
+are independent.
+
 ## 4. Guardrails
 
 These are hard stops. A verdict that breaks one is wrong whatever the
@@ -561,7 +712,10 @@ arithmetic says.
    matrix exists to prevent, and the sub-agent avoids it at no cost.
 2. Never continue a design-heavy stage across a compaction. If the
    stage is design-heavy and `crosses` is true, or the session has
-   compacted already, the verdict is "fresh".
+   compacted already, the verdict is "fresh", or "pieces" where n_fresh
+   is 1 or more (step 2, rule 4): a fresh session that also compacts
+   breaks this rule too. Where no split helps, the operator decides
+   (step 2, rule 5).
 3. Never give an irreversible or outward-facing step (push, delete,
    release, purchase, message, anything that leaves the machine) to a
    class below Opus without a human approval step written into the
@@ -619,6 +773,11 @@ are cut.
    a C0 30 percent off is a stress test: a verdict that flips under it
    (in practice a band verdict) is recorded as "fragile: flips at T of
    n or more" (or the input and value that flip it) and kept.
+   The range that step 1.2 or a model note prints beside a figure (To 20
+   to 40, for example) is the spread of other stages and not a stated
+   range: a value from it is a stress test too. It becomes a stated range
+   only when your Inputs table gives it, before the draft, with the reason
+   that this stage can reach it.
    Preference, confidence or tidiness never change the verdict, and
    neither does an input nobody claims is true. Both passes stay in the
    record.

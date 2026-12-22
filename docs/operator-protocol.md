@@ -226,6 +226,9 @@ them as the block "Standing orders" and as rules; this is the owner's text.
 The operator approved the design (`docs/design-2026-12-22-standing-orders.md`)
 on the same day: "Yes, with the hook", which includes the change of the
 Claude Code user settings on this computer that installs the hook.
+On the same day the operator set the limit between orders 1 and 2: a plan
+that is made only for speed may cost up to 2 times the cheapest plan ("Up to
+double", decision D35).
 
 > Deeply analyze the task at hand like a world's best panel of experts would, in the relevant domains to the task at hand, with the experience, expertise and insight of the top 0.1% experts in the field in order to rigorously and innovatively decompose the task at hand into sub tasks, fulfilling:
 >

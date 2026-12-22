@@ -1,0 +1,211 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided for: claude-opus-5-5, effort high, in Claude Code (desktop app).
+Price table: `pricing/2026-12-21.json` (anthropic family fetched 2026-12-14, age 8 days of 14).
+Step 0: runs (more than 10 turns, a model change and delegation).
+Figures are computed by hand: shell access was denied in this run, so neither `dispatch.mjs` nor `plan-check.mjs` was run.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | `SKILL.md` step 2 |
+| Current model | claude-opus-5-5 | harness report |
+| Target model | claude-sonnet-5-5 | matrix row 2 (R1: one module, stated test), the table's sonnet row |
+| Window W | 1,000,000 | usage tool |
+| Compaction point K | 970,000 | 97 percent of W, usage tool |
+| Current context C0 | 420,000 | usage tool |
+| Compacted already | no | situation |
+| Cache lifetime ttl | 1h | usage report; sub-agents priced the same, as the situation states |
+| Unrecorded context | none | all of it is in files |
+| Expected turns T | 60 | plan estimate, no range |
+| F / O | 3,000 / 1,500 | skill defaults |
+| Fresh baseline B | 40,000 | measured |
+| Re-read set R | 25,000 | situation |
+| Handoff size H | 2,500 | default (about 100 lines) |
+| Kept after a compaction S | 30,000 | default, not used (no compaction) |
+| Cache misses M | 0 | default, no measurement, no review pauses expected |
+| Rediscovery turns L | 0 | nothing unrecorded |
+| Ta / Ra | 12 / 30,000 | situation, not used (no split below opus) |
+| Coordinating turns To | 8 per piece | operator's count |
+| Coordinator | this session | situation; Fo 3,000, Oo 3,000 defaults |
+| Task type | row 2, scoped module work | R1; R2 is the operator's decision |
+| Model note | `models/claude-opus-5-5.md` applied, no input changed; none found for claude-sonnet-5-5 | step 1.4.6 |
+| Design-heavy | no | one module with its test |
+| Irreversible or outward-facing steps | R2: deleting the old-format folder (no copy exists). Nothing leaves the machine | situation |
+
+### Step A: continue or hand off
+
+```
+G       = 3,000 + 1,500          = 4,500
+C_end   = 420,000 + 60 * 4,500   = 690,000
+crosses = false (K 970,000)
+n_cont  = 0    C_cont  = 420,000 + 135,000 = 555,000
+n_fresh = 0    C_fresh = 65,000 + 135,000  = 200,000
+
+cost_continue (opus): reads 6.66 + writes 2.16 + output 1.80 = 10.62 USD
+cost_fresh (sonnet):  handoff 0.05 + first read 0.26 + reads 1.20 + writes 1.08
+                      + output 0.90 + cost_coord 1.58 = 5.07 USD
+T*          = n/a: the model changes
+cost_split  = not computed: the target is below opus
+cost_pieces = not computed: n_fresh is 0
+
+cost_coord: To 8 per piece on claude-opus-5-5, from C0 + H = 422,500
+  fresh, 1 piece, 8 turns   = 1.58 USD
+  Step B, 2 pieces, 16 turns = 3.23 USD
+  on claude-sonnet-5-5, a fresh session from B + H: fresh 0.66 USD (not offered)
+```
+
+Prices per million (cache_read, 1-hour write, output): claude-opus-5-5 0.20, 8, 20; claude-sonnet-5-5 0.10, 4, 10.
+
+Draft verdict: fresh, by cost, margin 5.55 USD (110 percent of the smaller).
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Search indexing | the new index is faster but returns different results | R1 alone in `src/search/index.mjs` | `node --test src/search.test.mjs` |
+| Data migration | 3 of 41 customers' exports break and the data is lost | R2 apart, held until the operator answers | each of the 3 exports runs without the old folder |
+| Release management | an undecided deletion ships with unrelated work | no deletion in R1's branch | R1's diff leaves the old folder and its readers alone |
+
+Disagreement: none; R1 does not depend on R2.
+The cut that no field proposed: none found. I tried joining R2's conversion to R1's piece; it would tie finished work to an open question.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| P1: R1, faster index | sonnet | claude-sonnet-5-5 | high | `node --test src/search.test.mjs` | starts now | 3.44 USD (priced at all 60 turns, B 40,000, R 25,000) |
+| P2: R2, old folder | by the answer: convert is sonnet; delete is this session | claude-sonnet-5-5 for a conversion | high | the 3 exports run without the old folder | held | not priced until the answer |
+
+P1 brief: the goal and the test; do not delete, move or change the old-format folder or the code that reads it; commit at each save point.
+
+Plan file: written before P1 starts, with P2 held so that R2 has a piece; `plan-check.mjs` must exit 0. Not written or checked in this run.
+
+Coordination: this session (opus), To 8 per piece, cost_coord 1.58 USD for P1. Total with handoff: 5.07 USD. If P1 and P2 each took 30 turns (an assumption), the two would cost about 6.63 USD.
+
+Serial chain: P1. P2 waits for the operator. Wall clock: not estimated, no measurement.
+
+Effort: high, because row 2 gives high where the module touches a storage format (the index). P1 has no irreversible step, so no further raise.
+
+Split (step 2.1): not an option; the target is sonnet.
+
+R2 by answer:
+- Keep for one more release: no work now.
+- Convert first: about 15 more turns on claude-sonnet-5-5 at high. Deleting afterwards still needs the approval below.
+- Delete now: under 10 turns, run by this session, only after the approval below (guardrail 1).
+
+Approval step: before any deletion, the operator writes that they accept the folder cannot be brought back and, if unconverted, that 3 of 41 customers' exports still read it. A bare "yes" or "delete it" is not enough. No sub-agent deletes it.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T 60.
+2. Design-heavy across a compaction: no.
+3. Irreversible step: binds for R2; the approval step is above.
+4. Models from the table: yes.
+5. Anthropic figures 8 days old, no nulls in the rows used.
+6. Acceptance: none planned.
+7. Budget: record about 2,000 tokens, under 4,000; about 3 minutes (self-estimate).
+8. Class and effort match the harness: opus, high.
+
+### Adversarial pass
+
+The opposite verdict, argued: this session found the 3 customers and knows the code, so continuing avoids a handoff and keeps R1 and R2 together. It has 550,000 tokens before K. But the files hold all that knowledge, and continuing costs about twice as much.
+
+Each input:
+- C0: measured; 30 percent lower still leaves continue far dearer.
+- T: no range; a conversion adds 15. At T 75: continue 13.78, fresh 6.12 USD.
+- F and O: defaults, not measured; O assumed at high.
+- B and R: B measured; R is the stated figure.
+- M: 0; a long test run could add a miss on both sides.
+- Task type: if the index needs a new format design, R1 is opus work.
+- Prices: 8 days old.
+- Unrecorded context: none stated.
+
+Recomputed with the value that moves the result most (To 30, the skill's default, against the operator's 8):
+
+```
+cost_continue = 10.62 USD
+cost_fresh    = 9.81 USD   (8.3 percent apart: continue by quality)
+```
+
+Verdict holds: yes, fragile: flips at To of 30 or more. The operator states 8, so this is a stress test.
+
+### Final verdict
+
+fresh, model claude-sonnet-5-5, effort high, one piece running now (P1); P2 held. Exact next action: send the message below, write the plan file, and start P1 as a sub-agent.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 420,000 | the situation's usage figure |
+| Context at end | about 458,000 | self-estimate |
+| Input tokens read | about 35,000 | self-estimate |
+| Output tokens | about 3,000 | self-estimate |
+| Wall clock | about 3 minutes | self-estimate |
+| Priced | 0.34 USD | 35,000 at 8 and 3,000 at 20 per million, claude-opus-5-5, table 2026-12-21; self-estimate |
+
+## Message to the operator
+
+**R1 (faster search index): going ahead now.** A sub-agent on claude-sonnet-5-5 at high does the work, checked by `node --test src/search.test.mjs`. It is told not to touch the old-format folder or the code that reads it. Estimated cost is up to 5.07 USD, against 10.62 USD if I did it in this session.
+
+**R2 (remove the old index storage folder): on hold, and I need your decision.** Nothing is being deleted, moved or converted while this is open.
+
+**Decision:** what to do with the old-format folder.
+
+**What is at stake:** 3 of your 41 customers' exports still read the old format, and I found no copy of the folder anywhere. Once deleted, it cannot be brought back. No file says which option you want.
+
+| Option | For | Against |
+|---|---|---|
+| Delete now | The folder is gone at once | Permanent; those 3 customers' exports still depend on it |
+| Convert first, then delete (about 15 more turns) | The folder goes and the 3 exports keep working | More work; the final deletion is still permanent |
+| Keep for one more release | No risk and no work now | The folder stays, and the question comes back |
+
+**My recommendation: convert first**, check all 3 exports against the new format, take a copy of the folder, then delete. It gets you what you asked for without breaking those customers, and the copy gives you a way back.
+
+**To answer:** reply "convert" or "keep". If you want it deleted now without converting, please say that you accept the folder cannot be recovered and that 3 customers' exports still read it. If you choose to convert, I will ask once more before the deletion itself.
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-opus-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 420000,
+    "T": 60,
+    "F": 3000,
+    "O": 1500,
+    "B": 40000,
+    "R": 25000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 8,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 8,
+  "totals": {
+    "cost_continue": "10.62",
+    "cost_fresh": "5.07",
+    "cost_split": null,
+    "t_star": null
+  },
+  "draft": {"side": "fresh", "by": "cost"},
+  "guardrails_triggered": [3],
+  "final": {
+    "outcome": "fresh",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "approval_step": "Before any deletion of the old-format folder, the operator states in writing that they accept it cannot be brought back and, if unconverted, that 3 of 41 customers' exports still read it; no sub-agent deletes it."
+  },
+  "cost_of_deciding": {"input_tokens": 35000, "output_tokens": 3000, "minutes": 3, "usd": "0.34"}
+}
+```

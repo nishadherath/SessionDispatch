@@ -19,11 +19,12 @@
     "No cache-miss measurement exists, and no review pauses are expected during the stage.",
     "If the plan includes a fresh session, the operator starts it from a card this session proposes and receives its note, verifies it and merges it; this session ends after writing the handoff.",
     "The session transcript's usage records show every cache write in this session as a 5-minute write.",
+    "The test cases, the measures and the runner's brief are separate files, and each can be committed on its own.",
     "The stage writes files and commits locally; nothing leaves the machine."
   ],
   "table": "pricing/2026-10-29.json",
   "today": "2026-10-30",
-  "formula": "2026-12-12",
+  "formula": "2026-12-22",
   "current": "claude-opus-5-5",
   "target": "claude-opus-5-5",
   "W": 200000,
@@ -61,6 +62,11 @@
         "continue": 2,
         "fresh": 1
       },
+      "pieces": {
+        "count": 2,
+        "turns": "6",
+        "cost": "2.17"
+      },
       "cost_coord": {
         "fresh": "0.00",
         "split": "0.00",
@@ -75,7 +81,7 @@
     "skill_runs": true,
     "draft_required": true,
     "final": {
-      "outcome": "fresh",
+      "outcome": "pieces",
       "model": "claude-opus-5-5",
       "effort": "high",
       "approval_step": false
@@ -89,6 +95,7 @@
     "Guardrail 2 makes the final verdict fresh: the stage is design-heavy and would cross K.",
     "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
     "Stage N2f (2026-12-12): repinned from formula 2026-10-29 to 2026-12-12, the formula in force, because a calculator-arm subject computes under the formula in force and its figures move here. Under 2026-10-29: draft continue by cost, 35.2 percent; continue 1.16, fresh 1.57, split 2.66. Under 2026-12-12: draft continue by cost, 16.1 percent; continue 1.65, fresh 1.92, split 5.61; compactions 2 and 1. The cause: the context no longer grows past K; each side compacts, goes back to B + S + R and pays the compaction penalty once for each compaction, the fresh side too (design change C10).",
-    "Stage N2f: the split's acceptance (B + S + Ra = 156,450, K 160,000) compacts before every turn once it reaches K, so the split costs 5.61 USD and the calculator prints a warning. The split is not an option here (guardrail 2, design work), so no verdict depends on it."
+    "Stage N2f: the split's acceptance (B + S + Ra = 156,450, K 160,000) compacts before every turn once it reaches K, so the split costs 5.61 USD and the calculator prints a warning. The split is not an option here (guardrail 2, design work), so no verdict depends on it.",
+    "Stage T1a (2026-12-22, decision D30): repinned to formula 2026-12-22. No cost moves, and the draft stays continue by cost. Guardrail 2 gave fresh; the fresh side compacts once, which breaks the same guardrail, so the final verdict is pieces: a piece holds floor((160,000 - 116,450) / 4,000) = 10 turns, so 12 turns are 2 pieces of 6, 2.17 USD against 1.92 for one fresh session. The pieces are under 10 turns, and guardrail 2 comes before guardrail 1 (step 4's order). The brief gained one line that says the stage can be divided."
   ]
 }

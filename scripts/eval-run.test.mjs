@@ -6,10 +6,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { modelForClass } from "./dispatch-core.mjs";
+import { newestTableFile } from "./price-table.mjs";
 import { FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 import { CLI_TOOLS, EFFORT_STEPS, childEnv, cliArgs, codexArgs, collect, limitsOf, prepare, runCli, score, shellText, usageFromCli, usageFromCodex, withheldNames } from "../eval/run.mjs";
 
 const pricing = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", "2026-10-29.json"), "utf8"));
+// The model the runner picks for a class, looked up in the newest table so that a price refresh does not break these tests.
+const NEWEST = JSON.parse(fs.readFileSync(newestTableFile(path.join(ROOT, "pricing")), "utf8"));
+const modelOf = (cls) => modelForClass(NEWEST, "anthropic", cls).id;
 const fake = [process.execPath, path.join(FIXTURES, "fake-claude.mjs")];
 const fakeCodex = [process.execPath, path.join(FIXTURES, "fake-codex.mjs")];
 
@@ -63,7 +68,7 @@ test("run --runner cli runs each prepared run from its sandbox, writes usage.jso
     assert.equal(seen.length, 2);
     for (const r of out.runs) {
       const u = JSON.parse(fs.readFileSync(path.join(dir(r), "usage.json"), "utf8"));
-      assert.equal(u.model, r.subject === "haiku" ? "claude-haiku-5-5" : "claude-sonnet-5-5");
+      assert.equal(u.model, modelOf(r.subject));
       assert.deepEqual([u.total_tokens, u.num_turns, u.duration_ms], [21510, 4, 2500]);
       const raw = JSON.parse(fs.readFileSync(path.join(dir(r), "cli-result.json"), "utf8"));
       assert.equal(fs.realpathSync(raw.cwd), fs.realpathSync(r.sandbox), "the subject runs from its sandbox");
@@ -192,6 +197,17 @@ test("F5: the calculator grant matches the command forms the Haiku subjects wrot
   assert.equal(grant.split(",").filter((p) => !/^(Read|Write|Bash\()/.test(p)).length, 0, "no pattern holds a comma, the flag's separator");
 });
 
+test("F3: the calculator grant permits plan-check.mjs in the same forms as dispatch.mjs", () => {
+  const { allowed: grant } = CLI_TOOLS.calculator;
+  const sandbox = "C:/Users/x/AppData/Local/Temp/sd-eval/2026-12-22/32-a.sonnet.calculator/skill";
+  for (const ok of [
+    "node scripts/plan-check.mjs ../plan.json",
+    `cd "${sandbox}" && node scripts/plan-check.mjs ../plan.json`,
+    `node "${sandbox}/scripts/plan-check.mjs" "${sandbox}/../plan.json"`,
+  ]) assert.equal(allowed(ok, grant), true, ok);
+  for (const no of ["node scripts/price-table.mjs", `cd "${sandbox}" && rm plan-check.mjs`, "rm scripts/plan-check.mjs"]) assert.equal(allowed(no, grant), false, no);
+});
+
 // ---- Stage N2b (change C8): four classes, an effort, a second harness, no key ----
 
 const DATE = "2026-11-05";
@@ -203,7 +219,7 @@ function mappedRoot(work) {
   const dir = path.join(work, "root", "pricing"), name = fs.readdirSync(path.join(ROOT, "pricing")).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().pop();
   fs.mkdirSync(dir, { recursive: true });
   const table = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", name), "utf8"));
-  table.families.anthropic.models["claude-sonnet-5-5"].effort = { levels: ["low", "medium", "high"], default: "medium", map: { low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" } };
+  table.families.anthropic.models[modelOf("sonnet")].effort = { levels: ["low", "medium", "high"], default: "medium", map: { low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" } };
   fs.writeFileSync(path.join(dir, name), JSON.stringify(table));
   return path.join(work, "root");
 }
@@ -217,7 +233,7 @@ test("C8: each of the four classes is a subject, and a fable subject at high eff
     assert.deepEqual([fable.family, fable.harness, fable.effort], ["anthropic", "claude", "high"], "the entry holds the cell");
     const res = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake });
     assert.deepEqual([res.ran, res.failed.length], [4, 0]);
-    const ids = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5", opus: "claude-opus-5-5", fable: "claude-fable-5-2" };
+    const ids = Object.fromEntries(["haiku", "sonnet", "opus", "fable"].map((c) => [c, modelOf(c)]));
     for (const r of out.runs) {
       const raw = rawOf(work, r.run), usage = rawOf(work, r.run, "usage.json");
       assert.equal(flag(raw.args, "--model"), ids[r.subject]);

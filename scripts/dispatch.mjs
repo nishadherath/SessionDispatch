@@ -18,9 +18,9 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import {
-  FORMULA_IN_FORCE, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, KEEP_DEFAULT, FORMULAS, TTLS, TTL_DEFAULT, effectiveTtl, BAND_PERCENT, CLASS_RANK, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS,
+  FORMULA_IN_FORCE, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES, KEEP_DEFAULT, HANDOFF_FLOOR_TURNS, FORMULAS, TTLS, TTL_DEFAULT, effectiveTtl, BAND_PERCENT, CLASS_RANK, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS,
   COORD_F_DEFAULT, COORD_O_DEFAULT, formulaHas, validateInputs, findModel, resolveModel, modelForClass, missingPrices,
-  growth, continueSide, freshSide, draftVerdict, breakEven, splitCost, pieceCost, coordCost, planCoord, roundTo, parseTokens,
+  growth, continueSide, freshSide, piecesPlan, draftVerdict, breakEven, splitCost, pieceCost, coordCost, planCoord, roundTo, parseTokens,
 } from "./dispatch-core.mjs";
 import { effortLevel, localToday, familyAgeDays, modelStaleness } from "./price-table.mjs";
 
@@ -155,7 +155,9 @@ function main() {
   const hasWindow = formulaHas(inp.formula, FORMULA_WINDOW);
   const ttl = effectiveTtl(inp);
   const coordHere = planCoord(inp, current, coordArg, 1).continues;
+  const hasPieces = formulaHas(inp.formula, FORMULA_PIECES);
   const era = inp.formula === FORMULA_IN_FORCE ? " (in force)"
+    : hasWindow ? " (as the records of that date applied it: the same costs; fresh, not pieces, where the fresh side compacts too)"
     : hasTtl ? " (as the records of that date applied it: the context grows without a limit; one compaction penalty, on the continue side and the coordinator only)"
     : hasCoord ? " (as the records of that date applied it: writes at the 5-minute price; the current model's id as coordinator is this session)"
     : isNew ? " (as the records of that date applied it: no coordinator term)"
@@ -238,11 +240,13 @@ function main() {
     out.push(be.settles.length ? `Short path does not settle step A: ${be.settles.join("; ")}.` : `Short path: T ${inp.T} is under T*, so continue is cheaper; step A is settled.`);
   }
   const classUp = CLASS_RANK[target.class] > CLASS_RANK[current.class];
-  const v = draftVerdict(cont.total, fresh.total, { compacted: inp.compacted, crosses: g.crosses, classUp });
+  const plan = hasPieces ? piecesPlan(inp, current, target, coordArg) : null;
+  const v = draftVerdict(cont.total, fresh.total, { compacted: inp.compacted, crosses: g.crosses, classUp, pieces: plan });
   const settled = be.turns !== null && be.settles.length === 0;
   const why = settled ? `, T ${inp.T} under T* ${roundTo(be.turns, 1).toFixed(1)}, `
     : v.by === "class" ? `: the work needs ${target.class} and this session is ${current.class}; ` : ", ";
   out.push(`Draft verdict: ${v.side}, by ${settled ? "break-even" : v.by}${why}margin ${usd(v.margin, 2)} USD (${roundTo(v.percent, 1).toFixed(1)} percent of the smaller; band ${BAND_PERCENT}).`);
+  if (plan) out.push(...piecesLines(inp, g, target, plan, v));
 
   let sp = null;
   if (CLASS_RANK[target.class] >= CLASS_RANK.opus) {
@@ -314,6 +318,36 @@ function main() {
   if (!stepBCoord) out.push(`Pieces total: ${usd(sum, 2)} USD, plus the handoff ${usd(fresh.handoff, 3)} when the stage starts fresh.`);
   else out.push(`Pieces total: ${usd(sum, 2)} USD; cost_coord ${usd(stepBCoord.total, 2)} USD (To ${tok(inp.To ?? 0)} x ${pieces.length} piece${pieces.length === 1 ? "" : "s"} on ${coordinator.id}); plan ${usd(sum + stepBCoord.total, 2)} USD, plus the handoff ${usd(fresh.handoff, 3)} when the stage starts fresh.`);
   console.log(out.join("\n"));
+}
+
+/**
+ * What step 2's rules 4 and 5 need where the fresh side compacts: the instruction, cost_pieces, a
+ * warning for pieces under guardrail 1's floor, and the verdict for a stage that no split helps.
+ * Printed beside a continue draft too, because guardrail 2 can turn that draft into pieces.
+ */
+function piecesLines(inp, g, target, plan, v) {
+  const o = [];
+  const times = `${g.nFresh} time${g.nFresh === 1 ? "" : "s"}`;
+  if (v.costFails) o.push(`Fresh is cheaper, but the pieces it needs are not cheaper than continue by more than ${BAND_PERCENT} percent (cost_pieces below), so the quality terms decide (step 2, rule 4).`);
+  if (v.noSplit) o.push(`No split helps (step 2, rule 5): B + G = ${tok(inp.B + g.G)} is above K, so no piece fits at any R. The draft is for the whole stage; stop and ask the operator (a larger window, or a smaller stage).`);
+  else if (v.side === "pieces") o.push(`Split the stage into pieces that each end at or below K (step 2, rule 4): one fresh session would compact ${times}, and this skill at its start would hand off again.`);
+  else o.push("The fresh side compacts too: where guardrail 2 gives fresh, it gives pieces (step 2, rule 4).");
+  if (plan.count === null) {
+    const ten = inp.K - inp.B - HANDOFF_FLOOR_TURNS * g.G;
+    if (plan.possible) o.push(`cost_pieces: not computed; at R ${tok(inp.R)} no turn fits below K. One turn fits at R ${tok(plan.maxR)} or less, ${ten >= 0 ? `${HANDOFF_FLOOR_TURNS} turns at ${tok(ten)} or less` : `${HANDOFF_FLOOR_TURNS} turns at no R`}.`);
+  } else {
+    const long = plan.turns[0], short = plan.turns[plan.count - 1];
+    o.push(`cost_pieces on ${target.id}: ${plan.count} pieces of ${short === long ? long : `${short} or ${long}`} turns (at most ${plan.turnsMax} fit at R ${tok(inp.R)}: floor((K - B - R) / G); a smaller R in a piece fits more)`);
+    o.push(line("  H*p_out", usd(plan.handoffs), `${plan.count} handoffs, the first at ${inp.current}`));
+    o.push(line("  n*(B+R)*p_cw", usd(plan.first), "each piece's first read"));
+    o.push(line("  T turns, no compaction", usd(plan.work), "reads, writes, output, misses and loss"));
+    o.push(line("  cost_coord", usd(plan.coord.total), `To ${tok(inp.To ?? 0)} x ${plan.count} pieces`));
+    o.push(`  = ${usd(plan.total, 2)} USD`);
+    if (short < HANDOFF_FLOOR_TURNS) o.push(`Pieces of under ${HANDOFF_FLOOR_TURNS} turns: guardrail 1 refuses them unless guardrail 2 applies; where it refuses them and no smaller R gives longer ones, no split helps.`);
+  }
+  if (v.whole) o.push(g.thrashes ? `If no split helps (step 2, rule 5), stop and ask the operator: C_re + G = ${tok(g.cRe + g.G)} is above K, so a whole stage compacts before every turn.`
+    : `If no split helps (step 2, rule 5), the stage runs whole: ${v.whole.side}, by ${v.whole.by}; a design-heavy stage goes to the operator.`);
+  return o;
 }
 
 /**

@@ -15,9 +15,19 @@
 //   node scripts/install.mjs --check --project <repo>
 //   node scripts/install.mjs --seed <repo>       protocol kit into a new project
 //   node scripts/install.mjs --seed <repo> --force   replace what differs
+//   node scripts/install.mjs --hook claude       add the Claude Code hook to the settings
+//   node scripts/install.mjs --unhook claude     remove it
+//
+// --hook merges this hook's two entries into ~/.claude/settings.json and
+// --unhook removes only those: each other entry keeps its value, and a file
+// that is not valid JSON is refused. The first change of a day makes a dated
+// backup beside the file; a later change that day keeps it, because it holds
+// what the operator had. The entries run the installed copy, so install
+// first, and name node and the script as an argument, with no shell.
 //
 // --dry-run works for every mode and writes nothing. --check exits 1 when
-// any installed file is missing or differs from the repository. --seed
+// any installed file is missing or differs from the repository; it also
+// states whether the hook is installed, which does not change the exit. --seed
 // refuses to overwrite a file that differs unless --force; with --force
 // AGENTS.md and .claude/settings.json are merged, never replaced.
 import crypto from "node:crypto";
@@ -25,6 +35,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -77,7 +88,7 @@ const HARNESSES = {
   },
 };
 
-const VALUE_FLAGS = ["--harness", "--project", "--seed"];
+const VALUE_FLAGS = ["--harness", "--project", "--seed", "--hook", "--unhook"];
 const BOOLEAN_FLAGS = ["--dry-run", "--user", "--check", "--force", "--help", "-h"];
 
 function die(message) { console.error(`install: ${message}`); process.exit(1); }
@@ -90,7 +101,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (VALUE_FLAGS.includes(a)) {
       const v = argv[i + 1];
-      if (v === undefined || v.startsWith("--")) die(`${a} needs a value (for example ${a} ${a === "--harness" ? "codex,zcode" : "<path>"})`);
+      if (v === undefined || v.startsWith("--")) die(`${a} needs a value (for example ${a} ${a === "--harness" ? "codex,zcode" : a.endsWith("hook") ? "claude" : "<path>"})`);
       out.values[a] = v;
       i += 1;
     } else if (BOOLEAN_FLAGS.includes(a)) out.flags.add(a);
@@ -109,6 +120,12 @@ if (flags.has("--help") || flags.has("-h")) {
 
 const seedRepo = values["--seed"];
 const check = flags.has("--check");
+const hookFlag = ["--hook", "--unhook"].find((f) => f in values);
+if (hookFlag) {
+  if (values[hookFlag] !== "claude") die(`${hookFlag} takes claude only; no other harness runs this hook`);
+  const others = [...Object.keys(values).filter((f) => f !== hookFlag), ...[...flags].filter((f) => f !== "--dry-run")];
+  if (others.length) die(`${hookFlag} is a mode of its own; drop ${others.join(", ")}`);
+}
 if (seedRepo && check) die("--seed and --check are separate modes; run them one at a time");
 if (force && !seedRepo) die("--force applies to --seed only; install and --check never overwrite anything but the skill copy");
 if (seedRepo && (values["--harness"] || values["--project"] || flags.has("--user"))) die("--seed copies the protocol kit into a repository and installs no skill; drop --harness, --project and --user");
@@ -143,11 +160,17 @@ function payloadFiles() {
 }
 
 // Temp file then rename, so an interrupted run never leaves half a file.
-function writeAtomic(dest, data) {
+function writeAtomic(dest, data, mode) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, data);
-  fs.renameSync(tmp, dest);
+  try {
+    fs.writeFileSync(tmp, data);
+    if (mode !== undefined) fs.chmodSync(tmp, mode);
+    fs.renameSync(tmp, dest);
+  } finally {
+    // After the rename there is nothing left; after a failure, no half file stays.
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 function copyPayload(target) {
@@ -225,8 +248,149 @@ function runCheck() {
     behind += r.behind;
     checked += 1;
   }
+  console.log(`hook (claude): ${hookState()}`);
   console.log(`install: checked ${checked} installed cop${checked === 1 ? "y" : "ies"}, ${behind} file(s) behind${checked === 0 ? " (nothing is installed; run node scripts/install.mjs)" : ""}`);
   process.exit(behind > 0 ? 1 : 0);
+}
+
+// --- --hook, --unhook ----------------------------------------------------
+
+const SETTINGS = path.join(HOME, ".claude", "settings.json");
+const HOOK_SCRIPT = path.join(HARNESSES.claude.target, "scripts", "dispatch-hook.mjs").split(path.sep).join("/");
+// An entry is this hook's when it runs the script of an installed copy, wherever that copy was.
+const HOOK_TAIL = `${NAME}/scripts/dispatch-hook.mjs`;
+
+// The events and matchers of the hook. Exec form (`args`), so that no shell reads
+// the path: a "$" in the home folder's name stays itself. `onFailure: continue`
+// keeps a hook that cannot start from blocking a call.
+function hookGroups() {
+  const handler = () => ({ type: "command", command: "node", args: [HOOK_SCRIPT], timeout: 30, onFailure: "continue" });
+  return {
+    UserPromptExpansion: { matcher: NAME, hooks: [handler()] },
+    PreToolUse: { matcher: "^(Skill|Agent|Task|Workflow)$|(^|__)start_session$", hooks: [handler()] },
+  };
+}
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const namesHook = (s) => typeof s === "string" && s.split("\\").join("/").includes(HOOK_TAIL);
+// Both forms are this hook's: exec form, and the one command string an older version wrote.
+const isOurs = (h) => [h?.command, ...(Array.isArray(h?.args) ? h.args : [])].some(namesHook);
+// The script a handler of this hook runs: an argument, or the quoted path in the command string.
+const scriptOf = (h) => [...(Array.isArray(h.args) ? h.args : []), h.command?.match(/"([^"]+)"/)?.[1]].find(namesHook);
+
+// The settings file, or why it must be left alone. An absent file is empty settings.
+function readSettings() {
+  let text = null;
+  try { text = fs.readFileSync(SETTINGS, "utf8"); } catch (e) {
+    if (e.code !== "ENOENT") return { fault: `cannot be read (${e.message})` };
+    return { text, settings: {} };
+  }
+  let settings;
+  try { settings = JSON.parse(text.replace(/^\uFEFF/, "")); } catch (e) { return { fault: `is not valid JSON (${e.message})` }; }
+  if (!isObject(settings)) return { fault: "does not hold a JSON object" };
+  if (settings.hooks !== undefined && !isObject(settings.hooks)) return { fault: 'has a "hooks" value that is not an object' };
+  for (const event of Object.keys(hookGroups())) {
+    if (settings.hooks?.[event] !== undefined && !Array.isArray(settings.hooks[event])) return { fault: `has a "hooks.${event}" value that is not a list` };
+  }
+  return { text, settings };
+}
+
+// This hook's handlers, each with its event and the group that holds it.
+function ourHandlers(settings) {
+  return Object.entries(settings.hooks ?? {}).flatMap(([event, groups]) => (Array.isArray(groups) ? groups : [])
+    .flatMap((group) => (Array.isArray(group?.hooks) ? group.hooks : []).filter(isOurs).map((handler) => ({ event, group, handler }))));
+}
+
+// True when the settings hold the two entries as this version writes them, and no other of this hook's.
+function hooked(settings) {
+  const mine = ourHandlers(settings);
+  const wanted = Object.entries(hookGroups());
+  return mine.length === wanted.length && wanted.every(([event, group]) => mine.some((m) => m.event === event && isDeepStrictEqual(m.group, group)));
+}
+
+// The settings without this hook's handlers. A group, an event list or the
+// hooks object goes only when removing them is what left it empty.
+function withoutHook(settings) {
+  if (ourHandlers(settings).length === 0) return settings;
+  const hooks = {};
+  for (const [event, groups] of Object.entries(settings.hooks)) {
+    if (!Array.isArray(groups)) { hooks[event] = groups; continue; }
+    const kept = groups.flatMap((group) => {
+      if (!Array.isArray(group?.hooks) || !group.hooks.some(isOurs)) return [group];
+      const rest = group.hooks.filter((h) => !isOurs(h));
+      return rest.length ? [{ ...group, hooks: rest }] : [];
+    });
+    if (kept.length || groups.length === 0) hooks[event] = kept;
+  }
+  const out = { ...settings, hooks };
+  if (Object.keys(hooks).length === 0) delete out.hooks;
+  return out;
+}
+
+function withHook(settings) {
+  const base = withoutHook(settings);
+  const hooks = { ...base.hooks };
+  for (const [event, group] of Object.entries(hookGroups())) hooks[event] = [...(hooks[event] ?? []), group];
+  return { ...base, hooks };
+}
+
+// A copy of the file beside it, named for the day. A backup of the same day is
+// never replaced: the first one holds what the operator had.
+function backupSettings() {
+  const dest = `${SETTINGS}.bak-${dateIso()}`;
+  try { fs.copyFileSync(SETTINGS, dest, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== "EEXIST") throw e; }
+  return dest;
+}
+
+// The new settings in the old file's indent, line ends and byte order mark.
+function writeSettings(old, settings) {
+  const indent = old?.match(/^[ \t]+/m)?.[0] ?? "  ";
+  const eol = old?.includes("\r\n") ? "\r\n" : "\n";
+  const bom = old?.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const data = bom + (JSON.stringify(settings, null, indent) + "\n").replace(/\n/g, eol);
+  // Write through a link, so a settings file kept elsewhere stays linked.
+  const exists = old !== null;
+  writeAtomic(exists ? fs.realpathSync(SETTINGS) : SETTINGS, data, exists ? fs.statSync(SETTINGS).mode : undefined);
+}
+
+function runHook() {
+  const adding = hookFlag === "--hook";
+  if (adding && !fs.existsSync(HOOK_SCRIPT)) die(`${HOOK_SCRIPT} is not there; run node scripts/install.mjs first`);
+  const { text, settings, fault } = readSettings();
+  if (fault) die(`${SETTINGS} ${fault}; nothing written, fix it by hand and rerun`);
+  if (adding ? hooked(settings) : ourHandlers(settings).length === 0) {
+    console.log(`install: the hook is ${adding ? "already" : "not"} installed; nothing written (${SETTINGS})`);
+    return;
+  }
+  const next = adding ? withHook(settings) : withoutHook(settings);
+  if (dryRun) {
+    if (adding) console.log(`would add to ${SETTINGS}:\n${JSON.stringify(hookGroups(), null, 2)}`);
+    else console.log(`would remove ${ourHandlers(settings).length} handler(s) of this hook from ${SETTINGS}`);
+    console.log("install: dry run, nothing written");
+    return;
+  }
+  let backup = null;
+  try {
+    if (text !== null) backup = backupSettings();
+    writeSettings(text, next);
+  } catch (e) {
+    die(`cannot write ${SETTINGS} (${e.message}); nothing changed in it`);
+  }
+  console.log(`install: hook ${adding ? "installed in" : "removed from"} ${SETTINGS}${backup ? ` (the file before today's first change: ${backup})` : ""}`);
+}
+
+// The line --check prints. Information only: it never changes the exit code.
+function hookState() {
+  const { settings, fault } = readSettings();
+  if (fault) return `unknown, ${SETTINGS} ${fault}`;
+  const mine = ourHandlers(settings);
+  if (mine.length === 0) return "not installed (node scripts/install.mjs --hook claude adds it)";
+  const missing = mine.map((m) => scriptOf(m.handler)).find((p) => p && !fs.existsSync(p));
+  if (missing) return `installed with a path that does not exist: ${missing}; run node scripts/install.mjs, then --hook claude`;
+  if (hooked(settings)) return `installed in ${SETTINGS}`;
+  const events = new Set(mine.map((m) => m.event));
+  const part = Object.keys(hookGroups()).every((e) => events.has(e)) ? "with entries that differ from this version's" : "in part";
+  return `installed ${part} in ${SETTINGS}; run node scripts/install.mjs --hook claude`;
 }
 
 // --- --seed --------------------------------------------------------------
@@ -400,6 +564,7 @@ function runInstall() {
   console.log(dryRun ? "install: dry run, nothing written" : "install: done; instruction files were not edited");
 }
 
-if (check) runCheck();
+if (hookFlag) runHook();
+else if (check) runCheck();
 else if (seedRepo) runSeed();
 else runInstall();

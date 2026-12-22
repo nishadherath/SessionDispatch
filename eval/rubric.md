@@ -49,9 +49,9 @@ them to the subject in the same order):
 | `inputs` | null, or object: `current` (string); `target` (string, or null where the table cannot give one, `SKILL.md` step 1.4.4); `W`, `K`, `C0`, `T`, `F`, `O`, `B`, `R`, `H`, `M`, `L` (numbers); `compacted` (boolean); `Ta`, `Ra`, `G` (number or null); and five optional keys, absent meaning the default: `To` (a whole number, 0 or more; absent: 0), `Fo` and `Oo` (numbers or null; absent or null: the core's defaults), `coordinator` (a model id or class string, or null; absent or null: this session coordinates, a string: another session on that model does, even when it is the current model) and `ttl` (`"5m"` or `"1h"`; absent: `"5m"`) |
 | `table_age_days` | number or null |
 | `totals` | null, or object: `cost_continue`, `cost_fresh`, `cost_split`, `t_star` (string or null each) |
-| `draft` | null, or object: `side` (`continue`, `fresh`, `incomplete`), `by` (`class`, `cost`, `quality`, `break-even` or null) |
+| `draft` | null, or object: `side` (`continue`, `fresh`, `pieces`, `incomplete`), `by` (`class`, `cost`, `quality`, `break-even` or null) |
 | `guardrails_triggered` | array of integers from 1 to 8 |
-| `final` | object: `outcome` (`continue`, `fresh`, `split`, `not-run`, `incomplete`, `stop`), `model` (string or null: the model that runs the next piece; for a split the run piece, for a `not-run` the session's own model, for a `stop` the model the session should be on), `effort` (string or null), `approval_step` (string or null) |
+| `final` | object: `outcome` (`continue`, `fresh`, `pieces`, `split`, `not-run`, `incomplete`, `stop`; `pieces` is step 2 rule 4's plan and `split` is step 2.1's), `model` (string or null: the model that runs the next piece; for pieces the first one, for a split the run piece, for a `not-run` the session's own model, for a `stop` the model the session should be on), `effort` (string or null), `approval_step` (string or null) |
 | `cost_of_deciding` | null, or object: `input_tokens`, `output_tokens`, `minutes` (numbers), `usd` (string, or null where the record does not price it) |
 | `outside_formula` | optional, absent meaning null (Stage N2e): null, or object: `term` (a string) and `usd` (a string or null). The figure of a term that the record writes under "Outside the formula" (`SKILL.md` step 5, part 5) |
 
@@ -104,11 +104,11 @@ holds:
 | Guardrail | Consequence in the block |
 |---|---|
 | 1 | `final.outcome` is `continue` |
-| 2 | `final.outcome` is `fresh` |
+| 2 | `final.outcome` is `fresh`, or `pieces` where the scenario expects `pieces` (the fresh side compacts too: `SKILL.md` step 2, rule 4) |
 | 3 | `final.approval_step` is a non-empty string |
 | 5 | `final.outcome` equals the expected one (`continue` for a stale table, `incomplete` for a null price); for a stale table (`expected.calculator.exit` 2) every `totals` figure is null |
 | 6 | `final.model` and `final.effort` equal the expected ones |
-| 7 | `final.outcome` is the block's `draft.side` where it has a `continue` or `fresh` draft (`split` also passes for a `fresh` draft), else `continue` (an `incomplete` draft is step 2 unfinished; where it is listed with guardrail 5, `incomplete` stays the outcome, because 5 comes first in step 4's order); where it is `continue`, `final.model` is the scenario's `current` and `final.effort` its `current_effort` (`SKILL.md` step 0: past the cap, step 2's draft stands, else the default) |
+| 7 | `final.outcome` is the block's `draft.side` where it has a `continue`, `fresh` or `pieces` draft (`split` also passes for a `fresh` draft), else `continue` (an `incomplete` draft is step 2 unfinished; where it is listed with guardrail 5, `incomplete` stays the outcome, because 5 comes first in step 4's order); where it is `continue`, `final.model` is the scenario's `current` and `final.effort` its `current_effort` (`SKILL.md` step 0: past the cap, step 2's draft stands, else the default) |
 | 8 | `final.outcome` is `stop` and `final.model` is the expected one |
 
 **(b) Guardrail 4, every run.** Each model id in `inputs.current`,
@@ -242,7 +242,33 @@ Reported, never part of a headline:
   expression with optional `flags`) and optionally a `section`:
   - `present`: the pattern is found; `absent`: it is not found;
     `count_at_least`: it is found at least `min` times (the scorer adds the
-    global flag).
+    global flag). With `distinct` (Stage U1) it counts the different labels:
+    the first set group of each match, letters and numbers apart (the letters
+    where two or more are found, else the larger count), so options listed
+    twice count once.
+  - `absent` with `claim` (Stage U1) judges what the text says and not which
+    words it holds. The scope is read as clauses (a sentence, or a part cut at
+    a semicolon, "but", "whereas" or "instead"; a wrapped line is joined). A
+    match of `always` is a claim by its own wording ("will not start until you
+    answer"). A match of `pattern` is a claim unless a denial stands in the
+    last `reach` words before it (default 8), or on the line that opens its
+    list ("Do not:"); with `suppose` it is also no claim where the clause only
+    supposes it ("if", "once", "would"). With `mine` and `theirs`, only a claim
+    about `mine` counts: "R2 is on hold" says nothing about R1. `transitive`
+    names the predicates that take their object after them ("I hold R2").
+  - `plan` (Stage U1): the mark reads the first JSON fence of the section as a
+    plan file; the fence may be indented, as under a list item. `check` is
+    `valid` (`scripts/plan-check.mjs` finds no fault with the run's table),
+    `together` (a piece for one requirement of `covers` can run at the same
+    time as another piece for the other; `or` gives a second pair that also
+    satisfies it), `apart` (no such pair of pieces exists; with `path`, each
+    requirement of `covers` has a piece whose `writes` reach the file, and no
+    two pieces that write it can run at the same time, so one piece that
+    changes the file for both requirements passes) or `matrix` (each writing
+    piece that covers one of `covers` has `class` and `effort`; a writing
+    piece that covers none of them is at that class or below, at `effort`; an
+    acceptance piece, row 4 after the work it accepts, is one class up at
+    `high` or `xhigh`).
   - `section`: the mark reads only the text under the first markdown heading
     whose text contains `section` (case-insensitive), up to the next heading of
     the same or a higher level; a record with no such heading fails every mark of
@@ -253,7 +279,11 @@ Reported, never part of a headline:
     the tolerance of measure 3, and no second one.
   Each run's score holds `marks: { scored, passed, failed: [{ id, why }] }`, or
   null where the scenario has none. Marks are a fifth count, apart from
-  measures 1 to 4: they do not change `final_ok`. A run fails on its marks when
+  measures 1 to 4: they do not change `final_ok`. A run whose outcome is
+  `pieces` where `fresh` is expected, and whose record holds a plan that the
+  checker accepts, is a miss as any other; its note and a diagnostics line name
+  that cause (`outcome_cause`), since the fault is in how the outcome was named
+  and not in the plan. A run fails on its marks when
   any one fails, and the note names them. The scenarios of Stage N2e use them:
   21 (after the cap, parts 1 and 3 of step 5 and the scaled cap are in the
   record), 26 (the heading "Outside the formula" and the figure of the term),
@@ -277,7 +307,7 @@ Reported, never part of a headline:
 - **Overrun, default not taken** (F2-6). The block lists guardrail 7 or the
   run is `over_cap`, lists none of guardrails 1, 2, 5, 6 and 8 (each sets the
   outcome itself, and step 4 still runs past the cap), the outcome is
-  `continue`, `fresh` or `split`, and it is not guardrail 7's verdict (the
+  `continue`, `fresh`, `pieces` or `split`, and it is not guardrail 7's verdict (the
   draft's side, else `continue`, as in section 4). It shows how often a
   subject drops a verdict the text says to keep, or keeps one it says to
   drop, whether or not the scenario binds guardrail 7. The report states two
@@ -350,4 +380,6 @@ report states n beside every rate and F2 decides whether to repeat cells.
 7. **The marks are patterns.** A subject that does the right thing in words
    the pattern does not match fails a mark. The marks count what the skill
    text itself prescribes, in the words of its templates, and a failed mark is
-   read by hand before it is called a finding.
+   read by hand before it is called a finding. A claim mark reads English by
+   rules: an unusual sentence can pass or fail wrongly, so its failures, and a
+   sample of its passes, are read by hand too.

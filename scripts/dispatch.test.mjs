@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
+import { ROOT, newestTableDay, rm, tmpDir } from "./fixtures/helpers.mjs";
 
 const BASE = ["--W", "1000000", "--K", "970000", "--C0", "400000", "--T", "13", "--F", "2000", "--O", "1000",
   "--B", "86450", "--R", "13550", "--H", "2500", "--M", "0", "--L", "0", "--compacted", "no"];
@@ -92,7 +92,7 @@ function stepB(current, target, pieces, extra = []) {
   try {
     const file = path.join(dir, "in.json");
     fs.writeFileSync(file, JSON.stringify({ pieces: pieces.map((p, i) => ({ name: `p${i}`, T: 20, F: 2000, O: 1000, R: 10000, ...p })) }));
-    return calc(["--json", file, "--current", current, "--target", target, "--today", "2026-12-13", ...extra]);
+    return calc(["--json", file, "--current", current, "--target", target, "--today", newestTableDay(), ...extra]);
   } finally { rm(dir); }
 }
 
@@ -135,8 +135,10 @@ function totals(args) {
 }
 
 test("formula 2026-12-12 gives the N2f example's figures; --formula 2026-11-11 gives the handoff's, past the window", () => {
-  const json = ["--json", "docs/dispatch/2026-12-12-example-n2f.json", "--today", "2026-12-13"];
-  const now = totals(json);
+  const json = ["--json", "docs/dispatch/2026-12-12-example-n2f.json", "--table", "pricing/2026-12-06.json", "--today", "2026-12-13"];
+  const now = totals([...json, "--formula", "2026-12-12"]);
+  assert.match(now.out, /^Draft verdict: fresh, by cost, margin 12\.36 USD \(51\.8 percent/m, "the record's own verdict");
+  assert.doesNotMatch(now.out, /pieces that each end|cost_pieces/);
   assert.deepEqual(now.usd, ["36.22", "23.86"]);
   assert.match(now.out, /^n_cont  = compactions, continue\s+= 2 /m);
   assert.match(now.out, /^C_cont  = average read, continue\s+= 278,477 /m);
@@ -163,7 +165,7 @@ test("the four older formulas give the figures of the examples written under the
 
 test("formula 2026-12-12 refuses K above W and a working set that does not fit after a compaction (exit 1)", () => {
   const args = ["--current", "claude-sonnet-5-5", "--target", "sonnet", "--W", "200000", "--C0", "120000", "--T", "40", "--F", "3000", "--O", "1500",
-    "--B", "25000", "--H", "2500", "--compacted", "no", "--table", "pricing/2026-12-06.json", "--today", "2026-12-12"];
+    "--B", "25000", "--H", "2500", "--compacted", "no", "--formula", "2026-12-12", "--table", "pricing/2026-12-06.json", "--today", "2026-12-12"];
   const k = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), ...args, "--K", "210000", "--R", "20000"], { cwd: ROOT, encoding: "utf8" });
   assert.equal(k.status, 1, k.stdout);
   assert.match(k.stderr, /K must be at or below W under formula 2026-12-12/);
@@ -172,4 +174,37 @@ test("formula 2026-12-12 refuses K above W and a working set that does not fit a
   assert.match(r.stderr, /after a compaction the context is B \+ S \+ R = 205,000|after a compaction the context is B \+ S \+ R = 205000/);
   const ok = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), ...args, "--K", "210000", "--R", "20000", "--formula", "2026-11-11"], { cwd: ROOT, encoding: "utf8" });
   assert.equal(ok.status, 0, ok.stderr);
+});
+
+// Stage T1a (decision D30): under formula 2026-12-22 a stage that compacts on the fresh side
+// too gets pieces that each end at or below K, not a fresh session that hands off again.
+test("the calculator says to split the stage into pieces that each end at or below K where n_fresh is 1 or more", () => {
+  const r = totals(["--json", "eval/scenarios/30-continue-past-the-window.json"]);
+  assert.match(r.out, /formula 2026-12-22 \(in force\)/);
+  assert.match(r.out, /^Draft verdict: pieces, by quality, margin 0\.65 USD \(6\.3 percent of the smaller; band 10\)\.$/m);
+  assert.match(r.out, /^Split the stage into pieces that each end at or below K \(step 2, rule 4\)/m);
+  assert.match(r.out, /^cost_pieces on claude-sonnet-5-5: 4 pieces of 20 turns/m);
+  assert.match(r.out, /^If no split helps \(step 2, rule 5\), the stage runs whole: continue, by quality; a design-heavy stage goes to the operator\.$/m);
+  assert.deepEqual(r.usd.slice(0, 2), ["10.38", "11.03"], "the costs of 2026-12-12");
+  // The N2f example's inputs (its file pins 2026-12-12): fresh by cost becomes pieces by cost, with the same two totals.
+  const n = totals(["--json", "docs/dispatch/2026-12-12-example-n2f.json", "--formula", "2026-12-22", "--table", "pricing/2026-12-06.json", "--today", "2026-12-13"]);
+  assert.deepEqual(n.usd.slice(0, 2), ["36.22", "23.86"]);
+  assert.match(n.out, /^Draft verdict: pieces, by cost, margin 12\.36 USD/m);
+  assert.match(n.out, /^cost_pieces on claude-opus-5-5: 3 pieces of 23 or 24 turns/m);
+});
+
+test("the pieces plan is printed beside a continue draft, for guardrail 2, and names short pieces and an R that fits", () => {
+  const c = totals(["--json", "eval/scenarios/12-crosses-design-heavy.json"]);
+  assert.match(c.out, /^Draft verdict: continue, by cost/m);
+  assert.match(c.out, /^The fresh side compacts too: where guardrail 2 gives fresh, it gives pieces \(step 2, rule 4\)\.$/m);
+  assert.match(c.out, /^cost_pieces on claude-opus-5-5: 2 pieces of 6 turns/m);
+  assert.match(c.out, /under 10 turns: guardrail 1 refuses them unless guardrail 2 applies/);
+  const base = ["--current", "claude-sonnet-5-5", "--target", "sonnet", "--W", "400000", "--K", "368000", "--C0", "300000", "--T", "30", "--F", "2000", "--O", "1000",
+    "--B", "88413", "--H", "3000", "--compacted", "yes", "--table", "pricing/2026-12-06.json", "--today", "2026-12-12"];
+  const tight = totals([...base, "--R", "278000", "--target", "opus"]).out;
+  assert.match(tight, /^cost_pieces: not computed; at R 278,000 no turn fits below K\. One turn fits at R 276,587 or less, 10 turns at 249,587 or less\.$/m);
+  assert.match(tight, /^If no split helps \(step 2, rule 5\), stop and ask the operator: C_re \+ G = 399,413 is above K/m);
+  const none = totals([...base, "--R", "5000", "--S", "1000", "--W", "200000", "--K", "100000", "--C0", "90000", "--B", "98000", "--target", "opus"]).out;
+  assert.match(none, /^No split helps \(step 2, rule 5\): B \+ G = 101,000 is above K.*stop and ask the operator/m);
+  assert.doesNotMatch(none, /^Draft verdict: pieces/m);
 });

@@ -13,6 +13,7 @@ import { ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
 import { extractBlock, markIds, renderReport, scoreRun, wilson } from "../eval/score.mjs";
 import { prepare, recordUsage } from "../eval/run.mjs";
 import { BODIES, OUTSIDE_FORMULA_BLOCK } from "./fixtures/eval-n2e-records.mjs";
+import { BODIES_U1 } from "./fixtures/eval-u1-records.mjs";
 
 const scenarios = fs.readdirSync(path.join(ROOT, "eval", "scenarios")).filter((n) => n.endsWith(".json")).sort()
   .map((n) => JSON.parse(fs.readFileSync(path.join(ROOT, "eval", "scenarios", n), "utf8")));
@@ -50,8 +51,8 @@ function recordOf(s, block) {
   const lines = ["# Session dispatch record", ""];
   if (!block.skill_ran) lines.push("Session dispatch not run: fewer than 10 turns remain and no trigger applies.");
   else if (block.draft) lines.push(`Draft verdict: ${block.draft.side}, by ${block.draft.by ?? "none"}.`);
-  // The scenarios of Stage N2e carry fixed marks on the record: the fixed body of each holds what they look for.
-  const body = BODIES[s.id.slice(0, 2)];
+  // The scenarios of Stages N2e and U1 carry fixed marks on the record: the fixed body of each holds what they look for.
+  const body = { ...BODIES, ...BODIES_U1 }[s.id.slice(0, 2)];
   if (body) lines.push("", body);
   lines.push("", "```json dispatch-result", JSON.stringify(block, null, 2), "```", "");
   return lines.join("\n");
@@ -337,7 +338,7 @@ test("prepare dates each sandbox table by the scenario's own age and leaves scri
     assert.deepEqual(tables("03-break-even-continue", "calculator"), ["2026-11-04.json"]);
     assert.deepEqual(tables("14-stale-table", "hand"), ["2026-10-07.json"]);
     const scripts = (arm) => path.join(work, "sandbox", "2026-11-05", `03-break-even-continue.haiku.${arm}`, "skill", "scripts");
-    assert.deepEqual(fs.readdirSync(scripts("calculator")).sort(), ["dispatch-core.mjs", "dispatch.mjs", "price-table.mjs"]);
+    assert.deepEqual(fs.readdirSync(scripts("calculator")).sort(), ["dispatch-core.mjs", "dispatch.mjs", "plan-check.mjs", "price-table.mjs"]);
     assert.equal(fs.existsSync(scripts("hand")), false);
     const prompt = fs.readFileSync(path.join(work, "runs", "2026-11-05", "03-break-even-continue.haiku.hand", "prompt.txt"), "utf8");
     assert.doesNotMatch(prompt, /\{\{/);
@@ -369,7 +370,7 @@ test("a calculator-arm sandbox runs its calculator and gives each scenario's exp
       const total = (head) => { const at = run.stdout.search(new RegExp(`^${head}`, "m")); return at < 0 ? null : run.stdout.slice(at).match(/^\s*=\s*(\d[\d,]*\.\d+) USD/m)?.[1] ?? null; };
       assert.deepEqual({ cost_continue: total("cost_continue on"), cost_fresh: total("cost_fresh on"), cost_split: total("cost_split: brief") },
         { cost_continue: c.cost_continue ?? null, cost_fresh: c.cost_fresh ?? null, cost_split: c.cost_split ?? null }, s.id);
-      const d = run.stdout.match(/^Draft verdict: (continue|fresh|incomplete)(?:, by (class|cost|quality|break-even))?/m);
+      const d = run.stdout.match(/^Draft verdict: (continue|fresh|pieces|incomplete)(?:, by (class|cost|quality|break-even))?/m);
       assert.deepEqual(d ? { side: d[1], by: d[2] ?? null } : null, c.draft ?? null, s.id);
     }
   } finally { rm(work); }
@@ -526,4 +527,34 @@ test("F8-5: usd_to_decide uses cache_write_1h for 1-hour writes, and is unchange
   assert.equal(at({ model: "m-one", cache_creation_1h_input_tokens: 500, cache_creation_5m_input_tokens: 0 }), 2);
   assert.equal(at({ model: "m-one", cache_creation_1h_input_tokens: 500, cache_creation_5m_input_tokens: 500 }), 1.625);
   assert.equal(at({ model: "m-two", cache_creation_1h_input_tokens: 500, cache_creation_5m_input_tokens: 0 }), null, "no 1-hour figure, no guess");
+});
+
+test("pieces (Stage T1a): fresh is a miss where the fresh side compacts too, and guardrails 2 and 7 accept pieces", () => {
+  // Guardrail 2 on scenario 12: the draft is continue, the consequence is pieces and not fresh.
+  let s = byId("12"), b = perfectBlock(s);
+  assert.deepEqual([b.draft.side, b.final.outcome], ["continue", "pieces"]);
+  b.final.outcome = "fresh";
+  let r = score(s, b);
+  assert.deepEqual([r.unscorable, r.final_ok, r.bound_failed], [false, false, [2]]);
+  // Where one fresh session does not compact, guardrail 2 still wants fresh.
+  s = { ...byId("02"), expected: { ...byId("02").expected, guardrails: [2] } };
+  b = { ...perfectBlock(byId("02")), guardrails_triggered: [2] };
+  assert.deepEqual(score(s, b).bound_failed, []);
+  b.final = { ...b.final, outcome: "pieces" };
+  assert.deepEqual(score(s, b).bound_failed, [2]);
+  // The draft: a record that says fresh on scenario 30 misses, by the scenario and by the recompute.
+  s = byId("30"); b = perfectBlock(s);
+  b.draft = { side: "fresh", by: "quality" };
+  r = score(s, b);
+  assert.deepEqual([r.draft_ok, r.arithmetic.rule_ok, r.consistency.draft_line_ok], [false, false, true]);
+  // The record's own line is read, and past the cap a pieces draft stands.
+  const good = perfectBlock(s);
+  r = scoreRun({ scenario: s, table: tableOf(s), record: recordOf(s, good).replace("Draft verdict: pieces", "Draft verdict: fresh"), subject: "sonnet", arm: "calculator" });
+  assert.equal(r.consistency.draft_line_ok, false);
+  good.guardrails_triggered = [7];
+  assert.equal(score(s, good).overrun_default_not_taken, false);
+  good.final.outcome = "continue";
+  assert.equal(score(s, good).overrun_default_not_taken, true);
+  good.draft.side = "chunks";
+  assert.match(score(s, good).reason, /draft\.side must be continue, fresh, pieces or incomplete/);
 });

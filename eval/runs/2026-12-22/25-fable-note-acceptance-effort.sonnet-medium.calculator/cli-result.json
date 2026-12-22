@@ -1,0 +1,198 @@
+{
+  "duration_api_ms": 56681,
+  "stop_reason": "end_turn",
+  "session_id": "d39fafb3-90a1-4a74-9325-43dff7b922ac",
+  "total_cost_usd": 1.2232718,
+  "usage": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 259638,
+    "cache_read_input_tokens": 997558,
+    "output_tokens": 8494,
+    "output_tokens_details": {
+      "thinking_tokens": 4061
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 259638,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 25,
+        "cache_read_input_tokens": 257135,
+        "cache_creation_input_tokens": 6191,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 6191
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-6": {
+      "inputTokens": 12,
+      "outputTokens": 8494,
+      "cacheReadInputTokens": 997558,
+      "cacheCreationInputTokens": 259638,
+      "webSearchRequests": 0,
+      "costUSD": 1.2232718,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4061,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 259638,
+      "canonicalModel": "claude-sonnet-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01RLR77V3zVQHwQBWG3RRvuk",
+      "tool_input": {
+        "command": "cd \"C:/Users/Bob/AppData/Local/Temp/sd-eval/2026-12-22/25-fable-note-acceptance-effort.sonnet-medium.calculator/skill\"; A=\"--current claude-fable-5-2 --target fable --W 1000000 --K 970000 --C0 150000 --F 5000 --B 86450 --R 30000 --H 2500 --S 30000 --M 0 --L 0 --To 0 --Ta 12 --Ra 30000 --ttl 1h --compacted no\"; node scripts/dispatch.mjs $A --T 12 --O 3000; echo ----; node scripts/dispatch.mjs $A --T 24 --O 3000 | grep -E \"cost_|T\\*\"; echo ----; node scripts/dispatch.mjs $A --T 12 --O 3000 --C0 195000 | grep -E \"cost_|T\\*\"; date"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 6,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The record is written to `record.md`; I'm wrapping up now.\n\ndone",
+  "ttft_ms": 1325,
+  "type": "result",
+  "duration_ms": 58612,
+  "uuid": "c9e83ef3-2299-4301-b2cc-ae21093f14b6",
+  "tool_calls": {
+    "refused": {
+      "read_only": 0,
+      "sent": 0,
+      "may_change": 1
+    },
+    "not_refused": {
+      "read_only": 3,
+      "sent": 0,
+      "may_change": 1
+    }
+  },
+  "ttft_stream_ms": 809,
+  "time_to_request_ms": 235,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 148,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "tool_pool_refresh": 0,
+    "init_message": 46,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 0,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 7,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 18,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 53,
+  "time_to_request_cpu_ms": 266,
+  "time_to_request_major_faults": 1931,
+  "input_attachments_detail": {
+    "slowest_producer": "deferred_tools_delta",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 9,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 17,
+    "placement_ms": 0,
+    "render_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 3,
+    "new_schemas": 3
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 9,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 1,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 810,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2027-01-18T14:44:11.301Z"
+}

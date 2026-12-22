@@ -23,7 +23,7 @@
   ],
   "table": "pricing/2026-12-06.json",
   "today": "2026-12-12",
-  "formula": "2026-12-12",
+  "formula": "2026-12-22",
   "current": "claude-opus-5-5",
   "target": "claude-sonnet-5-5",
   "W": 400000,
@@ -60,6 +60,11 @@
       "compactions": {
         "continue": 0,
         "fresh": 1
+      },
+      "pieces": {
+        "count": 2,
+        "turns": "15",
+        "cost": "3.84"
       },
       "cost_coord": {
         "fresh": "0.00",
@@ -110,6 +115,7 @@
   "notes": [
     "Added in Stage N2f (2026-12-12) as the proof of design change C10 on finding 6 (design section 7): the fresh side passes K and pays the compaction penalty. Formula 2026-12-12, table pricing/2026-12-06.json. The calculator figures are those the gate captures.",
     "By step 1.3: G = 6,000. Continue: C0 + T x G = 280,000, not above K, so n_cont is 0 and C_cont = 190,000. Fresh: B + R + T x G = 388,413, above K by 20,413; C_re = 88,413 + 30,000 + 120,000 = 238,413, a = floor(159,587 / 6,000) = 26, b = 21, n_fresh = 1, l = 4. The penalty is 150,000 x 4e-6 + 3,000 x 10e-6 = 0.630 USD at the sonnet row's 1-hour prices.",
-    "Under formula 2026-11-11 fresh was cheaper by more than the band (the alternative block). With the penalty the two sides fall inside the band; this session has not compacted and does not reach K, so the quality rule gives continue, on this session's model and effort. The target class is below the current one, so no rule of class applies."
+    "Under formula 2026-11-11 fresh was cheaper by more than the band (the alternative block). With the penalty the two sides fall inside the band; this session has not compacted and does not reach K, so the quality rule gives continue, on this session's model and effort. The target class is below the current one, so no rule of class applies.",
+    "Stage T1a (2026-12-22, decision D30): repinned to formula 2026-12-22. No cost moves and the verdict stays continue by quality: this session ends at 280,000, below K, so it runs the stage with no compaction and no handoff follows. Rule 4 replaces a verdict of fresh and never one of continue. The calculator prints the pieces plan beside it (2 of 15 turns, 3.84 USD, dearer than continue at 3.78)."
   ]
 }

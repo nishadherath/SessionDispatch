@@ -2,6 +2,38 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-22: Stage U1, the operator's standing orders. `SKILL.md` opens with a block that
+  holds for the whole run: analyse as a panel of experts, the best result for the lowest
+  cost, the fastest finish with nothing lost, reports and five-part decisions. A plan with a
+  shorter chain is taken when it costs up to 2 times the cheapest plan. An explicit
+  call of the skill always runs it. New run guide `templates/dispatch-run.md`.
+
+- 2026-12-22: New `scripts/plan-check.mjs` and `templates/dispatch-plan.json`. A run with a
+  delegated piece writes a plan file, and the checker refuses a requirement with no piece,
+  two concurrent writers of one file, a circular dependency, and a piece with no oracle or
+  save point. `--ready` lists what can start; `--progress` reads the commits.
+
+- 2026-12-22: New `scripts/dispatch-hook.mjs` for Claude Code, installed with
+  `node scripts/install.mjs --hook claude` and removed with `--unhook claude`. After
+  `/session-dispatch` it refuses the start of an agent, a session or a workflow that names
+  no valid, ready piece of a plan. `SESSION_DISPATCH_HOOK=off` switches it off.
+
+- 2026-12-22: Formula 2026-12-22 (Stage T1, decision D30). Where the fresh side also reaches
+  the compaction point, the verdict is `pieces`: split the stage into pieces that each end at
+  or below it. The calculator prints `cost_pieces`. Scenarios 01, 12 and 30 have new results,
+  and `examples/2026-12-22-sessiondispatch-stage-t1.md` is the worked example.
+
+- 2026-12-22: Three text items of Stage T1. A model note's `effort_start` never cancels a
+  raise (step 1.4.6); the range printed beside a default is a stress test and not a stated
+  range (step 5 part 4); the Fable note names the time factor for a decision at `xhigh`.
+
+- 2026-12-22: Price table of 2026-12-22. It adds `claude-opus-5-6` and `claude-sonnet-5-6`,
+  which are now the models of their classes. The anthropic and google families were re-read
+  live on that day.
+
+- 2026-12-22: The tests take their day and their models from the newest price table, so a
+  price refresh no longer breaks them. Evaluation scenarios 32 to 35 test the standing orders.
+
 - 2026-12-19: Price table of 2026-12-19. Families re-read live on that day: anthropic,
   openai, deepseek, kimi and glm. No figure changed. The google family keeps its figures
   and its `fetched` date of 2026-12-06: its page no longer shows `gemini-4-argon`, so the

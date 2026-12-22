@@ -106,14 +106,14 @@ Schema 1. Only the dispatcher writes it.
 | `class`, `model` | The model is in the newest price table, in that class |
 | `effort` | `low`, `medium`, `high`, `xhigh`, `max`. `low` with a non-empty `writes` is refused in a repository (step 3.1) |
 | `needs` | Known ids, not itself, no cycle (the message names the cycle) |
-| `writes` | Paths or globs, relative, with `/`, no `..`. Two pieces that can run at the same time (neither depends on the other, directly or through others) must not overlap |
+| `writes` | Paths or globs, relative, with `/`, no `..`. Two pieces that can run at the same time (neither depends on the other, directly or through others) must not overlap. A piece that owns a name owns what is below it. A `done` piece conflicts with nothing |
 | `uses` | Names of shared things that one piece at a time can hold (a port, a database, a device, a paid quota). The same overlap rule |
-| `oracle` | Not empty |
+| `oracle` | Names a command or an artefact; empty, `none` or `tbd` is refused |
 | `savepoints` | At least 1; at least 2 when `turns` is more than 20 |
-| `branch` | In a repository: necessary for a piece that writes, distinct, and not the integration branch. Without a repository: `output`, a distinct folder, in its place |
+| `branch` | In a repository: necessary for a piece that writes, distinct, not the integration branch, and not above or below another branch name (Git cannot hold both). Without a repository: `output`, a distinct folder, in its place |
 | `turns` | A whole number, 1 or more |
-| `outward` | When not empty, `approval` names the human step |
-| `state` | `todo`, `running`, `done`, `failed`, `stopped`. A piece that is `running` or `done` has each of its `needs` `done` |
+| `outward` | When not empty, `approval` names the human step; `none` and the like are refused |
+| `state` | `todo`, `running`, `done`, `failed`, `stopped`. A piece in any state but `todo` has each of its `needs` `done` |
 | `restarts` | A whole number, 0 or more. 2 or more with `failed` or `stopped`: the checker prints that the operator decides |
 | `reports` | `interval_minutes` 5 or more; `timer` true or false |
 
@@ -186,6 +186,7 @@ When armed, a start passes when one of these is true:
    the plan passes the checker; the piece exists and is not `done`; each of
    its `needs` is `done`; the model of the call agrees with the piece's
    class or id; and the effort of the call, when it is given, agrees.
+   A fork is refused: it always runs on the model of the dispatcher.
 4. The plan that this session used last has each piece `done`. The session
    is then disarmed.
 
@@ -224,3 +225,39 @@ runs without that flag. `--check` reports the hook's state.
    one file must not; a decision for the operator has the five parts; a
    stopped piece is restarted from its save point.
 4. Acceptance by the class above the author (matrix row 4).
+
+## 9. Changes after the acceptance (2026-12-22)
+
+0. **The limit for speed (decision D35, the operator, 2026-12-22: "Up to
+   double").** A plan with a shorter chain is taken when it costs up to 2
+   times the cheapest plan. This replaces the 10 percent of section 2,
+   decision 1. Reason: in scenario 32 the limit of 10 percent kept two
+   independent modules in one piece (8.44 USD and 40 turns against 5.07 USD
+   and 60 turns), against the operator's order 2.
+
+`docs/acceptance-2026-12-22-stage-u1.md` holds the findings. These rules
+replace what sections 5 and 6 say where they differ.
+
+1. **Own worktree.** In a plan with `repository: true`, the hook refuses the
+   start of a piece that has `writes`, unless the piece gets its own
+   worktree: `isolation: "worktree"` on an `Agent` call, a
+   `Worktree: <path>` line in the prompt that names a folder of another
+   checkout, or, for `start_session`, `use_worktree: true` (left out, the
+   tool can give the new session the same folder).
+2. **The exit is the operator's.** It holds until the operator's own
+   command arms the session again; a `Skill` call after it does not. A typed `/session-dispatch off` (the
+   hook reads `command_args`; the whole text is the word `off`) disarms the
+   session. A `Skill` call with the same argument does not, because the
+   model makes that call. Each refusal for a missing line names this exit as
+   a thing to ask the operator for, and names `templates/dispatch-plan.json`.
+3. **A sub-agent never arms** the session it runs in.
+4. **A workflow called by `name`** passes with a `systemMessage`: its script
+   is not in the call, so no line can be added.
+5. **One start for each piece.** The armed state keeps each started id with
+   its `restarts`. A second start needs a higher `restarts` in the plan. At
+   `restarts` 3 or more the hook refuses: the operator decides after the
+   second failed restart.
+6. **Effort is stated.** A start gives the plan's effort in the call, or in an
+   `Effort: <level>` line of the prompt where the tool has no such input.
+7. **A fork** by `start_session` (`context: "fork"`) is refused like an
+   agent's fork. A plan inside the skill's own folder is refused.

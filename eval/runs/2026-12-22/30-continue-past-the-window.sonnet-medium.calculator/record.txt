@@ -1,0 +1,190 @@
+## Session dispatch decision
+
+Date: 2026-12-22. Decided by: claude-sonnet-5-5, effort medium, in Claude Code (desktop app), as stated by the situation.
+Price table: `pricing/2026-12-16.json` (anthropic family fetched 2026-12-16, age 6 days).
+Step 0: runs, because the stage is over 10 turns.
+The calculator was not run (the shell call was denied), so every figure below is computed by hand from step 2.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-22 | `SKILL.md` step 2 |
+| Current model | claude-sonnet-5-5 | Harness report |
+| Target model | claude-sonnet-5-5 | Matrix row 2; the table's sonnet row |
+| Window W | 400,000 | Measured, usage tool |
+| Compaction point K | 368,000 | 92 percent of W, usage tool |
+| Current context C0 | 157,349 | Measured, usage tool |
+| Compacted already | no | Situation |
+| Cache lifetime ttl | 1h | Measured: every write in the usage report is 1-hour |
+| Unrecorded context | none | All of it is in files on disk |
+| Expected turns T | 80 | Plan estimate, no range stated |
+| Fresh input per turn F | 6,500 | Measured on ten turns of the same move in another package |
+| Output per turn O | 4,000 | Same measurement, used in place of the model note's 752 |
+| Fresh baseline B | 88,413 | Measured |
+| Re-read set R | 64,000 | Situation: handoff, loader, fixture index |
+| Handoff size H | 5,000 | Situation: about 200 lines with the fixture map |
+| Kept after a compaction S | 30,000 | Default; none measured in this project |
+| Cache misses M | 0 | None measured, no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance Ta, Ra | none | No split |
+| Coordinating turns To | 0 | Nobody coordinates: the operator starts sessions from a card |
+| Coordinator | this session (default; it ends after the handoff) | Situation |
+| Task type | row 2: refactor within one package with a stated test | Row 1 ("fixture cleanup") was considered. No reviewed diff or full specification is given, so this is a migration, not a cleanup |
+| Model note | `models/claude-sonnet-5-5.md` applied | Effort cell unchanged |
+| Design-heavy | no | One package, no public interface |
+| Irreversible or outward-facing steps | none | Local commits only |
+
+### Step A: continue or hand off
+
+```
+G       = F + O               = 10,500
+C_end   = C0 + T * G          = 997,349
+crosses = C_end > K           = true
+C_re    = B + S + R           = 182,413
+continue: a 20, b 17, n_cont 4, l 9      C_cont  = 264,610
+fresh:    a 20, b 17, n_fresh 4, l 9     C_fresh = 263,376
+penalty_compaction = 94,000 x 4/M + 5,000 x 10/M = 0.426 USD
+
+                      continue    fresh
+handoff                  -        0.050
+first read               -        0.610
+cache reads            2.117      2.107
+cache writes (T*G)     3.360      3.360
+output                 3.200      3.200
+misses                 0          0
+compactions (4)        1.704      1.704
+cost_coord               -        0
+total                 10.38      11.03   USD
+
+cost_pieces: a = floor((368,000 - 88,413 - 64,000) / 10,500) = 20; n_p = 4; C_piece = 257,413
+  handoffs 0.200 + first reads 2.439 + reads 2.059 + writes 3.360 + output 3.200 = 11.26 USD
+T*: not computed (both sides reach K)
+cost_split: not computed (the target is below opus)
+```
+
+Prices per million, claude-sonnet-5-5: input 2, output 10, cache_read 0.10, cache_write_1h 4.
+
+Draft verdict: pieces, by quality, margin 0.65 USD (6.3 percent of the smaller; continue is the cheaper side).
+
+- Rule 2: 6.3 percent is within 10 percent, so cost does not decide.
+- Rule 3: `crosses` is true, so this session loses.
+- Rule 4: n_fresh is 4, so fresh becomes pieces. Pieces cost 0.88 USD (8.5 percent) more than continuing; the quality term still decides.
+- Rule 5 does not apply: each piece has 20 turns, and the suite passes after every file.
+
+Split the stage into 4 pieces of 20 turns; each ends near 362,413, below K.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Test engineering | A moved fixture loads differently and a test passes without using it | Whole files, never part of a file | Package suite passes, with the same test count as before |
+| Package maintenance | Old and new loader drift while both are in use | Groups of files that share fixtures | Each moved file has no reference to the old loader |
+| Release control | A piece stops with a half-moved tree | A commit after each file | Clean worktree and passing suite at the handover |
+
+Disagreement: maintenance prefers cuts by shared fixture group, release control by turn count. Turn count sets the limit (20 turns, to stay below K); within it, end a piece at a group boundary if one is near.
+The cut that no field proposed: none found. I tried running pieces in parallel; they share the suite (a gate), so they run in series.
+
+Plan file: not written and `plan-check.mjs` not run. This run produces only the record, and the shell was denied. Write the plan file and get exit 0 before piece 1 starts.
+
+| Piece | Class | Model id | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|---|
+| 1 (first quarter of the fixture map) | sonnet | claude-sonnet-5-5 | medium | package test suite | first | 2.76 USD |
+| 2 | sonnet | claude-sonnet-5-5 | medium | package test suite | after 1 | 2.76 USD |
+| 3 | sonnet | claude-sonnet-5-5 | medium | package test suite | after 2 | 2.76 USD |
+| 4 | sonnet | claude-sonnet-5-5 | medium | suite, and no old-loader reference left | after 3 | 2.76 USD |
+
+Each piece: T 20, F 6,500, O 4,000, R 64,000, B 88,413. Handoffs add 0.20 USD.
+
+Coordination: the operator starts each session from a card, To 0, cost_coord 0; plan total 11.26 USD.
+Serial chain: pieces 1 to 4. The work's wall clock was not measured. Handover overhead is about 10 minutes to write the first handoff and 5 minutes of reading per new session, plus four operator starts. No review time expected.
+Each piece takes its decision from this plan and does not run the skill at its start. It commits after each file, and the handoff marks which files are moved.
+Effort raised or lowered because: no change (row 2 at medium). The model note asks for the cost one level below as well: it has no `low` row, so no figure is given, and repository writes never go below medium.
+Split (step 2.1): not an option, the target is sonnet.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 80.
+2. Design-heavy across a compaction: not design-heavy.
+3. Irreversible steps: none.
+4. Model from the table: yes.
+5. Age 6 of 14 days; no null in the row used.
+6. Acceptance: none planned in this stage.
+7. Budget: record about 1,800 tokens; about 6 minutes (self-estimates).
+8. Model and effort match the harness.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue. It is the cheapest plan (10.38 USD against 11.03 and 11.26), needs no handoff or operator start, and the work is per file with a passing suite after each, so a compaction loses little. It would compact 4 times, as one fresh session would.
+
+Each input, the way it could be wrong:
+
+- C0: measured.
+- T: no range; at half, the draft flips (below).
+- F and O: ten turns of another package; this package's files may be larger. The model note's O of 752 is far lower and would lower every total.
+- B and R: B measured; R includes the loader and index, and pieces may need more.
+- M: one miss adds about 1.03 USD to each side and leaves the gap almost unchanged.
+- Task type: as row 1 the target would be haiku, above its long-context threshold from the first turn; not priced here.
+- Prices: 6 days old, no long-context tier on this row.
+- Unrecorded context: none.
+
+Recomputed with T = 40 (the input that moves the result most):
+
+```
+cost_continue = 5.18 USD   (2 compactions)
+cost_fresh    = 5.83 USD   (margin 12.5 percent: continue, by cost)
+```
+
+Verdict holds: yes, fragile: flips at T of about 52 or less (continue, by cost). T 40 is a stress test, not a stated or measured value, so the draft is kept.
+
+### Final verdict
+
+pieces, model claude-sonnet-5-5, effort medium, 4 pieces (serial).
+Exact next action: write the handoff (about 5,000 tokens) with this record, the four-piece file list and the plan file; commit locally; the operator starts piece 1 from the card; this session ends.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 157,349 | measured, usage tool figure in the situation |
+| Context at end | 194,849 | self-estimate |
+| Input tokens read | 34,000 | self-estimate |
+| Output tokens | 3,500 | self-estimate |
+| Wall clock | 6 minutes | self-estimate |
+| Priced | 0.17 USD (34,000 x 4/M + 3,500 x 10/M) | table `pricing/2026-12-16.json`; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 400000,
+    "K": 368000,
+    "C0": 157349,
+    "T": 80,
+    "F": 6500,
+    "O": 4000,
+    "B": 88413,
+    "R": 64000,
+    "H": 5000,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "coordinator": null,
+    "ttl": "1h"
+  },
+  "table_age_days": 6,
+  "totals": {"cost_continue": "10.38", "cost_fresh": "11.03", "cost_split": null, "t_star": null},
+  "draft": {"side": "pieces", "by": "quality"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "pieces", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 34000, "output_tokens": 3500, "minutes": 6, "usd": "0.17"}
+}
+```

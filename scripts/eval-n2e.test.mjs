@@ -56,7 +56,7 @@ test("scenarios 26 to 29 exist, are numbered in order and each carries fixed mar
     assert.equal(new Set(marks.map((m) => m.id)).size, marks.length, `${s.id}: mark ids repeat`);
     for (const m of marks) {
       assert.ok(m.id && m.text, `${s.id}: a mark needs an id and a text`);
-      assert.ok(["present", "absent", "count_at_least"].includes(m.kind), `${s.id}.${m.id}: kind ${m.kind}`);
+      assert.ok(["present", "absent", "count_at_least", "plan"].includes(m.kind), `${s.id}.${m.id}: kind ${m.kind}`);
       assert.doesNotThrow(() => new RegExp(m.pattern, m.flags ?? ""), `${s.id}.${m.id}`);
       if (m.kind === "count_at_least") assert.ok(Number.isInteger(m.min) && m.min > 0, `${s.id}.${m.id}: min`);
     }

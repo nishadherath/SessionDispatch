@@ -2,7 +2,7 @@
 stage: "Stage T1: the verdict when the fresh side also compacts (decision D30), in two pieces"
 model: claude-opus-5-5
 effort: high
-status: "ready; start after the weekly reset of 2026-12-13T12:00 UTC"
+status: "done on 2026-12-22 by two sub-agents on claude-opus-5-6 (high) under Stage U1"
 created: 2026-12-13
 from: "the coordinating session of 2026-12-12 (claude-fable-5-2, high)"
 ---

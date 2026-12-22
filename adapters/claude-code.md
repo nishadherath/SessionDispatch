@@ -33,6 +33,33 @@ effort change, after a compaction, or before delegating, run the
 `session-dispatch` skill and paste its record into the handoff.
 ```
 
+## The hook (optional, Claude Code only)
+
+A rule in a text can be missed. This hook makes one rule strict: after the skill is called or typed
+in a session, a sub-agent or a session starts only when its prompt names a piece of a plan that
+`scripts/plan-check.mjs` accepts (`Dispatch: <path of the plan> piece <id>`). The start must give
+the piece's model and effort, give a piece that writes in a repository its own worktree, and be the
+only start of that piece at its `restarts`.
+
+- Install: `node scripts/install.mjs --hook claude`. It merges its entries into
+  `~/.claude/settings.json`, after a dated backup beside it (one for each day). Remove: `--unhook claude`. State:
+  `--check`.
+- It acts only in a session that called the skill. Agents that only read (`Explore`, `Plan` and the
+  like) and a piece's own helpers always pass. A workflow called by name passes with a message.
+- A fault in the hook itself lets the call pass, with a warning.
+- To end it for the session, the operator types `/session-dispatch off`, with no other word. The
+  model cannot do this, and a later call of the skill by the model does not switch it on again; the
+  operator's next `/session-dispatch` does.
+- A start is recorded before the tool runs. When the harness then refuses that start, add 1 to
+  `restarts` in the plan to start the piece again.
+  To switch it off for each session, set `SESSION_DISPATCH_HOOK=off` in the environment of Claude
+  Code.
+- Verified live on 2026-12-22 in the command line (2.1.354), with the hook written by the installer:
+  the typed command arms the session; a start without a plan line, a writing piece without a
+  worktree, a piece with open needs and a second start of one piece are refused; a valid piece
+  passes; after `/session-dispatch off` a free start passes. A resumed session stays armed.
+  Not verified yet in the desktop app.
+
 ## Model and effort
 
 Read on 2026-12-12 (help text of `claude` 2.1.316 on this machine, and the vendor page
