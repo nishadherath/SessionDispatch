@@ -204,6 +204,7 @@ test("glob overlap is found in both directions", () => {
     ["**", "anything/at/all"],
     ["a/x**", "a/x/y/z"],
     ["src/*/", "src/a/b.mjs"],
+    ["src/*", "src/a/b.mjs"],
   ];
   for (const [a, b] of overlap) {
     for (const [x, y] of [[a, b], [b, a]]) assert.ok(together(x, y).some((e) => /piece P1: writes.*piece P2/.test(e)), `${x} against ${y} must overlap`);
@@ -211,7 +212,6 @@ test("glob overlap is found in both directions", () => {
   const apart = [
     ["*.md", "docs/x.md"],
     ["src/a/**", "src/b/**"],
-    ["src/*", "src/a/b.mjs"],
     ["src/*.js", "src/a.ts"],
     ["docs/x.md", "docs/y.md"],
     ["app/[id]/page.tsx", "app/about/page.tsx"],
@@ -255,6 +255,52 @@ test("two route names with brackets are two files; a class of characters still i
   ]);
 });
 
+test("a last name with * can be a folder, and a piece that owns the folder owns what is in it", () => {
+  assertOverlap([
+    ["src/*", "src/a/b.js"],
+    ["src/report-*", "src/report-1/x.js"],
+    ["src/*.js", "src/chart.js/index.ts"],
+    ["src/*", "src/**/*.md"],
+    ["src/a?", "src/ab/c"],
+  ]);
+  // "*.md" names files: only a path that writes out a folder of that name can be under it.
+  assertApart([
+    ["src/*", "lib/a/b.js"],
+    ["src/*.js", "src/a/b.js"],
+    ["src/**/*.ts", "src/**/*.md"],
+    ["**/*.ts", "**/*.md"],
+    ["docs/*.md", "docs/a/x.md"],
+    ["src/*.js", "src/*/x.ts"],
+    ["test/*.test.mjs", "test/fixtures/**"],
+  ]);
+});
+
+test("trailing dots and spaces of a name are one file on Windows", () => {
+  assertOverlap([
+    ["src/a.js", "src/a.js."],
+    ["src/a.js", "src/a.js "],
+    ["src/a.js", "src /a.js"],
+    ["src/a.js", "src./a.js. ."],
+    ["src/a/b", "src/a./b"],
+  ]);
+  assertApart([["src/.env", "src/env"], ["src/a.b.js", "src/a.js"], ["my docs/a b.md", "my docs/ab.md"], [".github/x.yml", "github/x.yml"]]);
+  for (const bad of ["src/.../a.js", "src/.. /a.js", "a/ /b"]) rejects(broken({ writes: [bad] }), /piece P1: writes/, /only dots and spaces/);
+});
+
+test("an extended glob is a wildcard", () => {
+  assertOverlap([
+    ["src/@(a|b).js", "src/a.js"],
+    ["src/+(a).js", "src/aaa.js"],
+    ["src/?(x)a.js", "src/a.js"],
+    ["src/*(x)a.js", "src/a.js"],
+    ["src/!(a).js", "src/b.js"],
+    ["src/@(a|+(b)).js", "src/bb.js"],
+    ["src/@(a|{b,c}).js", "src/c.js"],
+    ["src/@(x/y|z).js", "src/x/y.js"],
+  ]);
+  assertApart([["src/@(a|b).js", "lib/a.js"], ["src/@(a|b).js", "src/a.md"], ["app/(shop)/page.tsx", "app/(admin)/page.tsx"], ["app/@modal/(.)photo/page.tsx", "app/photo/page.tsx"]]);
+});
+
 test("a slash-less glob reaches the top folder only, and a note says so", () => {
   const { errors, notes } = check(broken({ writes: ["*.md"] }));
   assert.deepEqual(errors, []);
@@ -293,6 +339,16 @@ test("branch: necessary for a writing piece, distinct, not the integration branc
   assert.deepEqual(check(broken({ writes: [], branch: undefined })).errors, []);
 });
 
+test("branch: no branch may be a folder of another, because git cannot hold both", () => {
+  rejects(broken({ branch: "claude/x/p1" }), /piece P1: branch/, /integration branch/, /cannot both exist/, /rename/);
+  rejects(broken({ branch: "Claude" }), /piece P1: branch/, /cannot both exist/);
+  const pair = (a, b) => plan([piece("P1", { branch: a }), piece("P2", { branch: b })]);
+  rejects(pair("claude/y", "claude/y/p2"), /piece P2: branch/, /piece P1/, /cannot both exist/, /rename/);
+  rejects(pair("claude/y/p2", "claude/Y"), /piece P2: branch/, /piece P1/, /cannot both exist/);
+  assert.deepEqual(check(pair("claude/x-a/one", "claude/x-a-two")).errors, []);
+  assert.deepEqual(check(pair("claude/y/p1", "claude/y/p2")).errors, []);
+});
+
 test("output: without a repository each writing piece has its own folder", () => {
   const noRepo = (a, b) => plan([piece("P1", { branch: undefined, output: a }), piece("P2", { branch: undefined, output: b })], { repository: false, integration_branch: undefined });
   assert.deepEqual(check(noRepo("out/a", "out/b")).errors, []);
@@ -324,6 +380,36 @@ test("outward and approval", () => {
   rejects(broken({ outward: "push" }), /piece P1: outward/);
   rejects(broken({ approval: 1 }), /piece P1: approval/);
   assert.deepEqual(check(broken({ outward: ["push"], approval: "the operator says yes in chat" })).errors, []);
+});
+
+test("without a repository no piece writes into the output folder of a piece that can run beside it", () => {
+  const two = (first, second = {}) => plan([piece("P1", { branch: undefined, output: "out/a", ...first }), piece("P2", { branch: undefined, output: "out/b", ...second })], { repository: false, integration_branch: null });
+  rejects(two({ writes: ["out/b/steal.txt"] }), /piece P1: writes/, /output folder/, /piece P2/);
+  rejects(two({}, { writes: ["out/A./x.md"] }), /piece P2: writes/, /piece P1/);
+  rejects(two({ writes: ["out/**"] }), /piece P1: writes/, /piece P2/);
+  assert.deepEqual(check(two({ writes: ["out/a/x.txt"] }, { writes: ["out/b/x.txt"] })).errors, []);
+  assert.deepEqual(check(two({ writes: ["notes.txt"] }, { writes: ["src/**"] })).errors, []);
+  assert.deepEqual(check(two({ writes: ["out/b/report.md"], needs: ["P2"] })).errors, []);
+  assert.deepEqual(check(two({ writes: ["out/b/report.md"] }, { state: "done" })).errors, []);
+  // In a repository the output key names no folder that another piece could reach into.
+  assert.deepEqual(check(plan([piece("P1", { writes: ["out/b/x"], output: "out/a" }), piece("P2", { output: "out/b" })])).errors, []);
+});
+
+test("an approval that approves nothing is no approval", () => {
+  for (const approval of ["none", "No", "N/A", "-", "TBD", " none. ", undefined]) rejects(broken({ outward: ["push"], approval }), /piece P1: approval/, /outward/);
+  for (const approval of ["no push before the operator says yes", "none of the steps runs until the operator says yes"]) {
+    assert.deepEqual(check(broken({ outward: ["push"], approval })).errors, []);
+  }
+  assert.deepEqual(check(broken({ approval: "none" })).errors, []);
+});
+
+test("a piece that has left todo has each of its needs done", () => {
+  const after = (state, first = "todo") => plan([piece("P1", { state: first }), piece("P2", { needs: ["P1"], state })]);
+  for (const state of ["running", "done", "failed", "stopped"]) {
+    for (const first of ["todo", "running", "failed", "stopped"]) rejects(after(state, first), /piece P2: state/, /P1/, /not done/, /todo/);
+    assert.deepEqual(check(after(state, "done")).errors, [], state);
+  }
+  assert.deepEqual(check(after("todo", "failed")).errors, []);
 });
 
 test("state and restarts", () => {
