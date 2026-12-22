@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "task": "Example: add a CSV export to a report tool",
+  "created": "2026-12-22",
+  "repository": true,
+  "integration_branch": "claude/csv-export",
+  "panel": [
+    { "field": "file formats", "risk": "a value with a comma or a line break corrupts its row", "split": "the writer apart from the command that calls it", "proof": "a round trip of awkward values returns them unchanged" },
+    { "field": "command line design", "risk": "the new option changes what existing commands print", "split": "the option and its help text as one piece", "proof": "the existing command tests pass unchanged" },
+    { "field": "testing", "risk": "each part passes alone and the two disagree on the interface", "split": "one last piece that joins the parts", "proof": "an end-to-end run writes the expected file" }
+  ],
+  "requirements": [
+    { "id": "R1", "text": "Reports can be written as CSV files" },
+    { "id": "R2", "text": "The command has an option for it and says so in its help" }
+  ],
+  "pieces": [
+    {
+      "id": "P1",
+      "title": "CSV writer",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "covers": ["R1"],
+      "needs": [],
+      "writes": ["src/csv/**"],
+      "uses": [],
+      "oracle": "node --test src/csv/csv.test.mjs",
+      "savepoints": ["the failing test", "the oracle passes"],
+      "branch": "claude/csv-export-p1",
+      "turns": 30,
+      "outward": [],
+      "approval": null,
+      "reason": null,
+      "state": "todo",
+      "restarts": 0
+    },
+    {
+      "id": "P2",
+      "title": "Command option and help",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "covers": ["R2"],
+      "needs": [],
+      "writes": ["src/cli/**"],
+      "uses": [],
+      "oracle": "node --test src/cli/cli.test.mjs",
+      "savepoints": ["the failing test", "the oracle passes"],
+      "branch": "claude/csv-export-p2",
+      "turns": 25,
+      "outward": [],
+      "approval": null,
+      "reason": null,
+      "state": "todo",
+      "restarts": 0
+    },
+    {
+      "id": "P3",
+      "title": "Acceptance of the joined work",
+      "row": 4,
+      "class": "opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "covers": ["R1", "R2"],
+      "needs": ["P1", "P2"],
+      "writes": ["test/export.test.mjs"],
+      "uses": [],
+      "oracle": "node --test test/export.test.mjs",
+      "savepoints": ["the end-to-end test"],
+      "branch": "claude/csv-export-p3",
+      "turns": 15,
+      "outward": [],
+      "approval": null,
+      "reason": null,
+      "state": "todo",
+      "restarts": 0
+    }
+  ],
+  "reports": { "interval_minutes": 15, "timer": true }
+}
