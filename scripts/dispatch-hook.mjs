@@ -150,8 +150,15 @@ function inSkillFolder(file) {
   });
 }
 
+// A Worktree line counts only when it names a folder that exists and is not the
+// dispatcher's own: "your own" or a path still to be made proves nothing.
+function namesWorktree(text, cwd) {
+  const isFolder = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+  return valuesOf(text, "Worktree").some((p) => path.isAbsolute(p) && isFolder(p) && path.relative(resolved(cwd), resolved(p)) !== "");
+}
+
 // Why this start's model, effort and worktree differ from the piece: all at once.
-function callFaults(input, piece, repository) {
+function callFaults(input, piece, repository, cwd) {
   const { model, effort, subagent_type: type, context, isolation, use_worktree: useWorktree, prompt } = input.tool_input ?? {};
   const session = START_SESSION.test(input.tool_name);
   // A fork ignores `model` and carries the dispatcher's whole context.
@@ -172,9 +179,9 @@ function callFaults(input, piece, repository) {
   if (!efforts.length) faults.push(`piece ${piece.id} runs at effort ${piece.effort} and the start states no effort. Set effort: "${piece.effort}" in the call, or add this line to the prompt: Effort: ${piece.effort}`);
   else if (other !== undefined) faults.push(`piece ${piece.id} runs at effort ${piece.effort} and the start gives "${other.slice(0, 40)}". Set effort: "${piece.effort}" in the call and in each "Effort:" line`);
   const ownWorktree = session ? useWorktree !== false : isolation === "worktree";
-  if (repository && piece.writes.length && !ownWorktree && !valuesOf(text, "Worktree").length) {
+  if (repository && piece.writes.length && !ownWorktree && !namesWorktree(text, cwd)) {
     const add = session ? "Set use_worktree: true (or leave it out)" : 'Set isolation: "worktree" in the call';
-    faults.push(`piece ${piece.id} writes in a repository and this start gives it no worktree of its own; two writers in one checkout share one HEAD. ${add}, or add this line to the prompt: Worktree: <path of the piece's own worktree>`);
+    faults.push(`piece ${piece.id} writes in a repository and this start gives it no worktree of its own; two writers in one checkout share one HEAD. ${add}, or add this line to the prompt: Worktree: <absolute path of a worktree that exists and is not this checkout>`);
   }
   return faults;
 }
@@ -215,7 +222,7 @@ function judgeLine(input, checker, cwd) {
   const failed = piece.state === "failed" || piece.state === "stopped";
   const spent = piece.restarts >= OPERATOR_AT_RESTARTS || (failed && piece.restarts >= OPERATOR_AT_FAILED_RESTARTS);
   if (spent && !piece.approval?.trim()) return { fault: `piece ${id} has restarts ${piece.restarts} and state ${piece.state}: after the second failed restart the operator decides. Ask the operator, and write their answer in the piece's approval in the plan` };
-  const faults = callFaults(input, piece, plan.repository === true);
+  const faults = callFaults(input, piece, plan.repository === true, cwd);
   return faults.length ? { fault: faults.join(". ") } : { plan: file, id, restarts: piece.restarts };
 }
 

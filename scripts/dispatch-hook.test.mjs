@@ -533,11 +533,13 @@ test("a writing piece of a repository plan needs its own worktree, and the refus
   const reason = reasonOf(await s.agent(line(s.rel), NO_WORKTREE));
   assert.match(reason, /worktree/i);
   assert.match(reason, /isolation: "worktree"/);
-  assert.match(reason, /Worktree: <path/);
-  for (const bad of ["Worktree:", "Worktree:   ", "no Worktree: here"]) {
+  assert.match(reason, /Worktree: <absolute path/);
+  const own = temp("hook-worktree");
+  // Words, a relative path, a folder that is not there and the dispatcher's own checkout prove no worktree.
+  for (const bad of ["Worktree:", "Worktree:   ", `no Worktree: ${own}`, "Worktree: your own", "Worktree: ../wt-p2", `Worktree: ${path.join(own, "absent")}`, `Worktree: ${s.cwd}`]) {
     reasonOf(await s.agent(`${line(s.rel)}\n${bad}`, NO_WORKTREE));
   }
-  assert.equal(await s.agent(`${line(s.rel)}\nWorktree: ../wt-p2`, NO_WORKTREE), null);
+  assert.equal(await s.agent(`${line(s.rel)}\nWorktree: ${own}`, NO_WORKTREE), null);
   s.forget();
   assert.equal(await s.agent(line(s.rel)), null, "isolation on the call is enough");
   s.forget();
@@ -550,13 +552,13 @@ test("start_session gets a worktree unless use_worktree is false", async () => {
   const call = (input, prompt = line(s.rel)) => s.call(tool, { title: "t", initiation: "user_asked", model: SONNET, effort: "medium", prompt, ...input });
   const reason = reasonOf(await call({ use_worktree: false }));
   assert.match(reason, /use_worktree/);
-  assert.match(reason, /Worktree: <path/);
+  assert.match(reason, /Worktree: <absolute path/);
   for (const input of [{}, { use_worktree: true }]) {
     s.forget();
     assert.equal(await call(input), null, JSON.stringify(input));
   }
   s.forget();
-  assert.equal(await call({ use_worktree: false }, `${line(s.rel)}\nWorktree: D:/wt/p2`), null);
+  assert.equal(await call({ use_worktree: false }, `${line(s.rel)}\nWorktree: ${temp("hook-worktree")}`), null);
 });
 
 test("a piece that writes nothing, a plan outside a repository and a workflow need no worktree", async () => {

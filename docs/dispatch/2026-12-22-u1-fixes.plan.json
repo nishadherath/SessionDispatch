@@ -74,7 +74,7 @@
       "outward": [],
       "approval": null,
       "reason": "the hook acts in every project on this computer, so a missed case is expensive",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {

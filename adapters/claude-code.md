@@ -35,17 +35,18 @@ effort change, after a compaction, or before delegating, run the
 
 ## The hook (optional, Claude Code only)
 
-A rule in a text can be missed. This hook makes one rule strict: after the skill is called in a
-session, a sub-agent or a session starts only when its prompt names a piece of a plan that
-`scripts/plan-check.mjs` accepts (`Dispatch: <path of the plan> piece <id>`).
+A rule in a text can be missed. This hook makes one rule strict: after the skill is called or typed
+in a session, a sub-agent or a session starts only when its prompt names a piece of a plan that
+`scripts/plan-check.mjs` accepts (`Dispatch: <path of the plan> piece <id>`). The start must give
+the piece's model and effort, give a piece that writes in a repository its own worktree, and be the
+only start of that piece at its `restarts`.
 
 - Install: `node scripts/install.mjs --hook claude`. It merges its entries into
-  `~/.claude/settings.json`, after a dated backup beside it. Remove: `--unhook claude`. State:
+  `~/.claude/settings.json`, after a dated backup beside it (one for each day). Remove: `--unhook claude`. State:
   `--check`.
 - It acts only in a session that called the skill. Agents that only read (`Explore`, `Plan` and the
-  like) and a piece's own helpers always pass.
+  like) and a piece's own helpers always pass. A workflow called by name passes with a message.
 - A fault in the hook itself lets the call pass, with a warning.
-- In a repository it also refuses a writing piece that has no worktree of its own.
 - To end it for the session, the operator types `/session-dispatch off`. The model cannot do this.
   To switch it off for each session, set `SESSION_DISPATCH_HOOK=off` in the environment of Claude
   Code.

@@ -32,7 +32,8 @@ these lines.
 ```
 Dispatch: <path of the plan> piece <id>
 Effort: <the plan's level>
-Worktree: <absolute path, or "your own: check that `git rev-parse --show-toplevel` is not <the dispatcher's checkout>">. Work only there.
+Worktree: <absolute path of the worktree you made; leave this line out when the harness makes one>
+Work only in your own worktree: `git rev-parse --show-toplevel` must not give <the dispatcher's checkout>.
 Branch: first run `git switch -c <branch> <commit>`. You are its only writer.
 The dispatch decision for this piece is made. Do not run the session-dispatch
 skill unless your context passes 60 percent of the window.
