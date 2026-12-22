@@ -3,7 +3,8 @@
 // templates, the worked examples (headings, cost rows, and their Step A
 // figures recomputed from their own Inputs table by dispatch-core.mjs), the
 // skill's front matter, the model notes (models/), the adapters, the session-start hook, the operator
-// preferences and live status files, the evaluation's scenarios (each run
+// preferences and live status files, the dispatch plans (the template and each
+// docs/dispatch/*.plan.json, judged by plan-check.mjs), the evaluation's scenarios (each run
 // through the calculator, its printed figures compared with the scenario's
 // stated expectation), and the prose rules. Standard library only, Node 20
 // or later. Exit codes: 0 green; 2 the table is stale and nothing else is
@@ -17,6 +18,7 @@ import {
   FORMULAS, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, TTLS, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS, formulaHas, validateInputs, findModel, resolveModel,
   missingPrices, effectiveTtl, stepA, splitCost, breakEven, pieceCost, planCoord, coordCost, modelForClass, CLASS_RANK,
 } from "./dispatch-core.mjs";
+import { checkPlan, readPlan } from "./plan-check.mjs";
 import { localToday, newestTableFile, validDate, validateTable } from "./price-table.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -124,6 +126,23 @@ function checkTemplates() {
   const record = checkHeadings(tfile, RECORD_HEADINGS, "decision-record");
   for (const row of COST_ROWS) if (!record.includes(`| ${row} |`)) fail(tfile, `missing cost-of-deciding row "${row}"`);
   for (const row of INPUT_ROWS) if (!record.includes(`| ${row} |`)) fail(tfile, `missing inputs row "${row}"`);
+}
+
+// The dispatch plans, by the rules of scripts/plan-check.mjs against the table in force. A missing
+// or unreadable table is checkPricing's finding, so there is nothing to judge a plan against.
+function checkPlans() {
+  const tableFile = newestTableFile(path.join(ROOT, "pricing"));
+  let table;
+  try { table = JSON.parse(fs.readFileSync(tableFile, "utf8")); } catch { return; }
+  const template = path.join(ROOT, "templates", "dispatch-plan.json");
+  const dir = path.join(ROOT, "docs", "dispatch");
+  const plans = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith(".plan.json")).sort() : [];
+  for (const file of [template, ...plans.map((n) => path.join(dir, n))]) {
+    filesChecked += 1;
+    try {
+      for (const e of checkPlan(readPlan(file), { table, today: todayIso() }).errors) fail(file, e);
+    } catch (e) { fail(file, e.message); }
+  }
 }
 
 function checkExamples() {
@@ -675,7 +694,7 @@ function checkChangelog() {
   if (fs.existsSync(agents) && !read(agents).includes("CHANGELOG.md")) fail(agents, "does not name CHANGELOG.md (non-negotiable 8); the changelog moved there by decision D22");
 }
 
-for (const step of [checkPricing, checkTemplates, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkEvalReadme, checkProse, checkChangelog]) {
+for (const step of [checkPricing, checkTemplates, checkPlans, checkExamples, checkSkill, checkModels, checkAdapters, checkVersion, checkHook, checkPreferences, checkEval, checkEvalReadme, checkProse, checkChangelog]) {
   try { await step(); } catch (e) { fail(step.name, `threw ${e.message}`); }
 }
 

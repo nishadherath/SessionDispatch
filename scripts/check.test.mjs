@@ -76,6 +76,32 @@ test("a drifted ledger header or a missing Measured column exits 1 and names the
   });
 });
 
+test("a dispatch plan with a fault exits 1 and names the file; a finished plan may name a retired model", () => {
+  withTree("gate-plan", (tree) => {
+    const template = path.join(tree, "templates", "dispatch-plan.json");
+    const record = JSON.parse(fs.readFileSync(template, "utf8"));
+    for (const p of record.pieces) Object.assign(p, { state: "done", model: "claude-retired-0" });
+    const dir = path.join(tree, "docs", "dispatch");
+    fs.writeFileSync(path.join(dir, "2026-01-01-record.plan.json"), JSON.stringify(record));
+    const green = runGate(tree, FIXED_DAY);
+    assert.doesNotMatch(green.stdout, /\.plan\.json|dispatch-plan\.json/);
+
+    record.pieces[0].state = "todo";
+    record.pieces[1].state = "todo";
+    record.pieces[2].state = "todo";
+    fs.writeFileSync(path.join(dir, "2026-01-02-open.plan.json"), JSON.stringify(record));
+    fs.writeFileSync(path.join(dir, "2026-01-03-torn.plan.json"), "{");
+    fs.writeFileSync(template, fs.readFileSync(template, "utf8").replace('"needs": []', '"needs": ["P1"]'));
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /2026-01-02-open\.plan\.json: piece P1: model/);
+    assert.match(r.stdout, /2026-01-03-torn\.plan\.json: .*not valid JSON/);
+    assert.match(r.stdout, /dispatch-plan\.json: piece P1: needs/);
+    fs.rmSync(template);
+    assert.match(runGate(tree, FIXED_DAY).stdout, /dispatch-plan\.json: cannot read the plan/);
+  });
+});
+
 test("a banned word in a Markdown file exits 1", () => {
   withTree("gate-banned", (tree) => {
     fs.writeFileSync(path.join(tree, "docs", "fixture-note.md"), "# Note\n\nA robust claim.\n");
