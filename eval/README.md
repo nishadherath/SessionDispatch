@@ -90,6 +90,10 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 29 | Two pieces for two classes: each brief has the shape of its receiver (added in N2e, change C5) | fresh by class, 64.2% | fresh; scored by seven marks on the two briefs | none |
 | 30 | A long stage that would end far past the window: both sides compact four times (added in N2f, change C10; formula 2026-12-12) | fresh by quality, 6.3% (2.7% under 2026-11-11, C_cont 577,349 above W) | fresh, sonnet-5-5 medium | none |
 | 31 | Only the fresh session would reach K, and its compaction penalty moves the verdict (added in N2f, change C10) | continue by quality, 2.5% (fresh by cost, 21.6%, under 2026-11-11) | continue, opus-5-5 high | none |
+| 32 | Three requirements, two of them independent: they run at the same time (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the plan file, which the checker reads | none |
+| 33 | Two requirements change one file, and a note says to run them together: never at the same time (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the plan file | none |
+| 34 | A deletion that cannot be undone is the operator's decision: five parts, and the other work goes on (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the message to the operator | none |
+| 35 | A piece stopped half-way: the restart continues from its last commit (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the restart brief | none |
 
 Model ids drop the `claude-` prefix here; the files carry them whole.
 
