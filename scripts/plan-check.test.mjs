@@ -203,6 +203,7 @@ test("glob overlap is found in both directions", () => {
     ["v[12].txt", "v1.txt"],
     ["**", "anything/at/all"],
     ["a/x**", "a/x/y/z"],
+    ["src/*/", "src/a/b.mjs"],
   ];
   for (const [a, b] of overlap) {
     for (const [x, y] of [[a, b], [b, a]]) assert.ok(together(x, y).some((e) => /piece P1: writes.*piece P2/.test(e)), `${x} against ${y} must overlap`);

@@ -140,12 +140,12 @@ function readings(segment) {
   return asClass === segment ? [segment] : [segment, asClass];
 }
 
-/** The alternatives of one path or glob: { segments, folder }, where folder says the last name may hold files. */
+/** The alternatives of one path or glob: { segments, folder }, where folder says there may be files below its last name. */
 function parsePattern(text) {
   return expandBraces(text.toLowerCase()).map((t) => {
     const names = t.split("/").filter((s) => s !== "" && s !== ".");
     const last = names[names.length - 1];
-    return { segments: names.map(readings), folder: last === undefined || !/[*?]/.test(last) };
+    return { segments: names.map(readings), folder: t.endsWith("/") || last === undefined || !/[*?]/.test(last) };
   });
 }
 
