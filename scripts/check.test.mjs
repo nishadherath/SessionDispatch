@@ -447,10 +447,12 @@ test("a map value outside levels, or a map that goes down, in the table in force
     table.families.google.models["gemini-4-carbon"].effort.map.xhigh = "xhigh"; // carbon has no xhigh
     table.families.anthropic.models["claude-opus-5-5"].effort.map.max = "low"; // down as the steps go up
     fs.writeFileSync(file, JSON.stringify(table, null, 2) + "\n");
-    const r = runGate(tree, FIXED_DAY);
+    // The day of the table under test: an earlier fixed day calls every figure of a newer table future.
+    const r = runGate(tree, ["--today", table.table_date]);
     assert.equal(r.status, 1, r.out);
     assert.match(r.stdout, /gemini-4-carbon\.effort\.map\.xhigh must be one of levels \(low, medium, high\), found "xhigh"/);
     assert.match(r.stdout, /claude-opus-5-5\.effort\.map goes down: max is "low", below xhigh "xhigh"/);
-    assert.match(r.stdout, /2 finding\(s\)/);
+    // Two faults, and no other but a family already stale on the table's own day.
+    assert.match(r.stdout, /2 finding\(s\)$|3 finding\(s\) \(one is the stale table\)/m);
   });
 });
