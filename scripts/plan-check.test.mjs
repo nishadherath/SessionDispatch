@@ -222,6 +222,39 @@ test("glob overlap is found in both directions", () => {
   }
 });
 
+function assertOverlap(pairs) {
+  for (const [a, b] of pairs) {
+    for (const [x, y] of [[a, b], [b, a]]) assert.ok(together(x, y).some((e) => /piece P1: writes.*piece P2/.test(e)), `${x} against ${y} must overlap`);
+  }
+}
+function assertApart(pairs) {
+  for (const [a, b] of pairs) {
+    for (const [x, y] of [[a, b], [b, a]]) assert.deepEqual(together(x, y), [], `${x} against ${y} must not overlap`);
+  }
+}
+
+test("two route names with brackets are two files; a class of characters still is a glob", () => {
+  assertApart([
+    ["app/[id]/page.tsx", "app/[slug]/page.tsx"],
+    ["app/[userId]/page.tsx", "app/[postId]/page.tsx"],
+    ["app/[id]/page.tsx", "app/x/page.tsx"],
+    ["app/[...slug]/page.tsx", "app/[[...slug]]/page.tsx"],
+    ["app/[user-id].ts", "app/[post-id].ts"],
+    ["src/[ab].js", "src/c.js"],
+  ]);
+  assertOverlap([
+    ["src/[ab].js", "src/a.js"],
+    ["src/[ab].js", "src/[bc].js"],
+    ["src/[12].js", "src/[23].js"],
+    ["src/[a-c].js", "src/b.js"],
+    ["src/[!a].js", "src/b.js"],
+    ["src/[a-c].js", "src/[id].js"],
+    ["app/[id]/page.tsx", "app/i/page.tsx"],
+    ["app/[id]/page.tsx", "app/*/page.tsx"],
+    ["app/[id]/page.tsx", "app/[ID]/page.tsx"],
+  ]);
+});
+
 test("a slash-less glob reaches the top folder only, and a note says so", () => {
   const { errors, notes } = check(broken({ writes: ["*.md"] }));
   assert.deepEqual(errors, []);
@@ -266,6 +299,24 @@ test("output: without a repository each writing piece has its own folder", () =>
   rejects(noRepo(undefined, "out/b"), /piece P1: output/);
   rejects(noRepo("out/a", "out/A/"), /piece P2: output/, /P1/);
   rejects(noRepo("out", "out/b"), /piece P2: output/, /P1/);
+});
+
+test("output: without a repository a piece that writes nothing may give null", () => {
+  const reader = (output) => plan([piece("P1", { branch: undefined, output: "out/a" }), piece("P2", { branch: undefined, writes: [], output })], { repository: false, integration_branch: null });
+  assert.deepEqual(check(reader(null)).errors, []);
+  assert.deepEqual(check(reader(undefined)).errors, []);
+  rejects(reader(""), /piece P2: output/, /null/);
+  rejects(reader(3), /piece P2: output/);
+});
+
+test("a done piece runs beside nothing, so a later piece may correct its files without needing it", () => {
+  const fix = (first, second = {}) => plan([piece("P1", { writes: ["src/a/**"], uses: ["port 1"], ...first }), piece("P2", { writes: ["src/a/x.js"], uses: ["port 1"], ...second })]);
+  assert.deepEqual(check(fix({ state: "done" })).errors, []);
+  assert.deepEqual(check(fix({}, { state: "done" })).errors, []);
+  rejects(fix({ state: "running" }), /piece P1: writes/, /piece P2/);
+  rejects(fix({ state: "done" }, { branch: "claude/x-P1" }), /piece P2: branch/, /same/);
+  const noRepo = plan([piece("P1", { branch: undefined, output: "out/a", state: "done" }), piece("P2", { branch: undefined, output: "out/a" })], { repository: false, integration_branch: null });
+  rejects(noRepo, /piece P2: output/, /P1/);
 });
 
 test("outward and approval", () => {

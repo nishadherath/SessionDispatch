@@ -133,11 +133,29 @@ function expandBraces(text) {
   return done;
 }
 
-/** A segment as the readings it may have: "[id]" is a literal name to some tools and one character to others. */
-function readings(segment) {
-  if (segment === "**" || segment.includes("**")) return "**";
-  const asClass = segment.replace(/\[[^\]]+\]/g, "?");
-  return asClass === segment ? [segment] : [segment, asClass];
+// A segment is read as tokens: "*", "?", or the characters that may stand in one place.
+
+const BRACKETS = /\[([^\]]+)\]/;
+const WILDCARD = /[*?]/;
+
+const hasRange = (body) => [...body].some((c, i, all) => c === "-" && i > 0 && i < all.length - 1 && all[i - 1] <= all[i + 1]);
+
+/** Whether a bracket group is one that only a glob writes: a negation, digits, or characters listed in rising order. */
+const globOnly = (body) => /^[!^]|^\d+$/.test(body) || hasRange(body) || [...body].every((c, i, all) => i === 0 || all[i - 1] < c);
+
+/**
+ * "**", or one segment with the readings it may have. "[id]" is a literal name to web frameworks and
+ * a class of characters to a glob, so it has both; routeName marks a segment no glob would write.
+ */
+function readSegment(text) {
+  if (text.includes("**")) return "**";
+  const parts = text.split(BRACKETS), bodies = parts.filter((_, n) => n % 2 === 1);
+  const readings = [[...text]];
+  if (bodies.length) {
+    // A range or a negation is read as any character: too wide, never too narrow.
+    readings.push(parts.flatMap((part, n) => (n % 2 === 0 ? [...part] : [/^[!^]/.test(part) || hasRange(part) ? "?" : part])));
+  }
+  return { text, readings, plain: !bodies.length && !WILDCARD.test(text), routeName: bodies.length > 0 && !WILDCARD.test(text) && !bodies.some(globOnly) };
 }
 
 /** The alternatives of one path or glob: { segments, folder }, where folder says there may be files below its last name. */
@@ -145,13 +163,14 @@ function parsePattern(text) {
   return expandBraces(text.toLowerCase()).map((t) => {
     const names = t.split("/").filter((s) => s !== "" && s !== ".");
     const last = names[names.length - 1];
-    return { segments: names.map(readings), folder: t.endsWith("/") || last === undefined || !/[*?]/.test(last) };
+    return { segments: names.map(readSegment), folder: t.endsWith("/") || last === undefined || !/[*?]/.test(last) };
   });
 }
 
-/** Whether one name can match both segment patterns. */
-function segmentsMeet(a, b) {
-  if (!/[*?]/.test(a) && !/[*?]/.test(b)) return a === b;
+const tokensMeet = (s, t) => s === "?" || t === "?" || [...s].some((c) => t.includes(c));
+
+/** Whether one name can match both token lists. */
+function tokensOverlap(a, b) {
   const seen = new Set(), stack = [[0, 0]];
   while (stack.length) {
     const [i, j] = stack.pop();
@@ -161,9 +180,15 @@ function segmentsMeet(a, b) {
     if (i === a.length && j === b.length) return true;
     if (a[i] === "*") { stack.push([i + 1, j]); if (j < b.length) stack.push([i, j + 1]); }
     if (b[j] === "*") { stack.push([i, j + 1]); if (i < a.length) stack.push([i + 1, j]); }
-    if (i < a.length && j < b.length && a[i] !== "*" && b[j] !== "*" && (a[i] === b[j] || a[i] === "?" || b[j] === "?")) stack.push([i + 1, j + 1]);
+    if (i < a.length && j < b.length && a[i] !== "*" && b[j] !== "*" && tokensMeet(a[i], b[j])) stack.push([i + 1, j + 1]);
   }
   return false;
+}
+
+/** Whether one name can match both segments. Two plain names, or two route names, are compared as written. */
+function segmentsMeet(a, b) {
+  if ((a.plain && b.plain) || (a.routeName && b.routeName)) return a.text === b.text;
+  return a.readings.some((x) => b.readings.some((y) => tokensOverlap(x, y)));
 }
 
 /** Whether one file can be under both patterns. */
@@ -180,7 +205,7 @@ function pathsMeet(x, y) {
     if (a[i] === "**" || b[j] === "**") continue;
     if (i === a.length) { if (x.folder) return true; }
     else if (j === b.length) { if (y.folder) return true; }
-    else if (a[i].some((s) => b[j].some((t) => segmentsMeet(s, t)))) stack.push([i + 1, j + 1]);
+    else if (segmentsMeet(a[i], b[j])) stack.push([i + 1, j + 1]);
   }
   return false;
 }
@@ -366,7 +391,11 @@ function checkPlaces(plan, named, fail) {
       else if (branches.has(key)) fail(where, "branch", `${show(p.branch)} is the same as the branch of piece ${branches.get(key)}; give each piece its own`);
       else branches.set(key, p.id);
     } else if (plan.repository === false) {
-      if (!isText(p.output)) { if (writes || p.output !== undefined) fail(where, "output", "a piece that writes needs its own output folder"); continue; }
+      if (!isText(p.output)) {
+        if (writes) fail(where, "output", "a piece that writes needs its own output folder");
+        else if (p.output !== undefined && p.output !== null) fail(where, "output", `must be a folder, or null for a piece that writes nothing, found ${show(p.output)}`);
+        continue;
+      }
       const folder = parsed(path.posix.normalize(p.output.replaceAll("\\", "/")));
       const other = outputs.find((o) => meet(o.folder, folder));
       if (other) fail(where, "output", `${show(p.output)} is, holds or is inside the output folder of piece ${other.id}; give each piece its own`);
@@ -375,19 +404,21 @@ function checkPlaces(plan, named, fail) {
   }
 }
 
-// Two pieces that can run at the same time may not write one path or hold one thing.
+// Two pieces that can run at the same time may not write one path or hold one thing. A done piece
+// runs beside nothing.
 function checkTogether(named, needs, fail) {
   const before = ancestors(needs);
   const sets = named.map(([p, where]) => ({
     id: p.id,
     where,
+    done: p.state === "done",
     writes: listOf(p.writes).filter((w) => !pathFault(w)).map(parsed),
     uses: listOf(p.uses).filter(isText).map(parsed),
   }));
   for (let i = 0; i < sets.length; i += 1) {
     for (let j = i + 1; j < sets.length; j += 1) {
       const a = sets[i], b = sets[j];
-      if (before.get(a.id)?.has(b.id) || before.get(b.id)?.has(a.id)) continue;
+      if (a.done || b.done || before.get(a.id)?.has(b.id) || before.get(b.id)?.has(a.id)) continue;
       for (const field of ["writes", "uses"]) {
         for (const x of a[field]) {
           const y = b[field].find((other) => meet(x, other));
