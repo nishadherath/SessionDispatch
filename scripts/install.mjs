@@ -19,9 +19,11 @@
 //   node scripts/install.mjs --unhook claude     remove it
 //
 // --hook merges this hook's two entries into ~/.claude/settings.json and
-// --unhook removes only those: each other entry keeps its value, a dated
-// backup is made beside the file, and a file that is not valid JSON is
-// refused. The entries run the installed copy, so install first.
+// --unhook removes only those: each other entry keeps its value, and a file
+// that is not valid JSON is refused. The first change of a day makes a dated
+// backup beside the file; a later change that day keeps it, because it holds
+// what the operator had. The entries run the installed copy, so install
+// first, and name node and the script as an argument, with no shell.
 //
 // --dry-run works for every mode and writes nothing. --check exits 1 when
 // any installed file is missing or differs from the repository; it also
@@ -161,9 +163,14 @@ function payloadFiles() {
 function writeAtomic(dest, data, mode) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, data);
-  if (mode !== undefined) fs.chmodSync(tmp, mode);
-  fs.renameSync(tmp, dest);
+  try {
+    fs.writeFileSync(tmp, data);
+    if (mode !== undefined) fs.chmodSync(tmp, mode);
+    fs.renameSync(tmp, dest);
+  } finally {
+    // After the rename there is nothing left; after a failure, no half file stays.
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 function copyPayload(target) {
@@ -253,10 +260,11 @@ const HOOK_SCRIPT = path.join(HARNESSES.claude.target, "scripts", "dispatch-hook
 // An entry is this hook's when it runs the script of an installed copy, wherever that copy was.
 const HOOK_TAIL = `${NAME}/scripts/dispatch-hook.mjs`;
 
-// The events and matchers of the hook. `onFailure: continue` keeps a hook that
-// cannot start from blocking a call, on a machine without Git Bash too.
+// The events and matchers of the hook. Exec form (`args`), so that no shell reads
+// the path: a "$" in the home folder's name stays itself. `onFailure: continue`
+// keeps a hook that cannot start from blocking a call.
 function hookGroups() {
-  const handler = () => ({ type: "command", command: `node "${HOOK_SCRIPT}"`, timeout: 30, onFailure: "continue" });
+  const handler = () => ({ type: "command", command: "node", args: [HOOK_SCRIPT], timeout: 30, onFailure: "continue" });
   return {
     UserPromptExpansion: { matcher: NAME, hooks: [handler()] },
     PreToolUse: { matcher: "^(Skill|Agent|Task|Workflow)$|(^|__)start_session$", hooks: [handler()] },
@@ -264,7 +272,11 @@ function hookGroups() {
 }
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const isOurs = (h) => [h?.command, ...(Array.isArray(h?.args) ? h.args : [])].some((s) => typeof s === "string" && s.split("\\").join("/").includes(HOOK_TAIL));
+const namesHook = (s) => typeof s === "string" && s.split("\\").join("/").includes(HOOK_TAIL);
+// Both forms are this hook's: exec form, and the one command string an older version wrote.
+const isOurs = (h) => [h?.command, ...(Array.isArray(h?.args) ? h.args : [])].some(namesHook);
+// The script a handler of this hook runs: an argument, or the quoted path in the command string.
+const scriptOf = (h) => [...(Array.isArray(h.args) ? h.args : []), h.command?.match(/"([^"]+)"/)?.[1]].find(namesHook);
 
 // The settings file, or why it must be left alone. An absent file is empty settings.
 function readSettings() {
@@ -322,12 +334,12 @@ function withHook(settings) {
   return { ...base, hooks };
 }
 
-// A copy of the file beside it, named for the day; an older backup is never replaced.
+// A copy of the file beside it, named for the day. A backup of the same day is
+// never replaced: the first one holds what the operator had.
 function backupSettings() {
-  for (let n = 1; ; n += 1) {
-    const dest = `${SETTINGS}.bak-${dateIso()}${n > 1 ? `-${n}` : ""}`;
-    try { fs.copyFileSync(SETTINGS, dest, fs.constants.COPYFILE_EXCL); return dest; } catch (e) { if (e.code !== "EEXIST") throw e; }
-  }
+  const dest = `${SETTINGS}.bak-${dateIso()}`;
+  try { fs.copyFileSync(SETTINGS, dest, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== "EEXIST") throw e; }
+  return dest;
 }
 
 // The new settings in the old file's indent, line ends and byte order mark.
@@ -357,9 +369,14 @@ function runHook() {
     console.log("install: dry run, nothing written");
     return;
   }
-  const backup = text === null ? null : backupSettings();
-  writeSettings(text, next);
-  console.log(`install: hook ${adding ? "installed in" : "removed from"} ${SETTINGS}${backup ? ` (the file as it was: ${backup})` : ""}`);
+  let backup = null;
+  try {
+    if (text !== null) backup = backupSettings();
+    writeSettings(text, next);
+  } catch (e) {
+    die(`cannot write ${SETTINGS} (${e.message}); nothing changed in it`);
+  }
+  console.log(`install: hook ${adding ? "installed in" : "removed from"} ${SETTINGS}${backup ? ` (the file before today's first change: ${backup})` : ""}`);
 }
 
 // The line --check prints. Information only: it never changes the exit code.
@@ -368,7 +385,7 @@ function hookState() {
   if (fault) return `unknown, ${SETTINGS} ${fault}`;
   const mine = ourHandlers(settings);
   if (mine.length === 0) return "not installed (node scripts/install.mjs --hook claude adds it)";
-  const missing = mine.map((m) => m.handler.command?.match(/"([^"]+)"/)?.[1]).find((p) => p && !fs.existsSync(p));
+  const missing = mine.map((m) => scriptOf(m.handler)).find((p) => p && !fs.existsSync(p));
   if (missing) return `installed with a path that does not exist: ${missing}; run node scripts/install.mjs, then --hook claude`;
   if (hooked(settings)) return `installed in ${SETTINGS}`;
   const events = new Set(mine.map((m) => m.event));
