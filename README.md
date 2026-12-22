@@ -58,10 +58,10 @@ the quality of its work, with a plan of ten stages (Q1 to Q10), are in
 | `CHANGELOG.md` | One dated line for each user-visible change, newest first. |
 | `adapters/` | One file per harness: where the skill goes, how it loads, the pointer block to paste. Claude Code, Codex, Cline, OpenCode, Gemini CLI and Antigravity, Z-Code, Kimi Code, DeepSeek, generic. |
 | `pricing/` | Dated price tables, `YYYY-MM-DD.json`. The newest is in force; stale or null means refuse, never guess. |
-| `templates/` | `decision-record.md` (the section pasted into a handoff) and `handoff.md`. |
+| `templates/` | `decision-record.md` (the section pasted into a handoff), `handoff.md`, `dispatch-plan.json` (the plan file of a dispatched stage) and `dispatch-run.md` (how to run it). |
 | `examples/` | Filled records. The first is the fork_graft decision of 2026-10-27 that this skill generalises. |
 | `models/` | One model note per model that needs one, `<model id>.md`, read on demand by step 1.4.6. The gate checks its shape. Today: `claude-fable-5-2.md`. |
-| `scripts/` | `check.mjs` (the gate), `install.mjs` (installs the skill, checks installed copies, seeds a new project), `pricing-new.mjs` (starts a refresh), `dispatch.mjs` (the step 2 and 3.3 calculator) with `dispatch-core.mjs` (its arithmetic, shared with the gate), `*.test.mjs` with `fixtures/` (tests for the three). |
+| `scripts/` | `check.mjs` (the gate), `install.mjs` (installs the skill, checks installed copies, seeds a new project), `pricing-new.mjs` (starts a refresh), `dispatch.mjs` (the step 2 and 3.3 calculator), `plan-check.mjs` (refuses a plan with a fault), `dispatch-hook.mjs` (the optional Claude Code hook) with `dispatch-core.mjs` (its arithmetic, shared with the gate), `*.test.mjs` with `fixtures/` (tests for the three). |
 | `eval/` | The skill's evaluation: 25 scenarios the calculator scores, each with the brief a subject sees and the expected verdict and guardrails; the rubric; the subject prompt. See `eval/README.md`. |
 | `docs/` | `operator-protocol.md` (the operator's standing instructions), `handoffs/`, `status.md` (the live status), `operator-preferences.json` (the two questions asked once), the dated assessments and `optimisation-2026-12-19.md` (skills and settings that cut cost, and their plan). |
 | `.github/workflows/` | `ci.yml` (the gate and the tests on Windows, Linux and macOS for each push and pull request) and `price-table.yml` (the weekly alarm for a stale price table). No secret, no model. |
@@ -141,6 +141,18 @@ trigger in the skill's step 0 fires. The output is a filled
 `templates/decision-record.md` pasted into the stage's handoff under
 "Session dispatch decision", with the six-row cost-of-deciding table at
 the end.
+
+### The standing orders
+
+Each run of the skill applies three orders of the operator
+(`docs/operator-protocol.md` section 1.6): the best result for the lowest
+cost, the fastest finish with nothing lost, and an operator who is kept
+informed. A stage with delegated pieces has a plan file, and
+`node scripts/plan-check.mjs <plan>` refuses a plan that forgets a
+requirement, lets two pieces write one file at the same time, or has a
+circular dependency. In Claude Code an optional hook makes the check
+strict: `node scripts/install.mjs --hook claude`. The design is
+`docs/design-2026-12-22-standing-orders.md`.
 
 ## Price tables
 

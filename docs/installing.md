@@ -48,6 +48,21 @@ To install in one project only, run this command:
 node scripts/install.mjs --project D:/path/to/repo
 ```
 
+### The hook (optional)
+
+The hook refuses to start a sub-agent or a session that no valid plan
+names, in a session that called the skill. `adapters/claude-code.md`
+explains what it does and does not do.
+
+```bash
+node scripts/install.mjs --hook claude --dry-run
+node scripts/install.mjs --hook claude
+node scripts/install.mjs --unhook claude
+```
+
+It changes `~/.claude/settings.json`, and makes a dated copy of that file
+beside it first. Start a new session to load it.
+
 ## Install for other harnesses
 
 Name the harnesses in a comma-separated list:

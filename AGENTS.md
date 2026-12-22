@@ -145,4 +145,5 @@ node scripts/check.mjs                 # the gate: table, templates, examples, a
 node scripts/install.mjs               # user-level install for Claude Code
 node scripts/install.mjs --harness all --dry-run
 node scripts/pricing-new.mjs           # start a price refresh (today's file, figures unchanged)
+node scripts/plan-check.mjs <plan>     # is a dispatch plan safe to start; --ready, --progress
 ```
