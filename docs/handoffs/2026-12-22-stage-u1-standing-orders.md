@@ -38,12 +38,12 @@ Rough estimates from the calculator's figures for pieces of 30 to 60 turns; low 
 
 | Piece | Projected USD | T projected | Calls measured | Measured USD | Source |
 |---|---|---|---|---|---|
-| U1a prices, Sonnet medium | 1 | 30 | pending | pending | sub-agent |
-| T1a, Opus high | 7.87 | 30 | pending | pending | sub-agent |
-| T1b, Opus high | 7.87 | 30 | pending | pending | sub-agent |
-| U1b checker, Sonnet high | 3 | 45 | pending | pending | sub-agent |
+| U1a prices, Sonnet medium | 1 | 30 | 22 | 0.70 | sub-agent |
+| T1a, Opus high | 7.87 | 30 | 36 | 10.43 | sub-agent |
+| T1b, Opus high | 7.87 | 30 | 17 | 2.32 | sub-agent |
+| U1b checker, Sonnet high | 3 | 45 | 33 | 1.98 | sub-agent |
 | U1c text, this session, Opus | 8 | 60 | pending | pending | this session |
-| U1d hook, Sonnet high | 2 | 35 | pending | pending | sub-agent |
+| U1d hook, Sonnet high | 2 | 35 | 26 | 1.55 | sub-agent |
 | U1e 14 runs, Sonnet medium | 16 | n/a | pending | pending | `eval/run.mjs` |
 | U1f acceptance, Fable high | 5 | 25 | pending | pending | sub-agent |
 
