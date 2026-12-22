@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // The Claude Code hook of the session-dispatch skill. It reads one JSON
-// object from stdin and prints at most one JSON decision. A session is armed
-// by /session-dispatch or by a Skill call with this skill; in an armed
+// object from stdin and prints at most one JSON object. A session is armed by
+// /session-dispatch or by a Skill call with this skill, and only a typed
+// `/session-dispatch off` of the operator disarms it by hand. In an armed
 // session a start (Agent, Task, Workflow, start_session) passes only when it
-// names a piece of a plan that plan-check.mjs accepts. Every rule that reads
-// a plan belongs to plan-check.mjs. A fault inside the hook lets the call
-// pass with a warning. SESSION_DISPATCH_HOOK=off switches it off.
-// Standard library only, Node 20 or later. Installed by
-// `node scripts/install.mjs --hook claude`.
+// names a piece of a plan that plan-check.mjs accepts, as that plan states it,
+// once. Every rule that reads a plan's validity belongs to plan-check.mjs.
+// A fault inside the hook lets the call pass with a warning.
+// SESSION_DISPATCH_HOOK=off switches it off. Known limit: a start is recorded
+// before the tool runs, so a start that the harness then refuses needs
+// restarts + 1 in the plan. Standard library only, Node 20 or later.
+// Installed by `node scripts/install.mjs --hook claude`.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -17,30 +21,45 @@ const SKILL = "session-dispatch";
 const STATE_DIR = "session-dispatch-hook";
 const MAX_AGE_MS = 7 * 86_400_000;
 const SESSION_ID = /^[A-Za-z0-9_-]+$/;
-const READ_ONLY_AGENTS = new Set(["Explore", "Plan", "claude-code-guide", "web-fetch", "statusline-setup"]);
+const PIECE_ID = /^[A-Za-z0-9_-]+$/;
+const READ_ONLY_AGENTS = new Set(["Explore", "Plan", "claude-code-guide", "web-fetch", "statusline-setup", "claude-security:explore"]);
 const START_SESSION = /(^|__)start_session$/;
 const SHOWN_FAULTS = 5;
+const MAX_LINE_CHARS = 1000;
+/** A failed or stopped piece with this many restarts, or any piece with the second number, waits for the operator. */
+const OPERATOR_AT_FAILED_RESTARTS = 2;
+const OPERATOR_AT_RESTARTS = 3;
 const LINE_SHAPE = "Dispatch: <path of the plan> piece <id>";
-const CHECKER = path.join(path.dirname(fileURLToPath(import.meta.url)), "plan-check.mjs").split("\\").join("/");
-
-// The line, on its own, in a prompt. A workflow script may hold it in a comment.
-const dispatchLine = (lead) => new RegExp(`^[ \\t]*${lead}Dispatch:[ \\t]+(.+?)[ \\t]+piece[ \\t]+\`?([A-Za-z0-9_-]+)\`?[ \\t]*\\r?$`, "m");
-const PROMPT_LINE = dispatchLine("");
-const SCRIPT_LINE = dispatchLine("(?:(?://|/\\*|\\*)[ \\t]*)?");
-
 const slashes = (p) => p.split("\\").join("/");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** The folder of the skill this hook belongs to: the parent of scripts/. */
+const SKILL_DIR = path.dirname(HERE);
+const CHECKER = slashes(path.join(HERE, "plan-check.mjs"));
+const TEMPLATE = slashes(path.join(SKILL_DIR, "templates", "dispatch-plan.json"));
+
+// Node resolves links for the main module and two spellings can name one file,
+// so compare resolved paths.
+const resolved = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+
 const isThisSkill = (name) => typeof name === "string" && (name === SKILL || name.endsWith(`:${SKILL}`));
 const isWorkflow = (tool) => tool === "Workflow";
-const isStart = (tool) => tool === "Agent" || tool === "Task" || isWorkflow(tool) || START_SESSION.test(tool ?? "");
+const isAgent = (tool) => tool === "Agent" || tool === "Task";
+const isStart = (tool) => isAgent(tool) || isWorkflow(tool) || START_SESSION.test(tool ?? "");
 
 function classify(input) {
-  if (input.hook_event_name === "UserPromptExpansion") return isThisSkill(input.command_name) ? "arm" : "ignore";
+  if (input.hook_event_name === "UserPromptExpansion") {
+    if (!isThisSkill(input.command_name)) return "ignore";
+    // The whole text is the word: "off the record, plan this" is a task.
+    return String(input.command_args ?? "").trim().toLowerCase() === "off" ? "disarm" : "arm";
+  }
   if (input.hook_event_name !== "PreToolUse") return "ignore";
+  // A Skill call never disarms, whatever its arguments: the model makes it.
   if (input.tool_name === "Skill") return isThisSkill(input.tool_input?.skill) ? "arm" : "ignore";
   return isStart(input.tool_name) ? "start" : "ignore";
 }
 
-const warning = (error) => ({ systemMessage: `session-dispatch hook: not applied to this call, which goes ahead (${error?.message ?? error})` });
+const notice = (text) => ({ systemMessage: `session-dispatch hook: ${text}` });
+const warning = (error) => notice(`not applied to this call, which goes ahead (${error?.message ?? error})`);
 const deny = (reason) => ({
   hookSpecificOutput: {
     hookEventName: "PreToolUse",
@@ -55,6 +74,52 @@ const isDefect = (e) => e instanceof TypeError || e instanceof ReferenceError ||
 
 const startable = (checker, plan) => checker.readyPieces(plan).join(", ") || "none";
 
+// --- the lines of a prompt or a script -------------------------------------
+// Read in code, line by line: a pattern with two open runs of spaces takes
+// minutes on one long line.
+
+const COMMENT_LEADS = ["//", "/*", "*"];
+const QUOTES = new Set(["`", '"', "'"]);
+
+/** `value` without the backticks and quotes round it. */
+function unquoted(value) {
+  let start = 0;
+  let end = value.length;
+  while (start < end && QUOTES.has(value[start])) start += 1;
+  while (end > start && QUOTES.has(value[end - 1])) end -= 1;
+  return value.slice(start, end);
+}
+
+/** Each line that starts with `label:`, after a comment lead in a script: { length, value }. */
+function* labelled(text, label, inScript = false) {
+  for (const raw of text.split("\n")) {
+    let line = raw.trim();
+    const lead = inScript && COMMENT_LEADS.find((c) => line.startsWith(c));
+    if (lead) line = line.slice(lead.length).trim();
+    if (line.startsWith(`${label}:`)) yield { length: raw.replace("\r", "").length, value: line.slice(label.length + 1) };
+  }
+}
+
+/** The first Dispatch line: { written, id }, { length } when it is too long, or null. */
+function dispatchLine(text, inScript) {
+  for (const { length, value } of labelled(text, "Dispatch", inScript)) {
+    if (length > MAX_LINE_CHARS) return { length };
+    const rest = value.replaceAll("\t", " ");
+    if (!rest.startsWith(" ")) continue;
+    const at = rest.lastIndexOf(" piece ");
+    if (at < 0) continue;
+    const written = unquoted(rest.slice(0, at).trim());
+    const id = unquoted(rest.slice(at + " piece ".length).trim());
+    if (written && PIECE_ID.test(id)) return { written, id };
+  }
+  return null;
+}
+
+/** The non-empty values of the lines `label: value`. */
+const valuesOf = (text, label) => [...labelled(text, label)].map((l) => unquoted(l.value.trim())).filter(Boolean);
+
+// --- the judgement ----------------------------------------------------------
+
 // The text that must hold the line: the prompt, or a workflow's script.
 function startText(input, cwd) {
   const tool = input.tool_input ?? {};
@@ -68,34 +133,67 @@ function startText(input, cwd) {
   }
 }
 
-// The faults of the call against its piece: model and effort, both at once.
-function callFaults(input, piece) {
-  const { model, effort, subagent_type: type } = input.tool_input ?? {};
+// A workflow called by name alone: its script is not in the call, so no line can be added.
+function namedWorkflow(input) {
+  const { name, script, scriptPath } = input.tool_input ?? {};
+  return isWorkflow(input.tool_name) && typeof name === "string" && name !== "" && script == null && scriptPath == null ? name : null;
+}
+
+// The skill's folder holds examples, never a plan to run. A development
+// checkout (it has .git) keeps real plans under docs/, so only the shipped
+// examples are refused there.
+function inSkillFolder(file) {
+  const roots = fs.existsSync(path.join(SKILL_DIR, ".git")) ? ["templates", "examples"].map((d) => path.join(SKILL_DIR, d)) : [SKILL_DIR];
+  return roots.some((root) => {
+    const rel = path.relative(resolved(root), resolved(file));
+    return !path.isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${path.sep}`);
+  });
+}
+
+// Why this start's model, effort and worktree differ from the piece: all at once.
+function callFaults(input, piece, repository) {
+  const { model, effort, subagent_type: type, context, isolation, use_worktree: useWorktree, prompt } = input.tool_input ?? {};
+  const session = START_SESSION.test(input.tool_name);
   // A fork ignores `model` and carries the dispatcher's whole context.
-  if (type === "fork") return [`piece ${piece.id} runs on ${piece.class} (${piece.model}), and a fork always runs on this session's own model with its whole context. Use another subagent_type, such as general-purpose, with model: "${piece.class}"`];
+  if (type === "fork" || context === "fork") {
+    const instead = session ? 'Leave context out, or set context: "fresh"' : "Use another subagent_type, such as general-purpose";
+    return [`piece ${piece.id} runs on ${piece.class} (${piece.model}), and a fork always runs on this session's own model with its whole context. ${instead}, with model: "${session ? piece.model : piece.class}"`];
+  }
+  const text = String(prompt ?? "");
   const faults = [];
   const given = String(model ?? "").toLowerCase().replace(/\[1m\]$/, "");
   if (given !== piece.class && given !== String(piece.model).toLowerCase()) {
     // The Agent tool takes an alias; a session takes a full model id.
-    const wanted = START_SESSION.test(input.tool_name) ? piece.model : piece.class;
+    const wanted = session ? piece.model : piece.class;
     faults.push(`piece ${piece.id} runs on ${piece.class} (${piece.model}) and the call ${model ? `names model "${model}"` : "names no model"}. Set this in the call: model: "${wanted}"`);
   }
-  if (effort && effort !== piece.effort) faults.push(`piece ${piece.id} runs at effort ${piece.effort} and the call gives "${effort}". Set effort: "${piece.effort}", or leave effort out`);
+  const efforts = [...(effort ? [String(effort)] : []), ...valuesOf(text, "Effort")];
+  const other = efforts.find((e) => e.toLowerCase() !== piece.effort);
+  if (!efforts.length) faults.push(`piece ${piece.id} runs at effort ${piece.effort} and the start states no effort. Set effort: "${piece.effort}" in the call, or add this line to the prompt: Effort: ${piece.effort}`);
+  else if (other !== undefined) faults.push(`piece ${piece.id} runs at effort ${piece.effort} and the start gives "${other.slice(0, 40)}". Set effort: "${piece.effort}" in the call and in each "Effort:" line`);
+  const ownWorktree = session ? useWorktree !== false : isolation === "worktree";
+  if (repository && piece.writes.length && !ownWorktree && !valuesOf(text, "Worktree").length) {
+    const add = session ? "Set use_worktree: true (or leave it out)" : 'Set isolation: "worktree" in the call';
+    faults.push(`piece ${piece.id} writes in a repository and this start gives it no worktree of its own; two writers in one checkout share one HEAD. ${add}, or add this line to the prompt: Worktree: <path of the piece's own worktree>`);
+  }
   return faults;
 }
 
-// Rule 3: the line names a piece that may start now with this call.
-// Returns { plan: <absolute path> } or { fault: <what to correct> }.
+// Rule 3: the line names a piece that may start now with this call. Returns
+// { fault: <what to correct> }, { missing: true }, or { plan: <absolute path> }
+// with the piece's id and restarts when the call starts one piece.
 function judgeLine(input, checker, cwd) {
   const { text, fault } = startText(input, cwd);
   if (fault) return { fault };
   const workflow = isWorkflow(input.tool_name);
-  const match = text.match(workflow ? SCRIPT_LINE : PROMPT_LINE);
-  if (!match) return { missing: true };
-  const written = match[1].replace(/^[`"']+|[`"']+$/g, "");
+  const line = dispatchLine(text, workflow);
+  if (!line) return { missing: true };
+  if (line.length) return { fault: `the Dispatch line has ${line.length} characters and the limit is ${MAX_LINE_CHARS} characters. Use this line, on its own: ${LINE_SHAPE}` };
+  const { written, id } = line;
   // Forward slashes resolve on Windows and elsewhere.
   const file = path.resolve(cwd, slashes(written));
   const shown = slashes(file);
+  if (inSkillFolder(file)) return { fault: `the plan ${shown} is inside the skill's own folder, which holds examples. Write the plan of this task in the project (docs/dispatch/YYYY-MM-DD-<slug>.plan.json), then name it in the line` };
   let plan;
   try { plan = checker.readPlan(file); } catch (e) {
     if (isDefect(e)) throw e;
@@ -108,35 +206,41 @@ function judgeLine(input, checker, cwd) {
   }
   if (workflow) return { plan: file };
 
-  const id = match[2];
   const piece = plan.pieces.find((p) => p.id === id);
   if (!piece) return { fault: `the plan ${shown} has no piece "${id}". Its pieces: ${plan.pieces.map((p) => p.id).join(", ")}. Use this line: Dispatch: ${written} piece <one of them>` };
   if (piece.state === "done") return { fault: `piece ${id} of ${shown} is already done. Pieces that can start now: ${startable(checker, plan)}. Use this line: Dispatch: ${written} piece <id of one of them>` };
   const stateOf = (need) => plan.pieces.find((p) => p.id === need)?.state;
   const open = piece.needs.filter((need) => stateOf(need) !== "done");
   if (open.length) return { fault: `piece ${id} cannot start: it needs ${open.map((n) => `${n} (state ${stateOf(n)})`).join(", ")}. Start it after each is done and merged and the plan says "done". Pieces that can start now: ${startable(checker, plan)}` };
-  const faults = callFaults(input, piece);
-  return faults.length ? { fault: faults.join(". ") } : { plan: file };
+  const failed = piece.state === "failed" || piece.state === "stopped";
+  const spent = piece.restarts >= OPERATOR_AT_RESTARTS || (failed && piece.restarts >= OPERATOR_AT_FAILED_RESTARTS);
+  if (spent && !piece.approval?.trim()) return { fault: `piece ${id} has restarts ${piece.restarts} and state ${piece.state}: after the second failed restart the operator decides. Ask the operator, and write their answer in the piece's approval in the plan` };
+  const faults = callFaults(input, piece, plan.repository === true);
+  return faults.length ? { fault: faults.join(". ") } : { plan: file, id, restarts: piece.restarts };
 }
 
+// The operator's exit is named for the operator: the model has no way to use it.
+const EXIT = "When the operator asked for this start in another way, the operator can type /session-dispatch off";
+
 function noLine(input, checker, lastPlan) {
-  const workflow = isWorkflow(input.tool_name);
-  const what = workflow
+  const what = isWorkflow(input.tool_name)
     ? `This session is armed and the workflow script names no plan. Add this line to the script: // ${LINE_SHAPE}`
     : `This session is armed and the prompt names no piece of a plan. Add this line, on its own, to the prompt: ${LINE_SHAPE}`;
   let plan = null;
   if (lastPlan) {
     try { plan = checker.readPlan(lastPlan); } catch { /* the plan of the last start is gone: say how to make one */ }
   }
-  return plan
-    ? `${what}. The plan this session used last is ${slashes(lastPlan)}; pieces that can start now: ${startable(checker, plan)}`
-    : `${what}. Write the plan first (docs/dispatch/YYYY-MM-DD-<slug>.plan.json) and check it with: node "${CHECKER}" <plan>`;
+  const where = plan
+    ? `The plan this session used last is ${slashes(lastPlan)}; pieces that can start now: ${startable(checker, plan)}`
+    : `Write the plan first (docs/dispatch/YYYY-MM-DD-<slug>.plan.json) and check it with: node "${CHECKER}" <plan>`;
+  return `${what}. ${where}. The shape of a plan: ${TEMPLATE}. ${EXIT}`;
 }
 
 function allDone(checker, file) {
   try {
     const { pieces } = checker.readPlan(file);
-    return pieces.length > 0 && pieces.every((p) => p.state === "done");
+    // A damaged plan is not a finished one.
+    return Array.isArray(pieces) && pieces.length > 0 && pieces.every((p) => p?.state === "done");
   } catch (e) {
     if (isDefect(e)) throw e;
     return false;
@@ -152,33 +256,39 @@ async function loadedChecker(loadChecker) {
 
 /**
  * The decision for one hook event: null (print nothing, the call goes ahead)
- * or the object to print. `store` holds whether this session is armed and the
- * plan it used last; `loadChecker` resolves to the exports of plan-check.mjs
- * and is called only when a plan must be judged.
+ * or the object to print. `store` holds whether this session is armed, the
+ * plan it used last and each start (see fileStore); `loadChecker` resolves to
+ * the exports of plan-check.mjs and is called only when a plan must be judged.
  */
 export async function decide(input, { env, store, loadChecker }) {
   if (String(env.SESSION_DISPATCH_HOOK ?? "").trim().toLowerCase() === "off") return null;
   try {
     const kind = classify(input);
     if (kind === "ignore") return null;
-    if (kind === "arm") {
-      // A piece that runs the skill must not wipe what its dispatcher recorded.
-      if (!input.agent_id || !store.load()) store.arm();
+    if (kind === "arm" || kind === "disarm") {
+      // A sub-agent neither arms nor disarms the session it runs in.
+      if (!input.agent_id) store[kind]();
       return null;
     }
     const armed = store.load();
     if (!armed || input.agent_id) return null;
     const tool = input.tool_input ?? {};
-    if (READ_ONLY_AGENTS.has(tool.subagent_type)) return null;
+    if (isAgent(input.tool_name) && READ_ONLY_AGENTS.has(tool.subagent_type)) return null;
     // A card with no brief starts nothing that was not already checked.
-    if (START_SESSION.test(input.tool_name) && !tool.prompt && (tool.initiation === "offer" || tool.proposal_id)) return null;
+    if (START_SESSION.test(input.tool_name) && !tool.prompt && tool.context !== "fork" && (tool.initiation === "offer" || tool.proposal_id)) return null;
+    const name = namedWorkflow(input);
+    if (name !== null) return notice(`the workflow "${name.slice(0, 80)}" was called by name, so its script is not in the call and no plan line can be asked for; it goes ahead`);
 
     const checker = await loadedChecker(loadChecker);
     const cwd = input.cwd || process.cwd();
-    const verdict = judgeLine(input, checker, cwd);
+    let verdict = judgeLine(input, checker, cwd);
     if (verdict.plan) {
-      store.remember(verdict.plan);
-      return null;
+      const earlier = verdict.id === undefined ? null : store.claim(verdict.plan, verdict.id, verdict.restarts);
+      if (earlier === null) {
+        store.remember(verdict.plan);
+        return null;
+      }
+      verdict = { fault: `piece ${verdict.id} of ${slashes(verdict.plan)} is already started at restarts ${earlier}, and the plan says ${verdict.restarts}. Do not start a second one while the first can still write. When the first one failed or was stopped, add 1 to the piece's restarts in the plan, then start again` };
     }
     if (armed.plan && allDone(checker, armed.plan)) {
       store.disarm();
@@ -190,10 +300,27 @@ export async function decide(input, { env, store, loadChecker }) {
   }
 }
 
-// One small file for each armed session, in the temp folder.
-function fileStore(tmp, sessionId) {
+// The record of a start is for one piece of one plan, whatever spelling named the plan.
+function pieceKey(plan, id) {
+  const file = resolved(plan);
+  const same = process.platform === "win32" ? file.toLowerCase() : file;
+  return crypto.createHash("sha256").update(`${same}\n${id}`).digest("hex").slice(0, 16);
+}
+
+// A read can fail for a moment while another process renames over the file (Windows).
+const TRANSIENT = new Set(["EPERM", "EACCES", "EBUSY"]);
+const READ_ATTEMPTS = 5;
+
+/**
+ * The armed state of one session in the temp folder: <session>.json holds the
+ * plan used last, and one empty marker <session>.<piece key>.<restarts>.started
+ * records each start. A marker is created with the exclusive flag, so starts
+ * that run at the same time cannot overwrite each other's record.
+ */
+export function fileStore(tmp, sessionId) {
   const dir = path.join(tmp, STATE_DIR);
-  const file = typeof sessionId === "string" && SESSION_ID.test(sessionId) ? path.join(dir, `${sessionId}.json`) : null;
+  const safe = typeof sessionId === "string" && SESSION_ID.test(sessionId);
+  const file = safe ? path.join(dir, `${sessionId}.json`) : null;
   const write = (state) => {
     const part = `${file}.tmp-${process.pid}`;
     try {
@@ -206,9 +333,11 @@ function fileStore(tmp, sessionId) {
   const load = () => {
     if (!file) return null;
     let text;
-    try { text = fs.readFileSync(file, "utf8"); } catch (e) {
-      if (e.code === "ENOENT") return null;
-      throw e;
+    for (let attempt = 1; text === undefined; attempt += 1) {
+      try { text = fs.readFileSync(file, "utf8"); } catch (e) {
+        if (e.code === "ENOENT") return null;
+        if (attempt >= READ_ATTEMPTS || !TRANSIENT.has(e.code)) throw e;
+      }
     }
     try {
       const { plan } = JSON.parse(text);
@@ -219,7 +348,7 @@ function fileStore(tmp, sessionId) {
   };
   const removeOld = () => {
     for (const name of fs.readdirSync(dir)) {
-      if (!/\.json(\.tmp-\d+)?$/.test(name)) continue;
+      if (!/(\.json(\.tmp-\d+)?|\.started)$/.test(name)) continue;
       const old = path.join(dir, name);
       try {
         if (Date.now() - fs.statSync(old).mtimeMs > MAX_AGE_MS) fs.rmSync(old, { force: true });
@@ -228,6 +357,7 @@ function fileStore(tmp, sessionId) {
   };
   return {
     load,
+    /** Arming again forgets the last plan and keeps the record of starts. */
     arm() {
       if (!file) throw new Error("the session id is missing or has a character other than letters, digits, - and _, so the session is not armed");
       fs.mkdirSync(dir, { recursive: true });
@@ -235,11 +365,34 @@ function fileStore(tmp, sessionId) {
       write({ plan: null });
     },
     remember(plan) {
-      if (load()?.plan === plan) return;
+      const state = load();
+      if (!state || state.plan === plan) return;
       // Starts that run together write the same plan; losing one rename loses nothing.
       try { write({ plan }); } catch { /* the start is valid whether or not it is recorded */ }
     },
-    disarm() { fs.rmSync(file, { force: true }); },
+    /** Records this start and returns null, or returns the restarts of an earlier start that is not lower. */
+    claim(plan, id, restarts) {
+      const prefix = `${sessionId}.${pieceKey(plan, id)}.`;
+      const earlier = fs.readdirSync(dir)
+        .filter((n) => n.startsWith(prefix) && n.endsWith(".started"))
+        .map((n) => Number(n.slice(prefix.length, -".started".length)));
+      const highest = Math.max(-1, ...earlier);
+      if (highest >= restarts) return highest;
+      try { fs.writeFileSync(path.join(dir, `${prefix}${restarts}.started`), "", { flag: "wx" }); } catch (e) {
+        if (e.code !== "EEXIST") throw e;
+        return restarts;
+      }
+      return null;
+    },
+    disarm() {
+      if (!file) return;
+      fs.rmSync(file, { force: true });
+      let names = [];
+      try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") throw e; }
+      for (const name of names) {
+        if (name.startsWith(`${sessionId}.`) && name.endsWith(".started")) fs.rmSync(path.join(dir, name), { force: true });
+      }
+    },
   };
 }
 
@@ -258,7 +411,5 @@ async function main() {
   if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
 }
 
-// Node resolves links for the main module, so compare resolved paths: a home
-// folder behind a junction would otherwise make the hook do nothing.
-const resolved = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+// A home folder behind a junction would otherwise make the hook do nothing.
 if (process.argv[1] && resolved(process.argv[1]) === resolved(fileURLToPath(import.meta.url))) await main();

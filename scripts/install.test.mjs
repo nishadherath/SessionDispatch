@@ -282,8 +282,11 @@ const SETTINGS = (home) => path.join(home, ".claude", "settings.json");
 const HOOK_FILE = (home) => path.join(SKILL_DIR(home), "scripts", "dispatch-hook.mjs");
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const backups = (home) => fs.readdirSync(path.join(home, ".claude")).filter((n) => n.startsWith("settings.json.bak-")).sort();
-const command = (home) => `node "${HOOK_FILE(home).split("\\").join("/")}"`;
-const handler = (home) => ({ type: "command", command: command(home), timeout: 30, onFailure: "continue" });
+const script = (home) => HOOK_FILE(home).split("\\").join("/");
+// Exec form: no shell reads the path, so a "$" or a space in the home folder's name stays itself.
+const handler = (home) => ({ type: "command", command: "node", args: [script(home)], timeout: 30, onFailure: "continue" });
+// The form that the version before wrote.
+const stringHandler = (home) => ({ type: "command", command: `node "${script(home)}"`, timeout: 30, onFailure: "continue" });
 const HOOK_GROUPS = (home) => ({
   UserPromptExpansion: { matcher: "session-dispatch", hooks: [handler(home)] },
   PreToolUse: { matcher: "^(Skill|Agent|Task|Workflow)$|(^|__)start_session$", hooks: [handler(home)] },
@@ -323,7 +326,7 @@ test("--hook writes the two entries, and a second run changes nothing", () => {
     assert.equal(r.status, 0, r.out);
     const groups = HOOK_GROUPS(home);
     assert.deepEqual(readJson(SETTINGS(home)), { hooks: { UserPromptExpansion: [groups.UserPromptExpansion], PreToolUse: [groups.PreToolUse] } });
-    assert.ok(!command(home).includes("\\"));
+    assert.ok(!script(home).includes("\\"));
     assert.deepEqual(backups(home), [], "there was no file to back up");
 
     const bytes = fs.readFileSync(SETTINGS(home), "utf8");
@@ -359,15 +362,59 @@ test("--hook keeps each other entry, makes a dated backup, and --unhook removes 
     r = install(home, ["--unhook", "claude"]);
     assert.equal(r.status, 0, r.out);
     assert.deepEqual(readJson(SETTINGS(home)), OTHER_SETTINGS);
-    assert.equal(backups(home).length, 2, "a second backup of the same day does not overwrite the first");
-    assert.equal(fs.readFileSync(path.join(home, ".claude", backups(home)[0]), "utf8"), before);
+    assert.equal(backups(home).length, 1, "one backup for each day");
+    assert.equal(fs.readFileSync(path.join(home, ".claude", backups(home)[0]), "utf8"), before, "the first backup of the day holds the original");
+    assert.match(r.stdout, /bak-\d{4}-\d{2}-\d{2}/, "the backup is named even when this run did not make it");
 
     const after = fs.readFileSync(SETTINGS(home), "utf8");
     r = install(home, ["--unhook", "claude"]);
     assert.equal(r.status, 0, r.out);
     assert.match(r.stdout, /not installed; nothing written/);
     assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), after);
-    assert.equal(backups(home).length, 2);
+    assert.equal(backups(home).length, 1);
+  });
+});
+
+test("an entry of the old string form is this hook's: --hook replaces it and --unhook removes it", () => {
+  withDirs("hook-old-form", (home) => {
+    const groups = HOOK_GROUPS(home);
+    const old = { hooks: { UserPromptExpansion: [{ ...groups.UserPromptExpansion, hooks: [stringHandler(home)] }], PreToolUse: [{ ...groups.PreToolUse, hooks: [stringHandler(home)] }] } };
+    installed(home, old);
+    let r = install(home, ["--check"]);
+    assert.match(r.stdout, /^hook \(claude\): installed with entries that differ/m);
+
+    r = install(home, ["--hook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(readJson(SETTINGS(home)), { hooks: { UserPromptExpansion: [groups.UserPromptExpansion], PreToolUse: [groups.PreToolUse] } });
+
+    fs.writeFileSync(SETTINGS(home), JSON.stringify(old));
+    r = install(home, ["--unhook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(readJson(SETTINGS(home)), {});
+  });
+});
+
+// A preload that makes one file system call on the settings fail, as a full or locked disk would.
+const FAILURES = {
+  rename: `const real = fs.renameSync; fs.renameSync = (from, to) => { if (String(to).endsWith("settings.json")) fail("rename"); return real(from, to); };`,
+  write: `const real = fs.writeFileSync; fs.writeFileSync = (file, data, ...rest) => { if (String(file).includes("settings.json.tmp-")) { real(file, String(data).slice(0, 5)); fail("write"); } return real(file, data, ...rest); };`,
+  backup: `fs.copyFileSync = () => fail("copyfile");`,
+};
+
+test("a write that fails leaves the settings as they were, no temp file, and one line with no stack", () => {
+  withDirs("hook-fail", (home, repo) => {
+    installed(home, OTHER_SETTINGS);
+    const before = fs.readFileSync(SETTINGS(home), "utf8");
+    for (const [name, body] of Object.entries(FAILURES)) {
+      const preload = path.join(repo, `${name}.cjs`);
+      fs.writeFileSync(preload, `const fs = require("node:fs"); const fail = (op) => { const e = new Error("ENOSPC: no space left on device, " + op); e.code = "ENOSPC"; throw e; }; ${body}\n`);
+      const r = spawnSync(process.execPath, ["--require", preload, INSTALL, "--hook", "claude"], { encoding: "utf8", env: { ...process.env, ...homeEnv(home) } });
+      assert.equal(r.status, 1, `${name}: ${r.stdout}${r.stderr}`);
+      assert.equal(r.stderr.trim().split("\n").length, 1, `${name}: ${r.stderr}`);
+      assert.match(r.stderr, /^install: .*ENOSPC.*nothing changed/, name);
+      assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), before, name);
+      assert.deepEqual(fs.readdirSync(path.join(home, ".claude")).filter((n) => n.includes(".tmp-")), [], name);
+    }
   });
 });
 
@@ -462,6 +509,11 @@ test("--check reports the hook's state and its exit code does not change", () =>
     assert.equal(r.status, 0, r.out);
     assert.match(r.stdout, /^hook \(claude\): installed with a path that does not exist: .*gone\/skills\/session-dispatch\/scripts\/dispatch-hook\.mjs/m);
 
+    // The same, for an entry of the old string form.
+    fs.writeFileSync(SETTINGS(home), JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Agent", hooks: [{ type: "command", command: "node \"C:/gone/skills/session-dispatch/scripts/dispatch-hook.mjs\"" }] }] } }));
+    r = install(home, ["--check"]);
+    assert.match(r.stdout, /^hook \(claude\): installed with a path that does not exist: C:\/gone\/skills\//m);
+
     fs.writeFileSync(SETTINGS(home), JSON.stringify({ hooks: { UserPromptExpansion: [HOOK_GROUPS(home).UserPromptExpansion] } }));
     r = install(home, ["--check"]);
     assert.equal(r.status, 0, r.out);
@@ -477,8 +529,11 @@ test("--check reports the hook's state and its exit code does not change", () =>
 test("the installed hook runs: arm, then refuse a start with no line", () => {
   withDirs("hook-run", (home, repo) => {
     installed(home);
+    assert.equal(install(home, ["--hook", "claude"]).status, 0);
     const env = { ...process.env, TEMP: repo, TMP: repo, TMPDIR: repo, SESSION_DISPATCH_HOOK: "" };
-    const send = (input) => spawnSync(process.execPath, [HOOK_FILE(home)], { input: JSON.stringify({ session_id: "s1", cwd: repo, ...input }), encoding: "utf8", env });
+    // As the settings say: the program and its arguments, with no shell.
+    const [{ command, args }] = readJson(SETTINGS(home)).hooks.PreToolUse[0].hooks;
+    const send = (input) => spawnSync(command, args, { input: JSON.stringify({ session_id: "s1", cwd: repo, ...input }), encoding: "utf8", env });
     assert.equal(send({ hook_event_name: "UserPromptExpansion", command_name: "session-dispatch" }).stdout, "");
     assert.ok(fs.existsSync(path.join(repo, "session-dispatch-hook", "s1.json")));
     const r = send({ hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: { prompt: "x" } });
