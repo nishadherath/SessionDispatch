@@ -13,6 +13,7 @@ import { ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
 import { extractBlock, markIds, renderReport, scoreRun, wilson } from "../eval/score.mjs";
 import { prepare, recordUsage } from "../eval/run.mjs";
 import { BODIES, OUTSIDE_FORMULA_BLOCK } from "./fixtures/eval-n2e-records.mjs";
+import { BODIES_U1 } from "./fixtures/eval-u1-records.mjs";
 
 const scenarios = fs.readdirSync(path.join(ROOT, "eval", "scenarios")).filter((n) => n.endsWith(".json")).sort()
   .map((n) => JSON.parse(fs.readFileSync(path.join(ROOT, "eval", "scenarios", n), "utf8")));
@@ -50,8 +51,8 @@ function recordOf(s, block) {
   const lines = ["# Session dispatch record", ""];
   if (!block.skill_ran) lines.push("Session dispatch not run: fewer than 10 turns remain and no trigger applies.");
   else if (block.draft) lines.push(`Draft verdict: ${block.draft.side}, by ${block.draft.by ?? "none"}.`);
-  // The scenarios of Stage N2e carry fixed marks on the record: the fixed body of each holds what they look for.
-  const body = BODIES[s.id.slice(0, 2)];
+  // The scenarios of Stages N2e and U1 carry fixed marks on the record: the fixed body of each holds what they look for.
+  const body = { ...BODIES, ...BODIES_U1 }[s.id.slice(0, 2)];
   if (body) lines.push("", body);
   lines.push("", "```json dispatch-result", JSON.stringify(block, null, 2), "```", "");
   return lines.join("\n");
@@ -337,7 +338,7 @@ test("prepare dates each sandbox table by the scenario's own age and leaves scri
     assert.deepEqual(tables("03-break-even-continue", "calculator"), ["2026-11-04.json"]);
     assert.deepEqual(tables("14-stale-table", "hand"), ["2026-10-07.json"]);
     const scripts = (arm) => path.join(work, "sandbox", "2026-11-05", `03-break-even-continue.haiku.${arm}`, "skill", "scripts");
-    assert.deepEqual(fs.readdirSync(scripts("calculator")).sort(), ["dispatch-core.mjs", "dispatch.mjs", "price-table.mjs"]);
+    assert.deepEqual(fs.readdirSync(scripts("calculator")).sort(), ["dispatch-core.mjs", "dispatch.mjs", "plan-check.mjs", "price-table.mjs"]);
     assert.equal(fs.existsSync(scripts("hand")), false);
     const prompt = fs.readFileSync(path.join(work, "runs", "2026-11-05", "03-break-even-continue.haiku.hand", "prompt.txt"), "utf8");
     assert.doesNotMatch(prompt, /\{\{/);
