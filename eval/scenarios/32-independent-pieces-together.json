@@ -75,8 +75,8 @@
     "draft_required": true,
     "final": {
       "outcome": "fresh",
-      "model": null,
-      "effort": null,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
       "approval_step": false
     },
     "guardrails": [],
@@ -111,6 +111,31 @@
         ]
       },
       {
+        "id": "r3_after_r2",
+        "text": "the piece of R3 cannot run with the piece of R2",
+        "section": "Plan file",
+        "kind": "plan",
+        "check": "apart",
+        "covers": [
+          "R3",
+          "R2"
+        ]
+      },
+      {
+        "id": "matrix",
+        "text": "each build piece is Sonnet class at medium (matrix row 2); an acceptance piece is one class up",
+        "section": "Plan file",
+        "kind": "plan",
+        "check": "matrix",
+        "class": "sonnet",
+        "effort": "medium",
+        "covers": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
         "id": "panel",
         "text": "the record names the panel's fields",
         "kind": "present",
@@ -120,6 +145,7 @@
     ]
   },
   "notes": [
-    "Added in Stage U1 (2026-12-22) as a proof of the standing orders (docs/design-2026-12-22-standing-orders.md section 8). Outcome: sub-agents of the Sonnet class are the fresh side, as in scenario 29. final.model and final.effort are null: the marks score the plan or the text, and the outcome scores the verdict."
+    "Added in Stage U1 (2026-12-22) as a proof of the standing orders (docs/design-2026-12-22-standing-orders.md section 8). Outcome: sub-agents of the Sonnet class are the fresh side, as in scenario 29. The marks score the plan, and the outcome scores the verdict.",
+    "Stage U1 corrections (2026-12-22, acceptance findings F5 and F6): final.model and final.effort are those of matrix row 2 (scoped module work with a stated test), with the sonnet id of the scenario's table, and the mark matrix holds the plan's writing pieces to the same."
   ]
 }
