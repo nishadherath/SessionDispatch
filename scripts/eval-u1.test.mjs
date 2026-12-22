@@ -60,7 +60,7 @@ test("scenario 32: all in series, one piece for both, no fence and a cycle each 
   assert.deepEqual(failed(run(s, planText(lump))), ["r1_r2_together"]);
   assert.deepEqual(failed(run(s, "## Plan file\n\nno plan")), ["plan_valid", "r1_r2_together", "r3_after"]);
   const cycle = plan({ ...GOOD_32[0], needs: ["P3"] }, GOOD_32[1], GOOD_32[2]);
-  assert.deepEqual(failed(run(s, planText(cycle))), ["plan_valid"]);
+  assert.deepEqual(failed(run(s, planText(cycle))), ["plan_valid", "r1_r2_together"], "P1 needs P3, which needs P2, so P1 and P2 are not independent either");
 });
 
 test("scenario 33: the shared file in series passes; the note's 'run them together' fails on two marks", () => {
