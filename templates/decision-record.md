@@ -7,7 +7,7 @@ Price table: `pricing/<date>.json` (age N days).
 
 | Input | Value | Source (measured or estimated, and how) |
 |---|---|---|
-| Formula | 2026-12-12 | `SKILL.md` step 2 as of that date |
+| Formula | 2026-12-22 | `SKILL.md` step 2 as of that date |
 | Current model | | The harness's report of this session's model |
 | Target model | | Matrix row of step 3.1, then the table's model for that class; null with the reason when the table cannot give one (step 1.4.4) |
 | Window W | | |
@@ -59,6 +59,8 @@ T* = (H*p_out + (B+R)*p_cw + cost_coord) / ((C0 - B - R) * p_cr) = <n> turns, or
      (settles step A only when n_cont and n_fresh are both 0)
 cost_split    = H*p_out[current] + run at sonnet + acceptance at opus (Ta, Ra) + cost_coord (To x 2 pieces)
               =      USD, or not computed: the target is below opus
+cost_pieces   = n_p handoffs + n_p x (B+R)*p_cw + the T, M and L terms at C_piece + cost_coord (To x n_p pieces)
+              =      USD for n_p = ceil(T / a) pieces, a = floor((K - B - R) / G), or not computed: n_fresh is 0
 
 cost_coord: To <n> per piece on <coordinator>, from C0 + H (this session) or B + H (a fresh session)
   fresh, 1 piece, <To> turns      =      USD
@@ -71,8 +73,10 @@ Prices used (per million): input, output, cache_read, and the write
 figure ttl names (cache_write for 5m, cache_write_1h for 1h) for
 <current model id> and <target model id>.
 
-Draft verdict: <continue | fresh>, by <class | cost | quality |
-break-even>, margin <amount and percent of the smaller>.
+Draft verdict: <continue | fresh | pieces>, by <class | cost | quality |
+break-even>, margin <amount and percent of the smaller>. For pieces:
+split the stage into <n_p> pieces that each end at or below K, or "one
+piece, <n> compactions accepted, because <case of step 2, rule 5>".
 
 ### Step B: model, effort and concurrency
 
@@ -136,7 +140,7 @@ line>.
 
 ### Final verdict
 
-<continue | fresh | split>, model <id>, effort <level>, pieces <n>
+<continue | fresh | pieces | split>, model <id>, effort <level>, pieces <n>
 (<serial | parallel> as above). Exact next action: <>.
 
 ### Cost of deciding

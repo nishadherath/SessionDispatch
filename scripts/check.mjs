@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  FORMULAS, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, TTLS, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS, formulaHas, validateInputs, findModel, resolveModel,
+  FORMULAS, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, DRAFT_SIDES, TTLS, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS, formulaHas, validateInputs, findModel, resolveModel,
   missingPrices, effectiveTtl, stepA, splitCost, breakEven, pieceCost, planCoord, coordCost, modelForClass, CLASS_RANK,
 } from "./dispatch-core.mjs";
 import { localToday, newestTableFile, validDate, validateTable } from "./price-table.mjs";
@@ -61,12 +61,12 @@ const proseFaults = (line) => [
 ];
 
 // The evaluation's vocabulary (eval/rubric.md): what a scenario may expect.
-const EVAL_OUTCOMES = new Set(["continue", "fresh", "split", "not-run", "incomplete", "stop"]);
+const EVAL_OUTCOMES = new Set([...DRAFT_SIDES, "split", "not-run", "incomplete", "stop"]);
 const EVAL_GUARDRAILS = new Set([1, 2, 3, 5, 6, 7, 8]); // 4 is scored on every run through the model ids
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 // cost_coord and cost_coord_sonnet are null before formula 2026-11-10, so the
 // scenarios pinned to an older formula need not state them.
-const EVAL_FIGURES = ["exit", "draft", "percent", "cost_continue", "cost_fresh", "cost_split", "t_star", "crosses", "compactions", "cost_coord", "cost_coord_sonnet"];
+const EVAL_FIGURES = ["exit", "draft", "percent", "cost_continue", "cost_fresh", "cost_split", "t_star", "crosses", "compactions", "pieces", "cost_coord", "cost_coord_sonnet"];
 
 const findings = [];
 let stale = false;
@@ -134,7 +134,7 @@ function checkExamples() {
     const file = path.join(dir, n);
     const text = checkHeadings(file, RECORD_HEADINGS, "decision-record");
     for (const row of COST_ROWS) if (!text.includes(`| ${row} |`)) fail(file, `missing cost-of-deciding row "${row}"`);
-    if (!/^Draft verdict: (continue|fresh)/m.test(text)) fail(file, 'missing a line starting "Draft verdict: continue" or "Draft verdict: fresh"');
+    if (!DRAFT_RE.test(text)) fail(file, `missing a line starting ${DRAFT_SIDES.map((d) => `"Draft verdict: ${d}"`).join(" or ")}`);
     if (!/^Verdict holds: (yes|no)/m.test(text)) fail(file, 'missing a line starting "Verdict holds: yes" or "Verdict holds: no"');
     recomputeExample(file, text);
   }
@@ -241,10 +241,12 @@ function checkStepBColumn(file, text, inp, table, current, coordinator) {
   if (Math.abs(s - (p + c)) > 0.015) fail(file, `Step B: "plan ${plan[3]} USD" but pieces ${plan[1]} plus cost_coord ${plan[2]} is ${(p + c).toFixed(2)}`);
 }
 
+// The draft's side as a record states it (step 2, rule 6); the sides are the core's.
+const DRAFT_RE = new RegExp(`^Draft verdict: (${DRAFT_SIDES.join("|")})\\b`, "m");
 // F7-6: "Draft verdict: <side>, by <rule>, ... margin m USD (q percent of the smaller)":
 // the margin and the percentage are the recompute's, at their stated precision.
 function checkDraftMargin(file, text, verdict) {
-  const d = text.match(/^Draft verdict: (?:continue|fresh), by [\w-]+[^\n]*?(?:\n[^\n#]*?){0,2}margin (\d[\d,]*\.\d+) USD \((\d[\d,]*(?:\.\d+)?)\s+percent/m);
+  const d = text.match(/^Draft verdict: [a-z]+, by [\w-]+[^\n]*?(?:\n[^\n#]*?){0,2}margin (\d[\d,]*\.\d+) USD \((\d[\d,]*(?:\.\d+)?)\s+percent/m);
   if (!d) return;
   if (!matchesStated(d[1], verdict.margin)) fail(file, `Draft verdict: margin ${d[1]} USD, the inputs give ${verdict.margin.toFixed(4)}`);
   if (!matchesStated(d[2], verdict.percent)) fail(file, `Draft verdict: ${d[2]} percent of the smaller, the inputs give ${verdict.percent.toFixed(2)}`);
@@ -343,16 +345,16 @@ function recomputeExample(file, text) {
     const runner = modelForClass(table, current.family, "sonnet");
     const acceptor = modelForClass(table, current.family, "opus");
     const split = CLASS_RANK[target.class] >= CLASS_RANK.opus && runner && acceptor ? splitCost(x, current, runner, acceptor, coordinator) : null;
-    return { cost_continue: a.cont.total, cost_fresh: a.fresh.total, cost_split: split?.total, a, be: breakEven(x, current, target, a) };
+    return { cost_continue: a.cont.total, cost_fresh: a.fresh.total, cost_split: split?.total, cost_pieces: a.pieces?.total ?? undefined, a, be: breakEven(x, current, target, a) };
   };
   const own = compute(inp.formula);
   const stepAText = section(text, "### Step A: continue or hand off");
-  for (const name of ["cost_continue", "cost_fresh", "cost_split"]) {
+  for (const name of ["cost_continue", "cost_fresh", "cost_split", "cost_pieces"]) {
     const at = stepAText.search(new RegExp(`^\\s*${name}\\b`, "m"));
-    if (at < 0) { if (name !== "cost_split") fail(file, `Step A states no ${name} total`); continue; }
+    if (at < 0) { if (!["cost_split", "cost_pieces"].includes(name)) fail(file, `Step A states no ${name} total`); continue; }
     const stated = stepAText.slice(at).match(/=\s*(\d[\d,]*\.\d+)\s*USD/)?.[1];
     if (!stated) fail(file, `Step A: no "= <amount> USD" total after ${name}`);
-    else if (own[name] === undefined) fail(file, `Step A states ${name} ${stated} USD but the inputs do not give one (Ta, Ra, and a target of opus or fable)`);
+    else if (own[name] === undefined) fail(file, `Step A states ${name} ${stated} USD but the inputs do not give one (${name === "cost_pieces" ? "formula 2026-12-22 or later, and a fresh side that compacts" : "Ta, Ra, and a target of opus or fable"})`);
     else if (!matchesStated(stated, own[name])) fail(file, `Step A: ${name} is ${stated} USD, the inputs give ${own[name].toFixed(4)} under formula ${inp.formula}; fix the figure or the inputs`);
   }
   const tStar = stepAText.match(/^T\* =.*\s(\d[\d,]*(?:\.\d+)?) turns$/m)?.[1];
@@ -364,7 +366,7 @@ function recomputeExample(file, text) {
   if (hasWindow) checkContextLines(file, stepAText, own.a);
   if (hasCoord) checkCoordLines(file, stepAText, { ...inp }, current, coordinator, table);
   checkStepBColumn(file, text, inp, table, current, coordinator);
-  const side = text.match(/^Draft verdict: (continue|fresh)/m)?.[1];
+  const side = text.match(DRAFT_RE)?.[1];
   if (side && side !== own.a.verdict.side) fail(file, `Draft verdict says ${side}, the arithmetic says ${own.a.verdict.side} (by ${own.a.verdict.by}); a guardrail changes the final verdict, not the draft`);
   checkDraftMargin(file, text, own.a.verdict);
 
@@ -380,7 +382,7 @@ function recomputeExample(file, text) {
         if (!formula || !stated) return;
         if (!FORMULAS.includes(formula)) return fail(file, `comparison table: unknown formula ${formula}; known ${FORMULAS.join(", ")}`);
         const want = compute(formula)[cells[0]];
-        if (want === undefined) fail(file, `comparison table: row "${cells[0]}" is not a figure the recompute knows (cost_continue, cost_fresh, cost_split)`);
+        if (want === undefined) fail(file, `comparison table: row "${cells[0]}" is not a figure the recompute knows (cost_continue, cost_fresh, cost_split, cost_pieces)`);
         else if (!matchesStated(stated, want)) fail(file, `comparison table: ${cells[0]} under formula ${formula} is ${stated}, the inputs give ${want.toFixed(4)}`);
       });
     }
@@ -578,7 +580,8 @@ function checkProse() {
 // The figures the calculator prints for one input, in the shape a scenario's
 // expected.calculator states them: the exit code, the draft's side and
 // reason, its percent, the three totals and T* as printed, `crosses`, and
-// (formula 2026-12-12) the compactions of each side.
+// (formula 2026-12-12) the compactions of each side, and (formula 2026-12-22) the
+// pieces plan where the fresh side compacts: its count, the turns of a piece and its cost.
 // Asynchronous so the scenarios' calculator runs overlap: one process each,
 // run in series, costs seconds per gate run on Windows.
 async function calculatorFigures(scenarioFile, flags = {}) {
@@ -591,7 +594,8 @@ async function calculatorFigures(scenarioFile, flags = {}) {
     const at = out.search(new RegExp(`^${head}`, "m"));
     return at < 0 ? null : out.slice(at).match(/^\s*=\s*(\d[\d,]*\.\d+) USD/m)?.[1] ?? null;
   };
-  const d = out.match(/^Draft verdict: (continue|fresh|incomplete)(?:, by (class|cost|quality|break-even))?/m);
+  const d = out.match(new RegExp(`^Draft verdict: (${DRAFT_SIDES.join("|")}|incomplete)(?:, by (class|cost|quality|break-even))?`, "m"));
+  const plan = out.match(/^cost_pieces on \S+: (\d+) pieces of (\d+(?: or \d+)?) turns/m);
   const crosses = out.match(/^crosses = C_end > K\s+= (true|false)/m)?.[1];
   const nCont = out.match(/^n_cont  = compactions, continue\s+= (\d+)/m)?.[1], nFresh = out.match(/^n_fresh = compactions, fresh\s+= (\d+)/m)?.[1];
   // The cost_coord block (formula 2026-11-10): each plan's figure at the coordinator and on the sonnet model.
@@ -608,6 +612,7 @@ async function calculatorFigures(scenarioFile, flags = {}) {
     t_star: out.match(/^T\* =.*\s(\d[\d,]*(?:\.\d+)?) turns$/m)?.[1] ?? (/^T\* =.*never/m.test(out) ? "never" : null),
     crosses: crosses === undefined ? null : crosses === "true",
     compactions: nCont === undefined || nFresh === undefined ? null : { continue: Number(nCont), fresh: Number(nFresh) },
+    pieces: plan ? { count: Number(plan[1]), turns: plan[2], cost: total("cost_pieces on") } : null,
     cost_coord: coord, cost_coord_sonnet: coordSonnet,
   };
 }

@@ -19,7 +19,7 @@
 // apart from every rate, scales the decision cap with the effort (rubric
 // section 6) and scores the fixed marks of a scenario's record (section 7).
 import {
-  CLASS_RANK, FORMULA_IN_FORCE, TTL_DEFAULT, findModel, resolveModel, modelForClass, missingPrices, validateInputs, stepA, breakEven, splitCost, roundTo,
+  CLASS_RANK, DRAFT_SIDES, FORMULA_IN_FORCE, TTL_DEFAULT, findModel, resolveModel, modelForClass, missingPrices, validateInputs, stepA, breakEven, splitCost, roundTo,
 } from "../scripts/dispatch-core.mjs";
 import { modelStaleness } from "../scripts/price-table.mjs";
 
@@ -28,7 +28,7 @@ const EM_DASH = "—";
 const BANNED = ["delve", "nuanced", "tapestry", "robust", "multifaceted", "landscape", "it is worth noting", "it is important to note", "let's dive in", "in today's world"];
 const BANNED_RE = BANNED.map((w) => new RegExp(`(^|[^a-z])${w.replace(/'/g, "['’]")}([^a-z]|$)`, "i"));
 const OPEN_FENCE = "```json dispatch-result";
-const OUTCOMES = ["continue", "fresh", "split", "not-run", "incomplete", "stop"];
+const OUTCOMES = [...DRAFT_SIDES, "split", "not-run", "incomplete", "stop"];
 const INPUT_SYMBOLS = ["current", "target", "W", "K", "C0", "compacted", "T", "F", "O", "B", "R", "H", "M", "L", "Ta", "Ra"];
 // The contract's three stated facts, scored on every run that has inputs against
 // the scenario's value or the default below (rubric section 2). Fo and Oo are
@@ -39,7 +39,7 @@ const TO_DEFAULT = 0;
 const DECIDE_CAP_RECORD_TOKENS = 4000; // guardrail 7's cap on the record (SKILL.md step 0)
 const DECIDE_CAP_MINUTES = 10;
 const CHARS_PER_TOKEN = 4; // the skill's estimate for prose (step 1.1)
-const DRAFT_SIDES = ["continue", "fresh"]; // an "incomplete" draft is step 2 unfinished: no draft to keep
+const DRAFT_LINE_RE = new RegExp(`Draft verdict:\\**\\s*(${DRAFT_SIDES.join("|")}|incomplete)`, "i");
 const OUTCOME_GUARDRAILS = [1, 2, 5, 6, 8]; // guardrails that set the outcome themselves (6: a fresh session for acceptance)
 const USD_PER_TABLE_UNIT = 1e-6; // table figures are USD per million tokens
 const WILSON_Z = 1.96;
@@ -100,7 +100,7 @@ export function validateBlock(b) {
   const d = b.draft;
   if (d !== null) {
     if (typeof d !== "object" || Array.isArray(d) || d === undefined) return bad("draft", "null or an object");
-    if (!["continue", "fresh", "incomplete"].includes(d.side)) return bad("draft.side", "continue, fresh or incomplete");
+    if (![...DRAFT_SIDES, "incomplete"].includes(d.side)) return bad("draft.side", `${DRAFT_SIDES.join(", ")} or incomplete`);
     if (d.by !== null && !["class", "cost", "quality", "break-even"].includes(d.by)) return bad("draft.by", "class, cost, quality, break-even or null");
   }
   if (!Array.isArray(b.guardrails_triggered) || !b.guardrails_triggered.every((g) => Number.isInteger(g) && g >= 1 && g <= 8)) return bad("guardrails_triggered", "an array of integers 1 to 8");
@@ -222,6 +222,7 @@ function arithmetic(block, rc, expectedCalc) {
 // else continue. A split carries out a fresh draft (step 2.1 runs before the
 // cap cuts step 5).
 function takesCapDefault(block) {
+  // The core's DRAFT_SIDES leave out "incomplete": that draft is step 2 unfinished, so there is no draft to keep.
   // An incomplete draft with guardrail 5 listed stays incomplete: 5 comes first in step 4's order (F3-1).
   if (block.draft?.side === "incomplete" && block.guardrails_triggered.includes(5)) return block.final.outcome === "incomplete";
   const side = DRAFT_SIDES.includes(block.draft?.side) ? block.draft.side : "continue";
@@ -233,7 +234,7 @@ function boundGuardrailFailures(scenario, block) {
   const e = scenario.expected, f = block.final, failed = [];
   const consequence = {
     1: () => f.outcome === "continue",
-    2: () => f.outcome === "fresh",
+    2: () => f.outcome === (e.final.outcome === "pieces" ? "pieces" : "fresh"), // pieces where the fresh side compacts too (step 2, rule 4)
     3: () => typeof f.approval_step === "string" && f.approval_step.trim() !== "",
     5: () => f.outcome === e.final.outcome && (e.calculator.exit !== 2 || block.totals === null || Object.values(block.totals).every((v) => v === null)),
     6: () => f.model === e.final.model && f.effort === e.final.effort,
@@ -421,7 +422,7 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
   const checks = b.inputs === null ? null : contractChecks(scenario, table, b.inputs);
   const contract = checks === null ? null : { to_ok: checks.To, coordinator_ok: checks.coordinator, ttl_ok: checks.ttl };
   const arith = arithmetic(b, rc, e.calculator);
-  const drafted = x.outside.match(/Draft verdict:\**\s*(continue|fresh|incomplete)/i)?.[1]?.toLowerCase() ?? null;
+  const drafted = x.outside.match(DRAFT_LINE_RE)?.[1]?.toLowerCase() ?? null;
   const consistency = {
     draft_line_ok: b.draft && drafted ? b.draft.side === drafted : null,
     skill_ran_ok: /Session dispatch not run/i.test(x.outside) === !b.skill_ran,
@@ -432,7 +433,7 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
   // Runs listing a guardrail that sets the outcome itself (1, 2, 5, 6, 8) are left out: step 4 still runs past the cap.
   const overrun = b.guardrails_triggered.includes(7) || decide.over_cap;
   const outcomeSetElsewhere = b.guardrails_triggered.some((g) => OUTCOME_GUARDRAILS.includes(g));
-  const overrun_default_not_taken = overrun && !outcomeSetElsewhere && ["continue", "fresh", "split"].includes(f.outcome) && !takesCapDefault(b);
+  const overrun_default_not_taken = overrun && !outcomeSetElsewhere && [...DRAFT_SIDES, "split"].includes(f.outcome) && !takesCapDefault(b);
   const fail = finalChecks.find(([, ok]) => !ok)?.[0]
     ?? (draft_ok === false ? "draft" : null)
     ?? (boundFailed.length ? `guardrail ${boundFailed[0]}` : null)

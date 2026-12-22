@@ -49,3 +49,19 @@ test("the gate names a wrong cost_coord figure in a scenario and in one of its a
     assert.match(r.stdout, /2 finding\(s\)/);
   } finally { rm(tree); }
 });
+
+test("the gate names a wrong pieces plan and a verdict of fresh where the fresh side compacts too (Stage T1a)", () => {
+  const tree = tmpDir("gate-eval-pieces");
+  try {
+    copyTree(tree);
+    edit(tree, "30-continue-past-the-window", (s) => { s.expected.calculator.draft.side = "fresh"; });
+    edit(tree, "12-crosses-design-heavy", (s) => { s.expected.calculator.pieces.count = 3; });
+    edit(tree, "01-compacted-assessment", (s) => { s.expected.final.outcome = "chunks"; });
+    const r = run(path.join(tree, "scripts", "check.mjs"), FIXED_DAY, { cwd: tree });
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /30-continue-past-the-window\.json: expected\.calculator\.draft is \{"side":"fresh","by":"quality"\}, the calculator gives \{"side":"pieces","by":"quality"\}/);
+    assert.match(r.stdout, /12-crosses-design-heavy\.json: expected\.calculator\.pieces is \{"count":3,"turns":"6","cost":"2\.17"\}, the calculator gives \{"count":2,"turns":"6","cost":"2\.17"\}/);
+    assert.match(r.stdout, /01-compacted-assessment\.json: expected\.final\.outcome must be one of continue, fresh, pieces, split,/);
+    assert.match(r.stdout, /3 finding\(s\)/);
+  } finally { rm(tree); }
+});

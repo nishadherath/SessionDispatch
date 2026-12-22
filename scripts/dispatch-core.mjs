@@ -13,15 +13,19 @@
 // midpoint, C_start + (t - 1/2) * G between compactions, which makes the
 // per-turn sum equal the closed form T * C_avg of step 1.3 whenever no tier
 // applies; the gate checks the examples on that identity.
-// Five formulas are kept, selected by name, each adding to the one before:
+// Six formulas are kept, selected by name, each adding to the one before:
 // 2026-10-27 (as the records of that date applied it); 2026-10-29 (growth
 // F + O, the miss term, the handoff at the current model); 2026-11-10
 // (cost_coord, the session that coordinates a dispatched plan); 2026-11-11
 // (every cache write at the row's price for the lifetime ttl the harness
-// writes, and a coordinator the plan names is another session); 2026-12-12, in
-// force (design change C10: every session compacts before a turn that would
-// end above K, goes back to B + S + R and grows again, and pays the compaction
-// penalty once for each compaction, the fresh side and the coordinator too).
+// writes, and a coordinator the plan names is another session); 2026-12-12
+// (design change C10: every session compacts before a turn that would end
+// above K, goes back to B + S + R and grows again, and pays the compaction
+// penalty once for each compaction, the fresh side and the coordinator too);
+// 2026-12-22, in force (decision D30: the costs of 2026-12-12 to the cent, and
+// a verdict rule: where the rules give fresh and the fresh side compacts too,
+// the verdict is pieces that each end at or below K. It has its own date
+// because records of 2026-12-12 state "fresh" in that case).
 // Before 2026-12-12 the context grows as C_start + T * G without a limit and
 // only the continue side and a coordinator pay one penalty when they pass K.
 
@@ -30,8 +34,11 @@ export const FORMULA_GROWTH = "2026-10-29";
 export const FORMULA_COORD = "2026-11-10";
 export const FORMULA_TTL = "2026-11-11";
 export const FORMULA_WINDOW = "2026-12-12";
-export const FORMULA_IN_FORCE = FORMULA_WINDOW;
-export const FORMULAS = Object.freeze([FORMULA_OLD, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW]);
+export const FORMULA_PIECES = "2026-12-22";
+export const FORMULA_IN_FORCE = FORMULA_PIECES;
+export const FORMULAS = Object.freeze([FORMULA_OLD, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES]);
+// The sides a computed draft can give (step 2, the verdict rule), for the gate and the scorer.
+export const DRAFT_SIDES = Object.freeze(["continue", "fresh", "pieces"]);
 // SKILL.md step 1.2, S: the tokens a compaction keeps above the baseline B (its
 // summary and the messages it preserves). Measured in the Claude Code desktop
 // app: postTokens 21,080 to 40,783 in seven compactions, mean 29,409 (the
@@ -47,6 +54,8 @@ export const COORD_F_DEFAULT = 3000;
 export const COORD_O_DEFAULT = 3000;
 // SKILL.md step 2 verdict rule; retuned only on evaluation data (Stage F2).
 export const BAND_PERCENT = 10;
+// SKILL.md guardrail 1: no handoff at the same class for work under this many turns.
+export const HANDOFF_FLOOR_TURNS = 10;
 export const CLASS_RANK = Object.freeze({ haiku: 1, sonnet: 2, opus: 3, fable: 4 });
 const PRICE_KEYS = ["input", "output", "cache_read", "cache_write"];
 const USD_PER_TOKEN_PER_TABLE_UNIT = 1e-6; // table figures are USD per million tokens
@@ -333,13 +342,45 @@ export function freshSide(inp, current, target, coordinator) {
   return { model: target.id, handoff, ...fs, coord, total: handoff + fs.total + coord.total };
 }
 
-/** Step A in full: both sides and the draft verdict. */
+/**
+ * The stage as pieces that each end at or below K (step 2, rule 4), or null where
+ * the formula has no such rule or the fresh side never compacts. At the stage's R
+ * a piece holds `turnsMax` = floor((K - B - R) / G) turns, so the stage needs
+ * `count` = ceil(T / turnsMax) of them, as equal as whole turns allow. Each is a
+ * fresh session on the target: its own first read and one handoff H (the first
+ * written by this session, each later one by the piece before it), its share of M,
+ * and cost_coord for `count` pieces; L falls on the first piece. `count` and
+ * `total` are null when no turn fits at this R; `possible` is false when none fits
+ * at any R, and `maxR` is the largest R that leaves room for one turn.
+ */
+export function piecesPlan(inp, current, target, coordinator) {
+  if (!formulaHas(inp.formula, FORMULA_PIECES)) return null;
+  const g = growth(inp);
+  if (g.nFresh === 0) return null;
+  const maxR = inp.K - inp.B - g.G;
+  const room = inp.K - inp.B - inp.R;
+  const turnsMax = room >= g.G && g.G > 0 ? Math.floor(room / g.G) : 0;
+  const base = { turnsMax, maxR, possible: maxR >= 0 };
+  if (turnsMax === 0) return { ...base, count: null, turns: [], total: null };
+  const count = Math.ceil(inp.T / turnsMax);
+  const longer = inp.T % count;
+  const turns = Array.from({ length: count }, (_, k) => Math.floor(inp.T / count) + (k < longer ? 1 : 0));
+  const sessions = turns.map((T, k) => freshSession(target, { B: inp.B, R: inp.R, T, G: g.G, O: inp.O, M: (g.M * T) / inp.T, L: k === 0 ? g.L : 0, ttl: effectiveTtl(inp), window: windowOf(inp, inp.R) }));
+  const first = sessions.reduce((sum, x) => sum + x.first, 0);
+  const work = sessions.reduce((sum, x) => sum + x.total - x.first, 0);
+  const handoffs = inp.H * (ratesAt(current, inp.C0).out + (count - 1) * ratesAt(target, 0).out);
+  const coord = planCoord(inp, current, coordinator, count);
+  return { ...base, count, turns, handoffs, first, work, coord, total: handoffs + first + work + coord.total };
+}
+
+/** Step A in full: both sides, the pieces where the fresh side compacts, and the draft verdict. */
 export function stepA(inp, current, target, coordinator) {
   const g = growth(inp);
   const cont = continueSide(inp, current);
   const fresh = freshSide(inp, current, target, coordinator);
+  const pieces = piecesPlan(inp, current, target, coordinator);
   const classUp = CLASS_RANK[target.class] > CLASS_RANK[current.class];
-  return { formula: inp.formula, ...g, cont, fresh, classUp, verdict: draftVerdict(cont.total, fresh.total, { compacted: inp.compacted, crosses: g.crosses, classUp }) };
+  return { formula: inp.formula, ...g, cont, fresh, pieces, classUp, verdict: draftVerdict(cont.total, fresh.total, { compacted: inp.compacted, crosses: g.crosses, classUp, pieces }) };
 }
 
 /**
@@ -389,14 +430,34 @@ export function pieceCost(inp, model, piece) {
   return freshSession(model, { B, R: piece.R, T: piece.T, G, O: piece.O, M: piece.M ?? 0, ttl, window: windowOf(inp, piece.R, B) });
 }
 
-/** The verdict rule of step 2: the band, then the quality terms. */
-export function draftVerdict(costContinue, costFresh, { compacted, crosses, classUp }) {
+/** Rules 1 to 3 of step 2: the class, the band, then the quality terms. */
+function sideRule(costContinue, costFresh, { compacted, crosses, classUp }) {
   const margin = Math.abs(costContinue - costFresh);
   const smaller = Math.min(costContinue, costFresh);
   const percent = smaller > 0 ? (margin / smaller) * 100 : Infinity;
   if (classUp) return { side: "fresh", by: "class", margin, percent };
   if (percent > BAND_PERCENT) return { side: costContinue < costFresh ? "continue" : "fresh", by: "cost", margin, percent };
   return { side: compacted || crosses ? "fresh" : "continue", by: "quality", margin, percent };
+}
+
+/**
+ * The verdict rule of step 2. `pieces` is piecesPlan's result: null leaves rules 1
+ * to 3 alone, as every formula before 2026-12-22 does. With it, rule 4 turns fresh
+ * into pieces, by the same reason. By cost, the pieces must beat continuing by more
+ * than the band themselves; where they do not (`costFails`), the quality terms
+ * decide between pieces and continue. `whole` is rule 5's verdict for a stage that
+ * no split helps: rules 1 to 3 with `crosses` false, because both sides reach K. It
+ * is the draft itself, marked `noSplit`, where no turn fits at any R. The margin is
+ * always continue against fresh.
+ */
+export function draftVerdict(costContinue, costFresh, { compacted, crosses, classUp, pieces = null }) {
+  const v = sideRule(costContinue, costFresh, { compacted, crosses, classUp });
+  if (!pieces || v.side !== "fresh") return v;
+  const whole = sideRule(costContinue, costFresh, { compacted, crosses: false, classUp });
+  if (!pieces.possible) return { ...whole, noSplit: true };
+  const costFails = v.by === "cost" && !(pieces.total !== null && costContinue - pieces.total > (BAND_PERCENT / 100) * pieces.total);
+  if (costFails && !compacted && !crosses) return { ...v, side: "continue", by: "quality", costFails };
+  return { ...v, side: "pieces", by: costFails ? "quality" : v.by, costFails, whole };
 }
 
 /** Round half away from zero at `places`, immune to binary noise below 1e-6. */

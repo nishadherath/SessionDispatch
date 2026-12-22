@@ -44,7 +44,7 @@ Prose rules for everything you write under this skill: Australian
 English, no em-dashes, no AI-telltale vocabulary (the engineering
 persona's section 14.1 lists it), numbers with their units and sources.
 
-**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status).
+**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status). The verdict `pieces`, for a stage where n_fresh is 1 or more (step 2, rules 4 and 5, formula 2026-12-22), is newer than these runs, so no count here measures it.
 
 ## 0. Should this skill run at all
 
@@ -331,7 +331,8 @@ compaction: n_cont times to continue, n_fresh times in a fresh session,
 and a coordinator, an acceptance session or a piece on its own working
 set (C_re = B + S + its R, Ra for an acceptance; a piece's own B). If
 the stage is design-heavy and `crosses` is true, guardrail 2 applies
-and the arithmetic is moot: the verdict is "fresh".
+and the arithmetic is moot: the verdict is "fresh", or "pieces" where
+n_fresh is 1 or more (rule 4 below).
 
 `penalty_loss`: the unrecorded context you choose not to write into the
 handoff. Price it as L turns at the fresh session's average:
@@ -357,6 +358,21 @@ fresh never pays off on cost. If T is under T*, write "Draft verdict:
 continue, by break-even, T <n> under T* <n>" and go to step 3; Step A
 is settled in one line. Otherwise compute both sides in full.
 
+`cost_pieces`: only where n_fresh is 1 or more. It prices the stage as
+n_p fresh sessions that each end at or below K (rule 4 below), so no
+session pays penalty_compaction. The calculator prints it. By hand, with
+a = floor((K - B - R) / G), the turns that fit in one piece at the
+stage's R:
+
+```
+n_p         = ceil(T / a)                          (pieces, as equal as whole turns allow)
+C_piece     = B + R + (T / n_p) * G / 2
+cost_pieces = H * p_output[current] + (n_p - 1) * H * p_output   (one handoff for each piece)
+            + n_p * (B + R) * p_cache_write                      (one first read for each piece)
+            + the T, M and L terms of cost_fresh, with C_piece for C_fresh
+            + cost_coord for n_p pieces
+```
+
 Verdict rule:
 
 1. If the target class is above the current one, fresh wins, by class.
@@ -367,12 +383,51 @@ Verdict rule:
    continue side reaches K); otherwise
    continue, because a handoff is work and a fresh session starts
    colder.
-4. Write the verdict as: "Draft verdict: <continue | fresh>, by <class |
-   cost | quality | break-even>, margin <amount and percent of the
-   smaller>."
+4. Where rules 1 to 3 or guardrail 2 give fresh and n_fresh is 1 or
+   more, the verdict is `pieces`, by the same reason: split the stage
+   into pieces that each end at or below K. One fresh session would reach
+   K too, and this skill at its start would say fresh again, with no end.
+   A verdict of continue stays, whatever n_fresh is.
+   - A piece of T_i turns that reads R_i ends at or below K when
+     B + R_i + T_i * G is not above K. At the stage's R a piece holds at
+     most `a` turns, so there are n_p pieces. A piece with a smaller R_i
+     can hold more turns; where `a` is 0, only a smaller R_i can help.
+   - By cost, the pieces must win themselves: where cost_pieces is not
+     below cost_continue by more than 10 percent of the smaller, the
+     quality terms of rule 3 decide between pieces and continue.
+   - The session of a piece runs this skill on that piece, not on the
+     stage. The piece does not reach K, so the verdict there is continue.
+5. Where no split helps, the stage runs whole, in one session. There are
+   three cases:
+   - No turn fits: B + R_i + G is above K at the smallest R_i that a
+     piece can have. C_re + G above K is not this case, because a piece
+     never compacts.
+   - The pieces have fewer than 10 turns each at the smallest R_i, and
+     guardrail 2 does not apply: guardrail 1 refuses such handoffs.
+   - The stage is one piece: no point inside it leaves a consistent tree,
+     an oracle that can run, and a rest that a handoff can carry.
 
+   A fresh session then reaches K too, so `crosses` counts against
+   neither side. Read rules 1 to 3 again with it as false: within 10
+   percent, fresh only when this session has compacted, else continue.
+   Write "one piece, <n> compactions accepted, because <case>" in the
+   record and in the handoff; the session that runs the stage does not
+   hand it off again because of K. Two stages must not run
+   whole on this rule: a design-heavy one that would compact (guardrail 2)
+   and one where C_re + G is above K (it compacts before every turn). For
+   these, stop and give the operator the five-line escalation (the
+   persona's section 3.4) with three options: a smaller stage or R, a
+   model or harness with a larger window, or a yes to the compactions.
+6. Write the verdict as: "Draft verdict: <continue | fresh | pieces>, by
+   <class | cost | quality | break-even>, margin <amount and percent of
+   the smaller>." The margin is always cost_continue against cost_fresh.
+
+Records that name the formula of 2026-12-12 (those dated 2026-12-12 to
+2026-12-22, before Stage T1) used the same costs without rules 4 and 5: a
+fresh side that also compacts got "fresh". `node scripts/dispatch.mjs
+--formula 2026-12-12` reproduces them.
 Records that name the formula of 2026-11-11 (those dated 2026-11-11 to
-2026-12-12, before Stage N2f) used everything above without
+2026-12-12, before Stage N2f) used those costs without
 compactions: the context grows as C0 + T * G with no limit, C_cont and
 C_fresh are always the usual case's figures of step 1.3, and only the
 continue side and a coordinator that cross K pay penalty_compaction,
@@ -415,6 +470,8 @@ matrix row 1 or 2 work (the persona's section 3.5). If it cannot, the
 split is a figure in the record that shows what a sharper brief would
 save, not a plan. When it is an option and is cheaper than fresh by
 more than 10 percent, it is the plan for step 3, with three pieces.
+Where the verdict is `pieces`, price this split for one piece (its T and
+R), not for the stage: its run would reach K as the fresh side does.
 
 Time: a handoff costs about 10 minutes to write and commit and about 5
 minutes for the new session to read. Add this to the fresh side's
@@ -561,7 +618,10 @@ arithmetic says.
    matrix exists to prevent, and the sub-agent avoids it at no cost.
 2. Never continue a design-heavy stage across a compaction. If the
    stage is design-heavy and `crosses` is true, or the session has
-   compacted already, the verdict is "fresh".
+   compacted already, the verdict is "fresh", or "pieces" where n_fresh
+   is 1 or more (step 2, rule 4): a fresh session that also compacts
+   breaks this rule too. Where no split helps, the operator decides
+   (step 2, rule 5).
 3. Never give an irreversible or outward-facing step (push, delete,
    release, purchase, message, anything that leaves the machine) to a
    class below Opus without a human approval step written into the

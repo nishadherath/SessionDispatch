@@ -52,7 +52,7 @@ function termCost(section, term) {
   const at = section.indexOf(term);
   if (at < 0) return null;
   let win = section.slice(at + term.length);
-  const stop = win.search(/cost_fresh|cost_continue|cost_split|Draft verdict|\n\n|[;,.] T\* |\nT\* /);
+  const stop = win.search(/cost_fresh|cost_continue|cost_split|cost_pieces|Draft verdict|\n\n|[;,.] T\* |\nT\* /);
   if (stop >= 0) win = win.slice(0, stop);
   win = win.slice(0, 400);
   const eq = [...win.matchAll(new RegExp(String.raw`=\s*${NUM}\s*USD`, "g"))];
@@ -115,7 +115,7 @@ export function parseDecision(section, fileName) {
   else if (/Session dispatch not run|^\s*Not run\b/m.test(section)) out.kind = "not-run";
   else if (/^\s*Decided in [^\n]* Step B/m.test(section)) out.kind = "inherited";
 
-  const drafts = [...section.matchAll(/[Dd]raft verdict(?: for each)?:?\s*(continue|fresh|split)\b/g)];
+  const drafts = [...section.matchAll(/[Dd]raft verdict(?: for each)?:?\s*(continue|fresh|pieces|split)\b/g)];
   out.runs = drafts.length;
   let marginZone = null;
   if (drafts.length) {
@@ -124,7 +124,7 @@ export function parseDecision(section, fileName) {
     marginZone = section.slice(d.index, d.index + 300);
     out.draftBasis = baseOf(marginZone);
   } else {
-    const v = /verdict is (fresh|continue|split) (by \w[\w-]*)/.exec(section);
+    const v = /verdict is (fresh|continue|pieces|split) (by \w[\w-]*)/.exec(section);
     if (v) { out.draftVerdict = v[1]; out.draftBasis = baseOf(v[2]); marginZone = section.slice(v.index, v.index + 300); }
   }
   const mm = new RegExp(String.raw`margins? ${NUM} USD`).exec(marginZone ?? "") ?? new RegExp(String.raw`margins? ${NUM} USD`).exec(section);
@@ -140,7 +140,7 @@ export function parseDecision(section, fileName) {
     finalText = bold ? bold[1] : line ? line[1] : null;
   }
   if (finalText) {
-    const w = /^\W*(?:Final verdict:?\s*)?(continue|fresh|split)\b/i.exec(finalText.replace(/\*+/g, ""));
+    const w = /^\W*(?:Final verdict:?\s*)?(continue|fresh|pieces|split)\b/i.exec(finalText.replace(/\*+/g, ""));
     if (w) out.verdict = w[1].toLowerCase();
     out.basis = baseOf(finalText.slice(0, 300));
   }
@@ -257,11 +257,12 @@ const tally = (items, keyFn) => { const m = new Map(); for (const it of items) {
 export function summarise({ records, inputs, ledger }) {
   const real = records.filter((r) => r.kind !== "pointer");
   const verdicts = tally(real, (r) => r.verdict ?? "no verdict read");
-  const byBasis = tally(real.filter((r) => r.verdict === "continue" || r.verdict === "fresh" || r.verdict === "split"), (r) => r.basis ?? "not recorded");
+  const byBasis = tally(real.filter((r) => ["continue", "fresh", "pieces", "split"].includes(r.verdict)), (r) => r.basis ?? "not recorded");
   const withBoth = real.filter((r) => r.costContinue !== null && r.costFresh !== null);
   const withMargin = real.filter((r) => r.margin !== null);
   const deciding = real.filter((r) => r.deciding !== null);
   // A saving: the chosen side is the cheaper side of the two recorded costs. A price paid: it is the dearer side.
+  // Pieces and a split have a third cost (cost_pieces, cost_split), so neither counts here.
   const chosenSaving = (r) => {
     if (r.costContinue === null || r.costFresh === null) return null;
     if (r.verdict === "fresh") return r.costContinue - r.costFresh;
@@ -339,7 +340,7 @@ export function renderReport({ today, records, skipped, unread, inputs, inputUnr
 
   o.push(`## 3. Verdicts by type`, "");
   o.push(table(["Verdict", "Decisions"], Object.entries(s.verdicts).map(([k, v]) => [k, v])), "");
-  o.push(`Basis of the continue, fresh and split verdicts:`, "");
+  o.push(`Basis of the continue, fresh, pieces and split verdicts:`, "");
   o.push(table(["Basis", "Decisions"], Object.entries(s.byBasis).map(([k, v]) => [k, v])), "");
   o.push(`The basis "not recorded" means that the record names a verdict and no reason in the words "by class", "by cost" or the like.`, "");
 
