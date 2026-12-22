@@ -186,6 +186,9 @@ test("the gate agrees on 2026-11-18 (0), 2026-11-19 (2) and 2026-11-30 (2)", () 
     // A model note read after the day under test would be a future date: leave only the notes fetched by 2026-11-18.
     const mdir = path.join(tree, "models");
     for (const n of fs.existsSync(mdir) ? fs.readdirSync(mdir) : []) if (n.endsWith(".md") && (fs.readFileSync(path.join(mdir, n), "utf8").match(/^fetched:\s*(\S+)/m)?.[1] ?? "") > "2026-11-18") fs.unlinkSync(path.join(mdir, n));
+    // The plan template names the models of the newest table: give it the ones the table of the day under test lists.
+    const plan = path.join(tree, "templates", "dispatch-plan.json");
+    fs.writeFileSync(plan, fs.readFileSync(plan, "utf8").replace(/claude-(sonnet|opus)-[\d-]+\d/g, "claude-$1-5-5"));
     for (const [today, expected] of [["2026-11-18", 0], ["2026-11-19", 2], ["2026-11-30", 2]]) {
       const r = run(path.join(tree, "scripts", "check.mjs"), ["--today", today], { cwd: tree });
       assert.equal(r.status, expected, `gate on ${today}: ${r.out}`);
@@ -294,7 +297,9 @@ test("effort_fetched has no maximum age: an old read date adds no error and no s
   const r = curCheck(t);
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.stale, []);
-  assert.deepEqual(staleFamilies(t, new Date(Date.parse(cur.table_date) + 15 * 86400000).toISOString().slice(0, 10)).map((s) => s.family), ["anthropic", "openai", "google", "deepseek", "kimi", "glm"]); // the price rule, unchanged
+  // One day past max_age_days from the table's own date: every fetched date is on or before it, so all are stale after any refresh.
+  const late = new Date(Date.parse(t.table_date) + (t.max_age_days + 1) * 86400000).toISOString().slice(0, 10);
+  assert.deepEqual(staleFamilies(t, late).map((s) => s.family), ["anthropic", "openai", "google", "deepseek", "kimi", "glm"]); // the price rule, unchanged
 });
 
 test("a table from before the field (no effort keys at all) is still valid, so older tables keep validating", () => {

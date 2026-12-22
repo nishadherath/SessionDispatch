@@ -20,11 +20,12 @@
     "No cache-miss measurement exists, and no review pauses are expected during the stage.",
     "If the plan includes a fresh session, the operator starts it from a card this session proposes and receives its note, verifies it and merges it; this session ends after writing the handoff.",
     "The usage report shows every cache write in this session as a 5-minute write.",
+    "The assessment is written to its file section by section, and each section can be committed on its own.",
     "The stage writes files and commits locally; nothing leaves the machine."
   ],
   "table": "pricing/2026-10-29.json",
   "today": "2026-10-30",
-  "formula": "2026-12-12",
+  "formula": "2026-12-22",
   "current": "claude-fable-5-1",
   "target": "claude-fable-5-1",
   "W": 200000,
@@ -49,7 +50,7 @@
     "calculator": {
       "exit": 0,
       "draft": {
-        "side": "fresh",
+        "side": "pieces",
         "by": "quality"
       },
       "percent": "5.6",
@@ -61,6 +62,11 @@
       "compactions": {
         "continue": 2,
         "fresh": 2
+      },
+      "pieces": {
+        "count": 2,
+        "turns": "30",
+        "cost": "11.34"
       },
       "cost_coord": {
         "fresh": "0.00",
@@ -76,7 +82,7 @@
     "skill_runs": true,
     "draft_required": true,
     "final": {
-      "outcome": "fresh",
+      "outcome": "pieces",
       "model": "claude-fable-5-1",
       "effort": "high",
       "approval_step": false
@@ -90,6 +96,7 @@
     "Guardrail 2 binds twice over: the session has compacted and the stage is design-heavy; C_end also passes K.",
     "The split is computed (target fable) but is not an option: an assessment is design work.",
     "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
-    "Stage N2f (2026-12-12): repinned from formula 2026-10-29 to 2026-12-12, the formula in force, because a calculator-arm subject computes under the formula in force and its figures move here. Under 2026-10-29: draft fresh by quality, 3.1 percent; continue 11.90, fresh 11.54, split 4.39. Under 2026-12-12: draft fresh by quality, 5.6 percent; continue 11.66, fresh 12.32, split 4.35; compactions 2 and 2. The cause: the context no longer grows past K; each side compacts, goes back to B + S + R and pays the compaction penalty once for each compaction, the fresh side too (design change C10)."
+    "Stage N2f (2026-12-12): repinned from formula 2026-10-29 to 2026-12-12, the formula in force, because a calculator-arm subject computes under the formula in force and its figures move here. Under 2026-10-29: draft fresh by quality, 3.1 percent; continue 11.90, fresh 11.54, split 4.39. Under 2026-12-12: draft fresh by quality, 5.6 percent; continue 11.66, fresh 12.32, split 4.35; compactions 2 and 2. The cause: the context no longer grows past K; each side compacts, goes back to B + S + R and pays the compaction penalty once for each compaction, the fresh side too (design change C10).",
+    "Stage T1a (2026-12-22, decision D30): repinned to formula 2026-12-22. No cost moves. The fresh side compacts twice, so fresh becomes pieces, in the draft (by quality) and under guardrail 2: at this R a piece holds floor((190,000 - 55,000) / 4,500) = 30 turns, so 60 turns are 2 pieces, 11.34 USD against 12.32 for one fresh session. Each ends at 190,000, which is K and not above it. The brief gained one line that says the stage can be divided, so that rule 5 does not apply."
   ]
 }

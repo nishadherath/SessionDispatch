@@ -8,15 +8,12 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { addNullPrice, copyTree, FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
-import { newestTableFile } from "./price-table.mjs";
+import { addNullPrice, copyTree, FIXTURES, ROOT, newestTableDay, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 
 const runGate = (tree, args = []) => run(path.join(tree, "scripts", "check.mjs"), args, { cwd: tree });
 
-// The day of the newest table in the tree, so that neither a stale table nor a figure dated after
-// "today" can fail a test that expects a finding count. A day written here went out of date with the
-// next price refresh.
-const FIXED_DAY = ["--today", JSON.parse(fs.readFileSync(newestTableFile(path.join(ROOT, "pricing")), "utf8")).table_date];
+// The day of the newest price table: its families are then inside max_age_days and no model note is dated after it, so neither a stale table nor a future note can fail a test that expects a finding count.
+const FIXED_DAY = ["--today", newestTableDay()];
 
 function withTree(label, fn) {
   const tree = tmpDir(label);
@@ -456,5 +453,23 @@ test("a map value outside levels, or a map that goes down, in the table in force
     assert.match(r.stdout, /gemini-4-carbon\.effort\.map\.xhigh must be one of levels \(low, medium, high\), found "xhigh"/);
     assert.match(r.stdout, /claude-opus-5-5\.effort\.map goes down: max is "low", below xhigh "xhigh"/);
     assert.match(r.stdout, /2 finding\(s\)/);
+  });
+});
+
+// Stage T1a (decision D30): the same inputs under formula 2026-12-22 give pieces, and a stated cost_pieces is recomputed.
+test("the N2f example under formula 2026-12-22 must say pieces, and a wrong cost_pieces exits 1", () => {
+  withTree("gate-pieces", (tree) => {
+    const ex = "2026-12-12-sessiondispatch-stage-n2f.md";
+    mutateExample(tree, ex, "| Formula | 2026-12-12 |", "| Formula | 2026-12-22 |");
+    let r = runGate(tree);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /Draft verdict says fresh, the arithmetic says pieces \(by cost\)/);
+    mutateExample(tree, ex, "Draft verdict: fresh, by cost, margin 12.36 USD", "Draft verdict: pieces, by cost, margin 12.63 USD");
+    mutateExample(tree, ex, "T* = n/a: the model changes; compare the totals\n", "T* = n/a: the model changes; compare the totals\ncost_pieces on claude-opus-5-5: 3 pieces\n  = 1.00 USD\n");
+    r = runGate(tree);
+    assert.equal(r.status, 1, r.out);
+    assert.doesNotMatch(r.stdout, /the arithmetic says|missing a line starting/);
+    assert.match(r.stdout, /Draft verdict: margin 12\.63 USD, the inputs give 12\.3/);
+    assert.match(r.stdout, /Step A: cost_pieces is 1\.00 USD, the inputs give 31\.\d+ under formula 2026-12-22/);
   });
 });

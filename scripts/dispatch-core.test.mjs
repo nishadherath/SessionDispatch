@@ -11,7 +11,7 @@ import {
   FORMULAS, FORMULA_IN_FORCE, COORD_F_DEFAULT, COORD_O_DEFAULT, validateInputs, findModel, modelForClass,
   sessionTurns, freshSession, coordCost, continueSide, freshSide, splitCost, stepA, breakEven, roundTo,
   effectiveTtl, missingPrices, ratesAt, planCoord,
-  FORMULA_TTL, FORMULA_WINDOW, KEEP_DEFAULT, contextPath, windowOf, pieceCost, growth,
+  FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES, KEEP_DEFAULT, draftVerdict, piecesPlan, contextPath, windowOf, pieceCost, growth,
 } from "./dispatch-core.mjs";
 import { ROOT } from "./fixtures/helpers.mjs";
 
@@ -218,9 +218,9 @@ const wSonnet = modelForClass(wTable, "anthropic", "sonnet");
 const probe = { W: 400000, K: 368000, C0: 157349, compacted: false, T: 80, F: 6500, O: 4000, B: 88413, R: 64000, H: 5000, M: 0, L: 0, ttl: "1h" };
 const at = (formula, extra = {}) => ({ ...probe, ...extra, formula });
 
-test("five formulas, the window's in force; S defaults to the measured 30,000", () => {
-  assert.deepEqual([...FORMULAS], ["2026-10-27", "2026-10-29", "2026-11-10", "2026-11-11", "2026-12-12"]);
-  assert.equal(FORMULA_IN_FORCE, FORMULA_WINDOW);
+test("six formulas, the pieces' in force; S defaults to the measured 30,000", () => {
+  assert.deepEqual([...FORMULAS], ["2026-10-27", "2026-10-29", "2026-11-10", "2026-11-11", "2026-12-12", "2026-12-22"]);
+  assert.equal(FORMULA_IN_FORCE, FORMULA_PIECES);
   assert.equal(KEEP_DEFAULT, 30000);
   assert.equal(windowOf(at(FORMULA_TTL), probe.R), null, "no window before 2026-12-12");
   assert.deepEqual(windowOf(at(FORMULA_WINDOW), probe.R), { K: 368000, cRe: 88413 + 30000 + 64000, rewrite: 94000, restate: 5000 });
@@ -354,4 +354,99 @@ test("a coordinator pays the penalty once for each compaction and restarts at B 
   assert.ok(Math.abs(old.penaltyCompaction - once) < 1e-9, "formula 2026-11-11: once, R and H only");
   assert.ok(sessionTurns(wFable, { cStart: 0, T: 1, G: 1, O: 1, M: 0, ttl: "1h" }).penalty === 0);
   assert.equal(freshSession(wFable, { B: 1, R: 1, T: 1, G: 1, O: 1, ttl: "1h" }).penaltyCompaction, 0);
+});
+
+// Formula 2026-12-22 (Stage T1a, decision D30): the costs of 2026-12-12 and a new verdict rule.
+// Where the rules give fresh and the fresh side compacts too, a fresh session that runs the
+// skill at its start gets fresh again (finding A1), so the verdict is pieces that each end at
+// or below K. The probe is that case: 4 compactions on each side, same model.
+test("D30: fresh becomes pieces where the fresh side compacts too; 2026-12-12 still says fresh, and no cost moves", () => {
+  const was = stepA(at(FORMULA_WINDOW), wSonnet, wSonnet), now = stepA(at(FORMULA_PIECES), wSonnet, wSonnet);
+  assert.equal(now.nFresh, 4);
+  assert.deepEqual([was.verdict.side, was.verdict.by], ["fresh", "quality"]);
+  assert.deepEqual([now.verdict.side, now.verdict.by], ["pieces", "quality"]);
+  assert.equal(now.cont.total, was.cont.total);
+  assert.equal(now.fresh.total, was.fresh.total);
+  assert.equal(was.pieces, null, "no pieces plan before 2026-12-22");
+  // By class too: the target is above the current class.
+  const up = stepA(at(FORMULA_PIECES), wSonnet, wOpus).verdict;
+  assert.deepEqual([up.side, up.by], ["pieces", "class"]);
+});
+
+test("the pieces rule ends: a session that runs one piece never gets fresh or pieces for it", () => {
+  let cases = 0;
+  for (const T of [21, 45, 80, 133]) for (const R of [40000, 64000, 120000]) for (const G of [4000, 7000, 10500]) {
+    const inp = at(FORMULA_PIECES, { T, R, F: G - 1500, O: 1500, C0: 200000 });
+    const plan = piecesPlan(inp, wSonnet, wSonnet);
+    if (plan === null) { assert.equal(growth(inp).nFresh, 0); continue; }
+    assert.equal(plan.turns.reduce((x, y) => x + y, 0), T, "no turn is lost");
+    assert.equal(plan.count, Math.ceil(T / plan.turnsMax));
+    for (const t of plan.turns) {
+      assert.ok(inp.B + inp.R + t * G <= inp.K, `T ${T}, R ${R}, G ${G}: a piece of ${t} turns ends above K`);
+      const v = stepA({ ...inp, T: t, C0: inp.B + inp.R, compacted: false }, wSonnet, wSonnet).verdict;
+      assert.equal(v.side, "continue", `T ${T}, R ${R}, G ${G}: the piece of ${t} turns hands off again`);
+      cases += 1;
+    }
+    assert.ok(inp.B + inp.R + (plan.turnsMax + 1) * G > inp.K, "one turn more would pass K");
+  }
+  assert.ok(cases > 50, `${cases} pieces`);
+});
+
+test("cost_pieces is the sum of its sessions: n first reads, n handoffs, T turns, no compaction, cost_coord for n", () => {
+  const inp = at(FORMULA_PIECES, { M: 2, L: 3, To: 10 });
+  const p = piecesPlan(inp, wFable, wOpus);
+  assert.deepEqual([p.count, p.turnsMax, p.turns], [4, 20, [20, 20, 20, 20]]);
+  const u = 1e-6, G = 10500, avg = 88413 + 64000 + 10 * G, m = wOpus;
+  const cw = m.cache_write_1h * u, cr = m.cache_read * u, out = m.output * u;
+  assert.ok(Math.abs(p.handoffs - (5000 * wFable.output * u + 3 * 5000 * out)) < 1e-9, "the first at the current model, the rest at the target");
+  assert.ok(Math.abs(p.first - 4 * 152413 * cw) < 1e-9);
+  const turns = 80 * avg * cr + 80 * G * cw + 80 * 4000 * out + 2 * avg * (cw - cr) + 3 * (avg * cr + G * cw + 4000 * out);
+  assert.ok(Math.abs(p.work - turns) < 1e-9, `${p.work} against ${turns}`);
+  assert.equal(p.coord.pieces, 4);
+  assert.ok(Math.abs(p.total - (p.handoffs + p.first + p.work + p.coord.total)) < 1e-9);
+  // An uneven T: the pieces differ by one turn at most.
+  assert.deepEqual(piecesPlan(at(FORMULA_PIECES, { T: 41 }), wSonnet, wSonnet).turns, [14, 14, 13]);
+});
+
+test("continue is kept where the fresh side compacts and this session wins (scenario 31's shape)", () => {
+  const v = draftVerdict(3.78, 3.69, { compacted: false, crosses: false, classUp: false, pieces: { total: 3.5, possible: true } });
+  assert.deepEqual([v.side, v.by], ["continue", "quality"]);
+  const c = draftVerdict(1.65, 1.92, { compacted: false, crosses: true, classUp: false, pieces: { total: 2, possible: true } });
+  assert.deepEqual([c.side, c.by], ["continue", "cost"], "guardrail 2 changes the final verdict, not the draft");
+});
+
+test("by cost, the pieces must win the cost themselves; else the quality terms decide", () => {
+  const v = (total, extra = {}) => draftVerdict(10, 8, { compacted: false, crosses: false, classUp: false, pieces: { total, possible: true }, ...extra });
+  assert.deepEqual([v(8.5).side, v(8.5).by, v(8.5).costFails], ["pieces", "cost", false]);
+  assert.deepEqual([v(9.5).side, v(9.5).by, v(9.5).costFails], ["continue", "quality", true]);
+  assert.deepEqual([v(9.5, { crosses: true }).side, v(9.5, { crosses: true }).by], ["pieces", "quality"]);
+  assert.deepEqual([v(9.5, { compacted: true }).side, v(9.5, { compacted: true }).by], ["pieces", "quality"]);
+  assert.equal(v(null).side, "continue", "no piece fits at this R: no cost to win with");
+  assert.equal(v(8.5).percent, 25, "the margin stays continue against fresh");
+});
+
+test("a stage that cannot be split runs whole: crosses counts against neither side", () => {
+  const v = (cc, cf, extra = {}) => draftVerdict(cc, cf, { compacted: false, crosses: true, classUp: false, pieces: { total: cf, possible: true }, ...extra }).whole;
+  assert.deepEqual([v(10, 10.5).side, v(10, 10.5).by], ["continue", "quality"]);
+  assert.deepEqual([v(10, 10.5, { compacted: true }).side, v(10, 10.5, { compacted: true }).by], ["fresh", "quality"]);
+  assert.deepEqual([v(10, 8).side, v(10, 8).by], ["fresh", "cost"]);
+  assert.deepEqual([v(10, 10.5, { classUp: true }).side, v(10, 10.5, { classUp: true }).by], ["fresh", "class"]);
+});
+
+test("no split can help: B + R + G above K needs a smaller R, and B + G above K has no R that fits", () => {
+  // No turn fits at this R, and one fits at a smaller one: pieces, with no count and no cost.
+  const tight = { W: 400000, K: 368000, C0: 300000, compacted: false, T: 12, F: 2000, O: 1000, B: 88413, R: 278000, H: 3000, M: 0, L: 0, ttl: "1h", formula: FORMULA_PIECES };
+  assert.deepEqual(validateInputs(tight), []);
+  const p = piecesPlan(tight, wSonnet, wSonnet);
+  assert.deepEqual([p.turnsMax, p.count, p.total, p.possible, p.maxR], [0, null, null, true, 368000 - 88413 - 3000]);
+  // B + G is above K: no R fits, so the draft is the whole stage's verdict and never pieces.
+  const none = { ...tight, W: 200000, K: 100000, C0: 90000, B: 98000, R: 5000, S: 1000 };
+  assert.deepEqual(validateInputs(none), []);
+  assert.equal(piecesPlan(none, wSonnet, wSonnet).possible, false);
+  const v = stepA(none, wSonnet, wOpus).verdict;
+  assert.deepEqual([v.side, v.by, v.noSplit], ["fresh", "class", true]);
+  // C_re + G above K stops no split: a piece never compacts, so it never starts from C_re.
+  const thrash = { ...tight, W: 200000, K: 160000, C0: 126450, B: 86450, R: 45000, T: 30, F: 2500, O: 1500 };
+  assert.equal(growth(thrash).thrashes, true);
+  assert.equal(piecesPlan(thrash, wSonnet, wSonnet).turnsMax, 7);
 });

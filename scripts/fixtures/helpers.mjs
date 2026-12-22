@@ -55,3 +55,14 @@ export function run(script, args = [], opts = {}) {
 // An environment that points the home folder at a temp folder, so an
 // install lands there. Windows reads USERPROFILE, POSIX reads HOME.
 export const homeEnv = (home) => ({ HOME: home, USERPROFILE: home });
+
+/**
+ * The day of the newest price table by filename: a test's fixed "today" that is never before the
+ * table in force, so a price refresh does not break the tests that read it (each refresh did while
+ * the day was written by hand).
+ */
+export function newestTableDay() {
+  const days = fs.readdirSync(path.join(ROOT, "pricing")).map((n) => n.match(/^(\d{4}-\d{2}-\d{2})\.json$/)?.[1]).filter(Boolean).sort();
+  if (days.length === 0) throw new Error(`newestTableDay: no pricing/YYYY-MM-DD.json under ${ROOT}`);
+  return days[days.length - 1];
+}

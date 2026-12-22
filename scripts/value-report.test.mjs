@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { ROOT, run, tmpDir, rm } from "./fixtures/helpers.mjs";
-import { buildReport, decisionSection, parseDecision, readLedger, readRecords } from "./value-report.mjs";
+import { buildReport, decisionSection, parseDecision, readLedger, readRecords, summarise } from "./value-report.mjs";
 
 const SCRIPT = path.join(ROOT, "scripts", "value-report.mjs");
 const write = (root, rel, text) => {
@@ -213,4 +213,14 @@ test("on the live tree every section is read, pointed or named as unread; no tot
   for (const u of unread) assert.ok(u.reason.length > 0);
   for (const v of Object.values(sum.totals)) assert.ok(Number.isFinite(v));
   assert.ok(sum.totals.decidingUsd >= 0 && sum.totals.marginsRecordedUsd >= 0);
+});
+
+test("a pieces verdict is read with its basis, and counts as neither a saving nor a price paid", () => {
+  const text = "## Session dispatch decision\nDate: 2026-12-22. Decided by `claude-opus-5-6`, `high`.\ncost_continue = 10.38 USD\ncost_fresh = 11.03 USD\ncost_pieces = 11.26 USD\n"
+    + "Draft verdict: pieces, by quality, margin 0.65 USD (6.3 percent of the smaller).\n\n### Final verdict\n\nPieces, by quality, model claude-sonnet-5-5.\n";
+  const r = parseDecision(decisionSection(text), "2026-12-22-x.md");
+  assert.deepEqual([r.draftVerdict, r.verdict, r.basis, r.costContinue, r.costFresh, r.margin], ["pieces", "pieces", "quality", 10.38, 11.03, 0.65]);
+  const s = summarise({ records: [{ file: "x", ...r }], inputs: [], ledger: [] });
+  assert.deepEqual([s.verdicts, s.byBasis], [{ pieces: 1 }, { quality: 1 }]);
+  assert.deepEqual([s.totals.savedCount, s.totals.paidCount], [0, 0]);
 });
