@@ -55,8 +55,8 @@ belong to the dispatcher: do the piece, commit at each save point, and
 report to the dispatcher.
 
 When the orders conflict: quality first (each piece passes its oracle), then
-time within the 10 percent limit of step 3.2 rule 5, then cost. The
-guardrails of step 4 stay in force. One piece is a
+time (a faster plan may cost up to 2 times the cheapest one, step 3.2
+rule 5), then cost. The guardrails of step 4 stay in force. One piece is a
 correct answer when the work is one chain or is short: then nothing is
 delegated, there is no plan file, and the record holds the panel's lines.
 
@@ -96,7 +96,7 @@ Prose rules for everything you write under this skill: Australian
 English, no em-dashes, no AI-telltale vocabulary (the engineering
 persona's section 14.1 lists it), numbers with their units and sources.
 
-**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status). The verdict `pieces`, for a stage where n_fresh is 1 or more (step 2, rules 4 and 5, formula 2026-12-22), is newer than these runs, so no count here measures it.
+**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status). The verdict `pieces` (step 2, rules 4 and 5, formula 2026-12-22) and the standing orders are newer than these runs: on 2026-12-22 `claude-sonnet-5-6` at `medium` gave 3 of 3 on the scenarios with that verdict, 4 of 4 on those of the standing orders and 10 of 10 on the core set (`eval/results-2026-12-22.md`); no other class has run them.
 
 ## 0. Should this skill run at all
 
@@ -643,10 +643,14 @@ the 4,000 tokens.
      says: finish the whole task, work through usual errors, and stop
      only for a deliberate blocker.
 5. Time to results is the longest serial chain, not the sum. State the
-   chain, and cut that chain first. A smaller cut costs a first read and
-   To more turns: make a cut only for speed when it adds 10 percent or
-   less to the plan's cost. Above that, offer it to the operator with
-   both figures.
+   chain in turns, and cut that chain first. Each cut costs a first read
+   and To more turns, so price two plans, each with its `cost_coord`: the
+   cheapest one, and the one with the shortest chain. Take the shortest
+   chain when it costs up to 2 times the cheapest plan (the operator's
+   limit, 2026-12-22). Above that, take the fastest plan inside the limit,
+   and offer the faster one to the operator with both figures. A cut that
+   does not shorten the chain is made only when it lowers the cost. This
+   chooses the plan of step 3; it does not change the verdict of step 2.
 6. Sub-agents in the same session are started by this session with
    their model and effort set. A fresh session gets them from whoever
    starts it: where the harness lets a session start one with both set

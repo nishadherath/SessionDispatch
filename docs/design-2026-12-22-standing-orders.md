@@ -228,6 +228,13 @@ runs without that flag. `--check` reports the hook's state.
 
 ## 9. Changes after the acceptance (2026-12-22)
 
+0. **The limit for speed (decision D35, the operator, 2026-12-22: "Up to
+   double").** A plan with a shorter chain is taken when it costs up to 2
+   times the cheapest plan. This replaces the 10 percent of section 2,
+   decision 1. Reason: in scenario 32 the limit of 10 percent kept two
+   independent modules in one piece (8.44 USD and 40 turns against 5.07 USD
+   and 60 turns), against the operator's order 2.
+
 `docs/acceptance-2026-12-22-stage-u1.md` holds the findings. These rules
 replace what sections 5 and 6 say where they differ.
 

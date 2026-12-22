@@ -4,7 +4,8 @@ User-visible changes to SessionDispatch, newest first. One entry for each change
 
 - 2026-12-22: Stage U1, the operator's standing orders. `SKILL.md` opens with a block that
   holds for the whole run: analyse as a panel of experts, the best result for the lowest
-  cost, the fastest finish with nothing lost, reports and five-part decisions. An explicit
+  cost, the fastest finish with nothing lost, reports and five-part decisions. A plan with a
+  shorter chain is taken when it costs up to 2 times the cheapest plan. An explicit
   call of the skill always runs it. New run guide `templates/dispatch-run.md`.
 
 - 2026-12-22: New `scripts/plan-check.mjs` and `templates/dispatch-plan.json`. A run with a
