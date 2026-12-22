@@ -111,7 +111,9 @@ Run it when any of these holds:
 5. The operator asked for it, with `/session-dispatch` or in words. Then it
    always runs, for work of each size. One exception: when the whole text
    after the command is `off`, the operator ends the orders for this
-   session. Say so in one line and do nothing else of this skill.
+   session. Say so in one line and do nothing else of this skill. After
+   that, items 1 to 4 do not call the skill again in this session; only
+   the operator starts it again.
 
 Do not run it when the remaining work is under 10 turns and no other
 trigger holds. Write one line in the handoff instead: "Session dispatch
@@ -453,9 +455,9 @@ Verdict rule:
      below cost_continue by more than 10 percent of the smaller, the
      quality terms of rule 3 decide between pieces and continue.
    - The session of a piece takes its decision from the plan and does not
-     run this skill at its start. If a trigger of step 0 comes up later, it
-     runs the skill on that piece, not on the stage. The piece does not
-     reach K, so the verdict there is continue.
+     run this skill at its start. If its context later passes 60 percent of
+     the window, it runs the skill on that piece, not on the stage. The
+     piece does not reach K, so the verdict there is continue.
 5. Where no split helps, the stage runs whole, in one session. There are
    three cases:
    - No turn fits: B + R_i + G is above K at the smallest R_i that a
@@ -604,7 +606,8 @@ measured failure or an escalation trigger (the persona's section 3.3).
 Fill the panel table of the record first (order 0): the pieces come from
 it. Under it, write where two fields disagree, which one wins and why, and
 the cut that none of them proposed, or "none found" with what you tried.
-Like the plan file, the panel does not count against the 10 minutes.
+Like the plan file, the panel does not count against the 10 minutes or
+the 4,000 tokens.
 
 1. Steps that share none of a gate, a file set or a branch run at the
    same time, as parallel sub-agents in this session or as separate

@@ -234,9 +234,11 @@ replace what sections 5 and 6 say where they differ.
 1. **Own worktree.** In a plan with `repository: true`, the hook refuses the
    start of a piece that has `writes`, unless the piece gets its own
    worktree: `isolation: "worktree"` on an `Agent` call, a
-   `Worktree: <path>` line in the prompt, or, for `start_session`,
-   `use_worktree` not `false`.
-2. **The exit is the operator's.** A typed `/session-dispatch off` (the
+   `Worktree: <path>` line in the prompt that names a folder of another
+   checkout, or, for `start_session`, `use_worktree: true` (left out, the
+   tool can give the new session the same folder).
+2. **The exit is the operator's.** It holds until the operator's own
+   command arms the session again; a `Skill` call after it does not. A typed `/session-dispatch off` (the
    hook reads `command_args`; the whole text is the word `off`) disarms the
    session. A `Skill` call with the same argument does not, because the
    model makes that call. Each refusal for a missing line names this exit as

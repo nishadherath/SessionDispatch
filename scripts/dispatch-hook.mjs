@@ -150,11 +150,25 @@ function inSkillFolder(file) {
   });
 }
 
-// A Worktree line counts only when it names a folder that exists and is not the
-// dispatcher's own: "your own" or a path still to be made proves nothing.
+/** The top folder of the checkout that holds this path (the one with `.git`), or null. */
+function checkoutTop(start) {
+  for (let dir = resolved(start); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, ".git"))) return dir;
+    if (dir === path.dirname(dir)) return null;
+  }
+}
+
+// A Worktree line counts only when it names a folder in a checkout that is not the
+// dispatcher's own: "your own", a path still to be made, or a folder of this
+// checkout proves nothing. A worktree can lie inside the checkout it belongs to
+// (.claude/worktrees), so the tops are compared and not the paths.
 function namesWorktree(text, cwd) {
-  const isFolder = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
-  return valuesOf(text, "Worktree").some((p) => path.isAbsolute(p) && isFolder(p) && path.relative(resolved(cwd), resolved(p)) !== "");
+  const own = checkoutTop(cwd);
+  return valuesOf(text, "Worktree").some((p) => {
+    if (!path.isAbsolute(p) || !fs.existsSync(p)) return false;
+    const top = checkoutTop(p);
+    return top !== null && (own === null || path.relative(own, top) !== "");
+  });
 }
 
 // Why this start's model, effort and worktree differ from the piece: all at once.
@@ -178,9 +192,9 @@ function callFaults(input, piece, repository, cwd) {
   const other = efforts.find((e) => e.toLowerCase() !== piece.effort);
   if (!efforts.length) faults.push(`piece ${piece.id} runs at effort ${piece.effort} and the start states no effort. Set effort: "${piece.effort}" in the call, or add this line to the prompt: Effort: ${piece.effort}`);
   else if (other !== undefined) faults.push(`piece ${piece.id} runs at effort ${piece.effort} and the start gives "${other.slice(0, 40)}". Set effort: "${piece.effort}" in the call and in each "Effort:" line`);
-  const ownWorktree = session ? useWorktree !== false : isolation === "worktree";
+  const ownWorktree = session ? useWorktree === true : isolation === "worktree";
   if (repository && piece.writes.length && !ownWorktree && !namesWorktree(text, cwd)) {
-    const add = session ? "Set use_worktree: true (or leave it out)" : 'Set isolation: "worktree" in the call';
+    const add = session ? "Set use_worktree: true" : 'Set isolation: "worktree" in the call';
     faults.push(`piece ${piece.id} writes in a repository and this start gives it no worktree of its own; two writers in one checkout share one HEAD. ${add}, or add this line to the prompt: Worktree: <absolute path of a worktree that exists and is not this checkout>`);
   }
   return faults;
@@ -274,7 +288,10 @@ export async function decide(input, { env, store, loadChecker }) {
     if (kind === "ignore") return null;
     if (kind === "arm" || kind === "disarm") {
       // A sub-agent neither arms nor disarms the session it runs in.
-      if (!input.agent_id) store[kind]();
+      if (input.agent_id) return null;
+      if (kind === "disarm") store.switchOff();
+      // After the operator's "off", only the operator's own command arms again.
+      else if (input.hook_event_name === "UserPromptExpansion" || !store.isOff()) store.arm();
       return null;
     }
     const armed = store.load();
@@ -320,7 +337,7 @@ const READ_ATTEMPTS = 5;
 
 /**
  * The armed state of one session in the temp folder: <session>.json holds the
- * plan used last, and one empty marker <session>.<piece key>.<restarts>.started
+ * plan used last, or `off` after the operator ended the rules, and one empty marker <session>.<piece key>.<restarts>.started
  * records each start. A marker is created with the exclusive flag, so starts
  * that run at the same time cannot overwrite each other's record.
  */
@@ -337,7 +354,8 @@ export function fileStore(tmp, sessionId) {
       fs.rmSync(part, { force: true });
     }
   };
-  const load = () => {
+  /** The state file as written: null when there is none, {} when it is damaged. */
+  const read = () => {
     if (!file) return null;
     let text;
     for (let attempt = 1; text === undefined; attempt += 1) {
@@ -346,12 +364,12 @@ export function fileStore(tmp, sessionId) {
         if (attempt >= READ_ATTEMPTS || !TRANSIENT.has(e.code)) throw e;
       }
     }
-    try {
-      const { plan } = JSON.parse(text);
-      return { plan: typeof plan === "string" ? plan : null };
-    } catch {
-      return { plan: null };
-    }
+    try { return JSON.parse(text) ?? {}; } catch { return {}; }
+  };
+  const isOff = () => read()?.off === true;
+  const load = () => {
+    const state = read();
+    return state === null || state.off === true ? null : { plan: typeof state.plan === "string" ? state.plan : null };
   };
   const removeOld = () => {
     for (const name of fs.readdirSync(dir)) {
@@ -362,8 +380,26 @@ export function fileStore(tmp, sessionId) {
       } catch { /* another session removed it first */ }
     }
   };
+  const disarm = () => {
+    if (!file) return;
+    fs.rmSync(file, { force: true });
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    for (const name of names) {
+      if (name.startsWith(`${sessionId}.`) && name.endsWith(".started")) fs.rmSync(path.join(dir, name), { force: true });
+    }
+  };
   return {
     load,
+    isOff,
+    disarm,
+    /** The operator's "off": it stays until the operator's own command arms the session again. */
+    switchOff() {
+      if (!file) return;
+      disarm();
+      fs.mkdirSync(dir, { recursive: true });
+      write({ off: true });
+    },
     /** Arming again forgets the last plan and keeps the record of starts. */
     arm() {
       if (!file) throw new Error("the session id is missing or has a character other than letters, digits, - and _, so the session is not armed");
@@ -390,15 +426,6 @@ export function fileStore(tmp, sessionId) {
         return restarts;
       }
       return null;
-    },
-    disarm() {
-      if (!file) return;
-      fs.rmSync(file, { force: true });
-      let names = [];
-      try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") throw e; }
-      for (const name of names) {
-        if (name.startsWith(`${sessionId}.`) && name.endsWith(".started")) fs.rmSync(path.join(dir, name), { force: true });
-      }
     },
   };
 }

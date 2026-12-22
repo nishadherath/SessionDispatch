@@ -67,8 +67,8 @@ In a repository, each piece that writes runs in its own worktree. Two
 agents in one checkout share one HEAD, and the commit of one can go to the
 branch of the other with half-written files. Claude Code: `isolation:
 "worktree"` on the `Agent` call; `use_worktree: true` for a session.
-Elsewhere: `git worktree add <path> -b <branch> <commit>`, and the path in
-the brief. The dispatcher's checkout stays on the integration branch.
+Elsewhere: `git worktree add --detach <path> <commit>`, and the path in the
+brief. The dispatcher's checkout stays on the integration branch.
 
 Mark every piece that `--ready` lists as `running` in the plan, and commit
 the plan. Then start all of them in one turn, each with its model and
@@ -93,14 +93,20 @@ again and start what it lists.
 
 - To stop a piece, tell it to commit at the next save point; if it does not
   answer, stop it. Mark it `stopped`. The commits stay.
-- To restart it, continue the same agent when the harness can. If not,
-  start a new one with the same brief and the line "Continue: read the last
-  commit of <branch>, its trailers and its diff against <commit> first."
-  Never give the branch to a second agent while the first can still write.
+- To restart it, add 1 to `restarts`, set the state to `running`, and
+  commit the plan. Then continue the same agent when the harness can. If
+  not, the first agent must be stopped: two agents never write one branch.
+  In this order:
+  1. `git worktree remove --force <the first agent's worktree>`. The
+     commits stay on the branch. What was not committed is lost, so look at
+     its `git status` first, and commit there what is worth keeping.
+  2. Start a new agent with the same brief, but with the line "Branch:
+     first run `git switch <branch>`" (it exists; never `-c` or `-C`), and
+     the line "Continue: read the last commit of <branch>, its trailers and
+     its diff against <commit> first."
 - `STALLED?` in the progress output: ask the piece for one line. No answer,
   or no commit by the next report: stop it and restart it.
-- Add 1 to `restarts` each time. A failure on reasoning uses the ladder of
-  step 3.1. After the second failed restart, stop and ask the operator.
+- A failure on reasoning uses the ladder of step 3.1. After the second failed restart, stop and ask the operator.
 
 ## 6. Merge
 
@@ -108,16 +114,27 @@ One branch at a time, by the dispatcher only:
 
 1. Read the diff's file list. A file outside `writes` is a fault: send it
    back or judge it yourself, never merge it unread.
-2. Commit the plan file, so that the tree is clean, and note
-   `git rev-parse HEAD`. Merge with `git merge --no-ff <branch>`, then run
-   the piece's oracle on the integration branch. When it fails, go back
-   with `git reset --hard <the noted commit>`, and send the piece the
-   output. Never do this after a push of the merge: revert it instead.
+2. Commit the plan file. `git status --porcelain` must print nothing; commit
+   what it lists first. Note `git rev-parse HEAD`. Merge with
+   `git merge --no-ff <branch>`, then run the piece's oracle on the
+   integration branch. When it fails, go back with
+   `git reset --merge <the noted commit>`, and send the piece the output.
+   After a push of the merge, do not reset: `git revert -m 1 <the merge>`.
+   Then, before the corrected branch is merged again, first
+   `git revert <that revert commit>`; without it the second merge brings
+   only the new commits.
 3. After the last merge, run the whole project's check, then go through
    `requirements` one by one and name the evidence for each. A requirement
    without evidence is missed work: it gets a piece.
 4. Remove a worktree or a branch only after its commits are in the
    integration branch.
+
+Without a repository there is no branch and no worktree. Each piece writes
+only in its `output` folder, and `writes` counts from the project folder, so
+it names paths inside that folder. `<id>.status.json` holds
+`{"piece", "state", "next", "files"}`. "Merged" means that the dispatcher ran
+the oracle and copied the result to its place. A restart gives the new agent
+the same folder and the line "Continue: read <id>.status.json first."
 
 ## 7. Report
 

@@ -39,3 +39,28 @@ full test run on the same commit: 366 of 366.
 A live run of the hook, any model run, the real user settings (never read or
 written), the installer on POSIX, the google price rows, and the adapters of
 the other harnesses.
+
+## The second look, 2026-12-22
+
+By another fresh sub-agent on `claude-fable-5-2` at `high`, at `71870b9`,
+after the corrections of pieces A1 to A3. The dispatcher's full test run on
+that commit: 421 of 421. Result: F1 and F2 were closed for the main case and
+open at an edge. The findings, all corrected by the dispatcher:
+
+| Id | Severity | Finding | Correction |
+|---|---|---|---|
+| N1 | medium to high | After the operator's `off`, the model's next `Skill` call armed the session again | `off` holds until the operator's own command; a live run shows it |
+| N2 | medium to high | `start_session` with `use_worktree` left out can share the checkout | Only `use_worktree: true` passes |
+| N3 | medium | The restart of a piece with "the same brief" fails, because the branch exists or is in use | Exact order in the run guide, section 5 |
+| N4 | medium | Going back after a failed merge can lose other changed files | The tree must be clean, and `git reset --merge` |
+| N5 | medium | After a revert, a second merge of the branch leaves out the earlier files | The revert is reverted first; exact commands |
+| N6 | medium | The live run was older than the corrections | A live run of the installed form came after `71870b9` (`44bc6e8`), and one more for N1 |
+| N7 | low to medium | A `Worktree:` line could name a folder of the same checkout | The tops of the two checkouts are compared |
+| N8 | low | `git worktree add -b` and the brief's `git switch -c` collide | `git worktree add --detach` |
+
+The dispatcher ran the sequences of N3, N4 and N5 in a throwaway repository
+after the correction: each kept the files. The hook's tests: 59 of 59. Left
+as they are: a piece with an outward step always has an `approval`, so the
+hook's restart limit does not reach it; a workflow with a plan line gets no
+check of worktree or model (design, section 6). No third look by a fresh
+session was made.

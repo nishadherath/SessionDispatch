@@ -318,7 +318,7 @@ test("a start_session call passes with a card only, and is checked when it has a
   const tool = "mcp__ccd_session__start_session";
   assert.equal(await s.call(tool, { title: "t", initiation: "offer" }), null);
   assert.equal(await s.call(tool, { proposal_id: "task_1" }), null);
-  assert.equal(await s.call(tool, { title: "t", initiation: "user_asked", prompt: line(s.rel), model: SONNET, effort: "medium" }), null);
+  assert.equal(await s.call(tool, { title: "t", initiation: "user_asked", prompt: line(s.rel), model: SONNET, effort: "medium", use_worktree: true }), null);
   s.forget();
   const reason = reasonOf(await s.call(tool, { title: "t", initiation: "user_asked", prompt: line(s.rel) }));
   assert.ok(reason.includes(`model: "${SONNET}"`), reason);
@@ -527,6 +527,7 @@ test("a fork is refused, because it runs on the dispatcher's model whatever the 
 // --- one worktree for each writing piece (F1) -----------------------------
 
 const NO_WORKTREE = { isolation: undefined };
+const worktree = () => { const dir = temp("hook-worktree"); fs.writeFileSync(path.join(dir, ".git"), "gitdir: elsewhere"); return dir; };
 
 test("a writing piece of a repository plan needs its own worktree, and the refusal says what to add", async () => {
   const s = session();
@@ -534,7 +535,7 @@ test("a writing piece of a repository plan needs its own worktree, and the refus
   assert.match(reason, /worktree/i);
   assert.match(reason, /isolation: "worktree"/);
   assert.match(reason, /Worktree: <absolute path/);
-  const own = temp("hook-worktree");
+  const own = worktree();
   // Words, a relative path, a folder that is not there and the dispatcher's own checkout prove no worktree.
   for (const bad of ["Worktree:", "Worktree:   ", `no Worktree: ${own}`, "Worktree: your own", "Worktree: ../wt-p2", `Worktree: ${path.join(own, "absent")}`, `Worktree: ${s.cwd}`]) {
     reasonOf(await s.agent(`${line(s.rel)}\n${bad}`, NO_WORKTREE));
@@ -546,19 +547,43 @@ test("a writing piece of a repository plan needs its own worktree, and the refus
   reasonOf(await s.call("Task", { prompt: line(s.rel), model: "sonnet", effort: "medium" }));
 });
 
-test("start_session gets a worktree unless use_worktree is false", async () => {
+test("after the operator's off, a Skill call of the model does not arm again and the operator's command does", async () => {
+  const s = session();
+  const skill = () => s.call("Skill", { skill: "session-dispatch" });
+  await s.typed("off");
+  await skill();
+  assert.equal(await s.agent("a start with no line"), null);
+  await s.typed("plan the next stage");
+  reasonOf(await s.agent("a start with no line"));
+  await skill();
+  reasonOf(await s.agent("a start with no line"));
+});
+
+test("a Worktree line in the dispatcher's own checkout is refused, and a worktree inside it passes", async () => {
+  const s = session();
+  fs.mkdirSync(path.join(s.cwd, ".git"));
+  const inner = path.join(s.cwd, ".claude", "worktrees", "p2");
+  fs.mkdirSync(path.join(inner, "src"), { recursive: true });
+  const start = (p, extra) => s.call("Agent", { prompt: `${line(s.rel)}\nWorktree: ${p}`, ...AS_PLANNED, ...NO_WORKTREE }, extra);
+  for (const p of [s.cwd, path.join(s.cwd, "docs"), inner]) reasonOf(await start(p));
+  fs.writeFileSync(path.join(inner, ".git"), "gitdir: elsewhere");
+  // The session itself can be in a folder below the top.
+  reasonOf(await s.call("Agent", { prompt: `${line(s.file)}\nWorktree: ${s.cwd}`, ...AS_PLANNED, ...NO_WORKTREE }, { cwd: path.join(s.cwd, "docs") }));
+  assert.equal(await start(path.join(inner, "src")), null);
+});
+
+test("start_session gets a worktree only when use_worktree is true", async () => {
   const s = session();
   const tool = "mcp__ccd_session__start_session";
   const call = (input, prompt = line(s.rel)) => s.call(tool, { title: "t", initiation: "user_asked", model: SONNET, effort: "medium", prompt, ...input });
   const reason = reasonOf(await call({ use_worktree: false }));
   assert.match(reason, /use_worktree/);
   assert.match(reason, /Worktree: <absolute path/);
-  for (const input of [{}, { use_worktree: true }]) {
-    s.forget();
-    assert.equal(await call(input), null, JSON.stringify(input));
-  }
+  // Left out, the tool can give the new session the dispatcher's own folder.
+  assert.match(reasonOf(await call({})), /Set use_worktree: true/);
+  assert.equal(await call({ use_worktree: true }), null);
   s.forget();
-  assert.equal(await call({ use_worktree: false }, `${line(s.rel)}\nWorktree: ${temp("hook-worktree")}`), null);
+  assert.equal(await call({ use_worktree: false }, `${line(s.rel)}\nWorktree: ${worktree()}`), null);
 });
 
 test("a piece that writes nothing, a plan outside a repository and a workflow need no worktree", async () => {
@@ -610,7 +635,7 @@ test("arming again keeps the record of starts, and a typed off removes it", asyn
   await s.call("Skill", { skill: "session-dispatch" });
   reasonOf(await s.agent(line(s.rel)));
   await s.typed("off");
-  assert.deepEqual(fs.readdirSync(path.join(s.tmp, "session-dispatch-hook")), []);
+  assert.deepEqual(fs.readdirSync(path.join(s.tmp, "session-dispatch-hook")), ["s1.json"], "only the word that the rules are off");
   await s.typed("");
   assert.equal(await s.agent(line(s.rel)), null);
 });
@@ -729,7 +754,7 @@ test("a fork by start_session is refused", async () => {
   const reason = reasonOf(await s.call(tool, { title: "t", initiation: "user_asked", context: "fork", prompt: line(s.rel), model: SONNET, effort: "medium" }));
   assert.match(reason, /fork/);
   reasonOf(await s.call(tool, { title: "t", initiation: "offer", context: "fork" }));
-  assert.equal(await s.call(tool, { title: "t", initiation: "user_asked", context: "fresh", prompt: line(s.rel), model: SONNET, effort: "medium" }), null);
+  assert.equal(await s.call(tool, { title: "t", initiation: "user_asked", context: "fresh", prompt: line(s.rel), model: SONNET, effort: "medium", use_worktree: true }), null);
 });
 
 test("a plan inside the skill's own folder is refused, such as the shipped example", async () => {

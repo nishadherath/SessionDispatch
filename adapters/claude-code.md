@@ -47,7 +47,11 @@ only start of that piece at its `restarts`.
 - It acts only in a session that called the skill. Agents that only read (`Explore`, `Plan` and the
   like) and a piece's own helpers always pass. A workflow called by name passes with a message.
 - A fault in the hook itself lets the call pass, with a warning.
-- To end it for the session, the operator types `/session-dispatch off`. The model cannot do this.
+- To end it for the session, the operator types `/session-dispatch off`, with no other word. The
+  model cannot do this, and a later call of the skill by the model does not switch it on again; the
+  operator's next `/session-dispatch` does.
+- A start is recorded before the tool runs. When the harness then refuses that start, add 1 to
+  `restarts` in the plan to start the piece again.
   To switch it off for each session, set `SESSION_DISPATCH_HOOK=off` in the environment of Claude
   Code.
 - Verified live on 2026-12-22 in the command line (2.1.354), with the hook written by the installer:
