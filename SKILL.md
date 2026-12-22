@@ -665,7 +665,9 @@ and correct it until it exits 0. Then read `templates/dispatch-run.md` and
 run the plan by it. The plan file is work product: it does not count
 against the record's 4,000 tokens. A plan of one delegated piece needs the
 file also, because the piece needs its oracle, its branch and its save
-points.
+points. A verdict of `pieces` (step 2, rule 4) is run the same way: cut
+where order 0 says, each piece at or below K, in parallel where the cuts
+are independent.
 
 ## 4. Guardrails
 
