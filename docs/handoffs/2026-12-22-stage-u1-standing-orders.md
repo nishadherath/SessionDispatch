@@ -32,7 +32,7 @@ Each run of `/session-dispatch` applies the three orders of `docs/operator-proto
 - Does `UserPromptExpansion` run in the desktop app? Not tested: only the operator can type the command. The other half of the hook works there (a Skill call by the model arms the session, and a start without a plan is refused).
 
 ## Exact next action
-None in this stage. The next stage is row 1 of "To do" in `docs/status.md` (the formula stage, F19 and F20). The operator decides the version tag.
+None in this stage. The next stage is row 1 of "To do" in `docs/status.md` (the formula stage, F19 and F20). The operator chose the version tag `v1.4.0`.
 
 ## Cost projection
 Rough estimates from the calculator's figures for pieces of 30 to 60 turns; low confidence.

@@ -2,6 +2,11 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-22: Version 1.4.0 (`package.json`; the tag `v1.4.0`). The work since `v1.3.0`: the
+  operator's standing orders, the plan checker, the Claude Code hook, formula 2026-12-22 with
+  the verdict `pieces`, and the price tables of 2026-12-19 and 2026-12-22. Open findings (F19
+  and F20) are in `docs/acceptance-2026-12-22-stage-u1.md`.
+
 - 2026-12-22: Stage U1, the operator's standing orders. `SKILL.md` opens with a block that
   holds for the whole run: analyse as a panel of experts, the best result for the lowest
   cost, the fastest finish with nothing lost, reports and five-part decisions. A plan with a

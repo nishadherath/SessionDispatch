@@ -1,6 +1,6 @@
 {
   "name": "session-dispatch",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "A portable skill that decides, with arithmetic, whether to continue an agent session or hand off, and which model class, effort and concurrency the work should run on.",
   "type": "module",
