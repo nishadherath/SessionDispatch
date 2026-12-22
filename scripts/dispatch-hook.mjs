@@ -70,7 +70,9 @@ function startText(input, cwd) {
 
 // The faults of the call against its piece: model and effort, both at once.
 function callFaults(input, piece) {
-  const { model, effort } = input.tool_input ?? {};
+  const { model, effort, subagent_type: type } = input.tool_input ?? {};
+  // A fork ignores `model` and carries the dispatcher's whole context.
+  if (type === "fork") return [`piece ${piece.id} runs on ${piece.class} (${piece.model}), and a fork always runs on this session's own model with its whole context. Use another subagent_type, such as general-purpose, with model: "${piece.class}"`];
   const faults = [];
   const given = String(model ?? "").toLowerCase().replace(/\[1m\]$/, "");
   if (given !== piece.class && given !== String(piece.model).toLowerCase()) {

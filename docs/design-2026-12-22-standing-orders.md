@@ -186,6 +186,7 @@ When armed, a start passes when one of these is true:
    the plan passes the checker; the piece exists and is not `done`; each of
    its `needs` is `done`; the model of the call agrees with the piece's
    class or id; and the effort of the call, when it is given, agrees.
+   A fork is refused: it always runs on the model of the dispatcher.
 4. The plan that this session used last has each piece `done`. The session
    is then disarmed.
 

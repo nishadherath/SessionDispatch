@@ -414,3 +414,11 @@ test("process: SESSION_DISPATCH_HOOK=off prints nothing", () => {
   w.arm();
   assert.equal(w.send({ session_id: "abc-123_X", cwd: w.cwd, hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: { prompt: "x" } }, { SESSION_DISPATCH_HOOK: "off" }), null);
 });
+
+test("a fork is refused, because it runs on the dispatcher's model whatever the call names", async () => {
+  const s = session();
+  const reason = reasonOf(await s.agent(line(s.rel), { subagent_type: "fork" }));
+  assert.match(reason, /P2 .*fork/);
+  assert.match(reason, /general-purpose/);
+  assert.equal(await s.agent(line(s.rel)), null, "the same call on a general-purpose agent passes");
+});
