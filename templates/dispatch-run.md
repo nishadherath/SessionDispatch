@@ -2,8 +2,8 @@
 
 Read this when a plan has a delegated piece (`SKILL.md` step 3.3). The
 session that ran the skill, or the one that step 3.2 rule 7 names, is the
-dispatcher. It alone writes the plan
-file, starts pieces, merges and talks to the operator.
+dispatcher. It alone writes the plan file, starts pieces, merges and talks
+to the operator.
 
 ## 1. Before the first start
 
@@ -18,8 +18,9 @@ file, starts pieces, merges and talks to the operator.
    in each piece.
 3. Commit the plan and everything the pieces must see. A new worktree can
    start from the remote default branch and not from your last commit (the
-   Claude Code default): create the piece's branch from the integration
-   branch yourself, or tell the piece which commit it must find first.
+   Claude Code default). So push the integration branch where you have the
+   approval, or make sure the commit is in the local store, and give the
+   piece the exact command: `git switch -c <branch> <commit>`.
 4. Tell the operator: the pieces, what runs together, the longest chain,
    the cost and the time.
 
@@ -30,7 +31,11 @@ these lines.
 
 ```
 Dispatch: <path of the plan> piece <id>
-Branch: <branch>, from <commit>. You are its only writer.
+Effort: <the plan's level>
+Worktree: <absolute path, or "your own: check that `git rev-parse --show-toplevel` is not <the dispatcher's checkout>">. Work only there.
+Branch: first run `git switch -c <branch> <commit>`. You are its only writer.
+The dispatch decision for this piece is made. Do not run the session-dispatch
+skill unless your context passes 60 percent of the window.
 Write only: <the paths of `writes`>. If you need another file, stop and say so.
 Oracle: <command>. Done means that it passes and the work is committed.
 Save points: <list>. Commit at each one, never a broken tree, and end the message with:
@@ -57,18 +62,28 @@ with a short brief.
 
 ## 3. Start
 
-Start every piece that `--ready` lists, in one turn, with its model and
-effort set. Mark each `running` in the plan before the start. When a piece
-is done and merged, mark it `done`, run `--ready` again and start what it
-lists.
+In a repository, each piece that writes runs in its own worktree. Two
+agents in one checkout share one HEAD, and the commit of one can go to the
+branch of the other with half-written files. Claude Code: `isolation:
+"worktree"` on the `Agent` call; `use_worktree: true` for a session.
+Elsewhere: `git worktree add <path> -b <branch> <commit>`, and the path in
+the brief. The dispatcher's checkout stays on the integration branch.
+
+Mark every piece that `--ready` lists as `running` in the plan, and commit
+the plan. Then start all of them in one turn, each with its model and
+effort set. When a piece is done and merged, mark it `done`, run `--ready`
+again and start what it lists.
 
 ## 4. Watch
 
 - The harness tells you when a piece ends. Between those notes do not read
   a piece's transcript and do not poll: each look is a paid turn.
-- Where the harness has a timer, set one for the report interval of the
-  plan (15 minutes unless the operator says another). Where it has none, a
-  stall is found only when you next run; tell the operator so in the first
+- Set a timer for the report interval of the plan (15 minutes unless the
+  operator says another), and remove it when the plan ends. Claude Code:
+  `CronCreate`, recurring, with a prompt that names the plan and says "run
+  `--progress`, act on a stall, report in five lines"; `CronDelete` at the
+  end. It runs only while the session is idle. A harness with no timer
+  finds a stall only when you next run; tell the operator so in the first
   report.
 - `node scripts/plan-check.mjs <plan> --progress` gives the state of all
   pieces in one call.
@@ -92,8 +107,11 @@ One branch at a time, by the dispatcher only:
 
 1. Read the diff's file list. A file outside `writes` is a fault: send it
    back or judge it yourself, never merge it unread.
-2. Merge, then run the piece's oracle on the integration branch. When it
-   fails, undo the merge, and send the piece the output.
+2. Commit the plan file, so that the tree is clean, and note
+   `git rev-parse HEAD`. Merge with `git merge --no-ff <branch>`, then run
+   the piece's oracle on the integration branch. When it fails, go back
+   with `git reset --hard <the noted commit>`, and send the piece the
+   output. Never do this after a push of the merge: revert it instead.
 3. After the last merge, run the whole project's check, then go through
    `requirements` one by one and name the evidence for each. A requirement
    without evidence is missed work: it gets a piece.
@@ -125,7 +143,11 @@ one message. Continue each piece that does not depend on the answer.
 ```
 Decision:       <what must be decided, in one line, and by when>
 Blast radius:   <what each option can break, and who sees it>
-Options:        <A, B, C, one line each>
-Pros and cons:  <for each option>
+Options:
+  A: <one line>
+  B: <one line>
+Pros and cons:
+  A: <pro>; <con>
+  B: <pro>; <con>
 Recommendation: <the option, and why>
 ```

@@ -86,6 +86,9 @@ Panel (order 0; 3 to 5 fields):
 |---|---|---|---|
 | | | | |
 
+Disagreement: <the fields, which one wins, and why; or none>.
+The cut that no field proposed: <the cut, and what it saves; or none found, and what you tried>.
+
 Plan file, when a piece is delegated: <path>, `plan-check.mjs` exit <0>.
 Without one: <one piece, and why>.
 

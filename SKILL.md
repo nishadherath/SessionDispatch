@@ -109,7 +109,9 @@ Run it when any of these holds:
 4. Work is about to be delegated to a sub-agent, a sub-session or
    another harness.
 5. The operator asked for it, with `/session-dispatch` or in words. Then it
-   always runs, for work of each size.
+   always runs, for work of each size. One exception: when the whole text
+   after the command is `off`, the operator ends the orders for this
+   session. Say so in one line and do nothing else of this skill.
 
 Do not run it when the remaining work is under 10 turns and no other
 trigger holds. Write one line in the handoff instead: "Session dispatch
@@ -450,8 +452,10 @@ Verdict rule:
    - By cost, the pieces must win themselves: where cost_pieces is not
      below cost_continue by more than 10 percent of the smaller, the
      quality terms of rule 3 decide between pieces and continue.
-   - The session of a piece runs this skill on that piece, not on the
-     stage. The piece does not reach K, so the verdict there is continue.
+   - The session of a piece takes its decision from the plan and does not
+     run this skill at its start. If a trigger of step 0 comes up later, it
+     runs the skill on that piece, not on the stage. The piece does not
+     reach K, so the verdict there is continue.
 5. Where no split helps, the stage runs whole, in one session. There are
    three cases:
    - No turn fits: B + R_i + G is above K at the smallest R_i that a
@@ -598,7 +602,9 @@ measured failure or an escalation trigger (the persona's section 3.3).
 ### 3.2 Concurrency
 
 Fill the panel table of the record first (order 0): the pieces come from
-it. Past the cap of step 0, keep one line for each field.
+it. Under it, write where two fields disagree, which one wins and why, and
+the cut that none of them proposed, or "none found" with what you tried.
+Like the plan file, the panel does not count against the 10 minutes.
 
 1. Steps that share none of a gate, a file set or a branch run at the
    same time, as parallel sub-agents in this session or as separate
@@ -606,7 +612,9 @@ it. Past the cap of step 0, keep one line for each field.
    same in parallel as in series, because each has its own first read
    either way.
 2. Steps that share any of those run in series, in the order the
-   dependency dictates. Two writers never touch the same files.
+   dependency dictates. Two writers never touch the same files, and never
+   share one checkout: in a repository each piece that writes has its own
+   worktree.
 3. Every delegated piece names its oracle: the test command, the check
    script, or the observable artefact that proves it done. No oracle,
    no delegation; write the oracle first.

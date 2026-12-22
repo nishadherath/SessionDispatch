@@ -45,7 +45,13 @@ session, a sub-agent or a session starts only when its prompt names a piece of a
 - It acts only in a session that called the skill. Agents that only read (`Explore`, `Plan` and the
   like) and a piece's own helpers always pass.
 - A fault in the hook itself lets the call pass, with a warning.
-- To switch it off for one run, set `SESSION_DISPATCH_HOOK=off` in the environment of Claude Code.
+- In a repository it also refuses a writing piece that has no worktree of its own.
+- To end it for the session, the operator types `/session-dispatch off`. The model cannot do this.
+  To switch it off for each session, set `SESSION_DISPATCH_HOOK=off` in the environment of Claude
+  Code.
+- Verified live on 2026-12-22 in the command line (2.1.354): the typed command arms the session, a
+  start without a plan line is refused, a valid piece passes, and a piece with open needs is
+  refused. Not verified yet in the desktop app.
 
 ## Model and effort
 
