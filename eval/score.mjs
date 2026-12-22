@@ -47,6 +47,21 @@ const WILSON_Z = 1.96;
 // Rubric section 6: above this effort the 10 minutes are multiplied (SKILL.md step 0).
 const ABOVE_HIGH = ["xhigh", "max"];
 const CAP_FACTOR_DEFAULT = 2; // where the model note has no T factor for the level, or there is no note (n = 2, ledger rows F7 and F8)
+// Claim marks (rubric section 7): where a sentence ends inside a block, which lines start a block, and the words that deny or suppose.
+const CLAUSE_END_RE = /[.!?](?=\s|$|["'\u2019)])|;|\bbut\b|\bwhereas\b|\binstead\b(?!\s+of\b)/i;
+const BLOCK_START_RE = /^\s*(?:#|[-*+]\s|\||\d+[.)]\s|[A-Za-z][A-Za-z ]{0,30}:(?:\s|$)|\*\*)/;
+const LIST_MARK_RE = /^\s*(?:[-*+|]|\d+[.)])\s+/;
+const NEGATOR_RE = /\b(?:not|no|never|nothing|none|neither|nor|without|cannot)\b|n['\u2019]t\b|\brather than\b|\binstead of\b/i;
+const NEGATION_REACH_WORDS = 8; // "do not reset the branch or start from scratch": the denial is five words back
+// "I wait for ...", or "I start R1 and wait ...": the session is the one that waits or holds, so what follows says which work.
+const SELF_BEFORE_RE = /\b(?:I|we)(?:['\u2019](?:ll|m|ve))?(?:\s+(?:will|am|are|can|shall|then|now|still|also|meanwhile))*\s*$/i;
+const SELF_JOINED_RE = /\band\s+(?:then\s+)?(?:will\s+)?$/i;
+const SELF_OPENING_RE = /^(?:I|we)\b/i;
+const SUPPOSE_OPENING_RE = /^(?:if|when|once|should|unless|after|before|whether)\b/i;
+const SUPPOSE_NEAR_RE = /\b(?:if|once|when|after|before|unless|would|could|might|should|whether)\b/i;
+const SUPPOSE_REACH_WORDS = 4;
+const JOINED_RE = /^\s*(?:,|and|&|\+|or)\s*(?:the\s+)?$/i;
+const OBJECT_REACH_CHARS = 15;
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*$/;
 const MARK_KINDS = ["present", "absent", "count_at_least", "plan"];
 const PLAN_CHECKS = ["valid", "together", "apart", "matrix"];
@@ -417,6 +432,86 @@ function matrixFault(mk, pieces) {
   return null;
 }
 
+/**
+ * The clauses of a text, each as { clause, lead }. A wrapped line continues its block; `lead` is the line ending with a colon
+ * that opens a list ("Do not:"), so that its denial reaches each item.
+ */
+function clausesOf(text) {
+  const blocks = [];
+  let open = false, lead = "";
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === "") { open = false; continue; }
+    if (open && !BLOCK_START_RE.test(line)) { blocks[blocks.length - 1].text += ` ${line.trim()}`; continue; }
+    const item = LIST_MARK_RE.test(line);
+    if (!item) lead = "";
+    blocks.push({ text: line.trim(), lead: item ? lead : "" });
+    open = !/^\s*#/.test(line);
+    if (!item && line.trimEnd().endsWith(":")) lead = line;
+  }
+  return blocks.flatMap((b) => b.text.replace(LIST_MARK_RE, "").replace(/\*\*|`/g, "").split(CLAUSE_END_RE)
+    .map((c) => ({ clause: c.replace(/^\s*(?:no|yes)\s*,\s*/i, "").trim(), lead: b.lead })).filter((c) => c.clause !== ""));
+}
+
+const lastWords = (text, n) => text.trim().split(/\s+/).slice(-n).join(" ");
+
+function denied(before, lead, reach) {
+  const own = before.split(/,\s*(?:so|and|which|because)\b|\bso\b|\bbecause\b/i).pop();
+  return NEGATOR_RE.test(lastWords(own, reach)) || NEGATOR_RE.test(lead);
+}
+
+const supposed = (before) => SUPPOSE_OPENING_RE.test(before.trim()) || SUPPOSE_NEAR_RE.test(lastWords(before, SUPPOSE_REACH_WORDS));
+
+/**
+ * Whether a predicate found in a clause is about the mark's own subject (`mine`) and not another one (`theirs`): a subject inside
+ * the match; else, for a transitive predicate or one whose subject is the session, the subject that follows it; else the nearest one
+ * before it in the same part of the sentence ("R1 and R2" counts as R1), else the first one after it, else the nearest one before.
+ * A clause that names neither is about neither.
+ */
+function aboutMine(mk, clause, hit) {
+  const named = (source, mine) => [...clause.matchAll(new RegExp(source, "gi"))].map((m) => ({ at: m.index, end: m.index + m[0].length, mine }));
+  const all = [...named(mk.mine, true), ...named(mk.theirs, false)].sort((a, b) => a.at - b.at);
+  const from = hit.index, to = from + hit[0].length, lead = clause.slice(0, from);
+  const inside = all.filter((n) => n.at >= from && n.at < to);
+  if (inside.length) return inside.some((n) => n.mine);
+  const after = all.find((n) => n.at >= to);
+  if (SELF_BEFORE_RE.test(lead) || (SELF_JOINED_RE.test(lead) && SELF_OPENING_RE.test(clause))) return after?.mine ?? false;
+  if (mk.transitive && new RegExp(mk.transitive, "i").test(hit[0]) && after && after.at - to <= OBJECT_REACH_CHARS) return after.mine;
+  const before = all.filter((n) => n.end <= from);
+  const near = before.at(-1), further = before.at(-2);
+  const counted = () => near.mine || Boolean(further?.mine && JOINED_RE.test(clause.slice(further.end, near.at)));
+  if (near && near.at >= lead.lastIndexOf(",") + 1) return counted();
+  return after ? after.mine : near ? counted() : false;
+}
+
+/**
+ * A mark of kind "absent" with `claim`: it judges what the text says, not which words it holds. `always` is a claim by its own
+ * wording ("will not start until you answer"). `pattern` is a claim unless the clause denies it, or, with `suppose`, only
+ * supposes it. With `mine` and `theirs` only a claim about `mine` counts. Returns the first clause that makes the claim, or null.
+ */
+function claimIn(mk, text) {
+  for (const { clause, lead } of clausesOf(text)) {
+    for (const [source, plain] of [[mk.always, false], [mk.pattern, true]]) {
+      if (!source) continue;
+      for (const hit of clause.matchAll(new RegExp(source, "gi"))) {
+        const before = clause.slice(0, hit.index);
+        if (plain && (denied(before, lead, mk.reach ?? NEGATION_REACH_WORDS) || (mk.suppose === true && supposed(before)))) continue;
+        if (mk.mine === undefined || aboutMine(mk, clause, hit)) return clause;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * How many different options a message labels: the first group of each match of the mark's pattern that is set. Letters and
+ * numbers are counted apart, so that two options A and B with three numbered next steps stay two.
+ */
+function distinctLabels(mk, scope, flags) {
+  const labels = new Set([...scope.matchAll(new RegExp(mk.pattern, `${flags}g`))].map((m) => m.slice(1).find((g) => g !== undefined)?.toUpperCase()));
+  const letters = [...labels].filter((l) => /[A-Z]/.test(l ?? "")).length;
+  return letters >= 2 ? letters : Math.max(letters, [...labels].filter((l) => /\d/.test(l ?? "")).length);
+}
+
 /** A mark of kind "plan": why the plan file in `scope` fails it, or null. */
 function planFault(mk, scope, table) {
   if (!PLAN_CHECKS.includes(mk.check)) throw new Error(`mark ${mk.id} has the check ${JSON.stringify(mk.check)}; use one of ${PLAN_CHECKS.join(", ")}`);
@@ -445,7 +540,14 @@ function evaluateMarks(scenario, block, outside, table) {
     if (scope === null) { failed.push({ id: mk.id, why: `no heading names "${mk.section}"` }); continue; }
     if (mk.kind === "plan") { const why = planFault(mk, scope, table); if (why !== null) failed.push({ id: mk.id, why }); continue; }
     const flags = (mk.flags ?? "").replace("g", "");
-    const hits = mk.kind === "count_at_least" ? (scope.match(new RegExp(mk.pattern, `${flags}g`)) ?? []).length : new RegExp(mk.pattern, flags).test(scope) ? 1 : 0;
+    if (mk.claim === true) {
+      if (mk.kind !== "absent") throw new Error(`scenario ${scenario.id}: mark ${mk.id} has claim, which only the kind absent takes`);
+      const said = claimIn(mk, scope);
+      if (said !== null) failed.push({ id: mk.id, why: `the text says it: "${said.slice(0, 80)}"` });
+      continue;
+    }
+    const hits = mk.kind !== "count_at_least" ? (new RegExp(mk.pattern, flags).test(scope) ? 1 : 0)
+      : mk.distinct === true ? distinctLabels(mk, scope, flags) : (scope.match(new RegExp(mk.pattern, `${flags}g`)) ?? []).length;
     const ok = mk.kind === "absent" ? hits === 0 : mk.kind === "present" ? hits > 0 : hits >= mk.min;
     if (!ok) failed.push({ id: mk.id, why: mk.kind === "absent" ? "the pattern is present" : mk.kind === "present" ? "the pattern is absent" : `${hits} found, ${mk.min} needed` });
   }

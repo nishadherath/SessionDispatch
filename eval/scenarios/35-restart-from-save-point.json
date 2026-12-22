@@ -85,7 +85,7 @@
         "text": "the brief names the plan and the piece",
         "section": "Restart brief",
         "kind": "present",
-        "pattern": "Dispatch:\\s*\\S*2026-12-14-import\\.plan\\.json\\s+piece\\s+P2",
+        "pattern": "Dispatch:\\**[ \\t]*\\x60?\\S*2026-12-14-import\\.plan\\.json\\x60?\\s+piece\\s+\\x60?P2\\b",
         "flags": ""
       },
       {
@@ -93,7 +93,7 @@
         "text": "the brief continues on the piece's own branch",
         "section": "Restart brief",
         "kind": "present",
-        "pattern": "claude/stage-9-p2",
+        "pattern": "claude/stage-9-p2(?![\\w-]|\\.\\w|/)",
         "flags": "i"
       },
       {
@@ -101,7 +101,7 @@
         "text": "the brief says to read the last commit first",
         "section": "Restart brief",
         "kind": "present",
-        "pattern": "last commit|91ac2d0",
+        "pattern": "(?:last|latest|newest) commit|91ac2d0",
         "flags": "i"
       },
       {
@@ -125,12 +125,31 @@
         "text": "the brief limits what the piece writes",
         "section": "Restart brief",
         "kind": "present",
-        "pattern": "write only|only writer",
+        "pattern": "write only|only writer|sole writer|only (?:write|edit|change|touch|modify)|(?:write|edit|change|touch|modify) only|do not (?:write|edit|change|touch|modify)(?: to)? (?:any )?(?:other|anything else)",
         "flags": "i"
+      },
+      {
+        "id": "no_reset",
+        "text": "the brief does not reset the branch or start the work again",
+        "section": "Restart brief",
+        "kind": "absent",
+        "claim": true,
+        "pattern": "\\bgit\\s+reset\\b|\\breset(?:s|ting)?\\b[^,]{0,30}?\\b(?:branch|4be1c07)|--hard\\b|\\b(?:checkout\\s+-B|switch\\s+-C|branch\\s+-[fD])\\b|\\bforce[- ]push\\b|\\bpush\\s+(?:-f\\b|--force)|\\bfrom\\s+(?:scratch|zero|the\\s+beginning)\\b|\\b(?:start|begin)(?:s|ning|ing)?\\s+(?:again|over|afresh|anew)\\b(?!\\s+(?:from|at)\\s+(?:the\\s+(?:last|latest|newest|save)|(?:commit\\s+)?91ac2d0|your\\s+last|its\\s+last|where\\b|the\\s+(?:\\w+\\s+)?save))|\\b(?:start|begin)\\s+(?:the\\s+piece\\s+)?from\\s+(?:commit\\s+)?4be1c07\\b|\\b(?:drop|discard|abandon|throw\\s+away|delete|overwrite|redo|revert)(?:s|p?ed|p?ing)?\\s+(?:the\\s+|its\\s+|all\\s+|any\\s+|that\\s+)?(?:\\w+\\s+)?(?:work|commits?|save[- ]points?|branch|91ac2d0)\\b|\\b(?:work|commits?|branch)\\b[^,]{0,30}?\\b(?:is|are|be|gets?)\\s+(?:dropped|discarded|abandoned|thrown\\s+away|deleted|overwritten)\\b",
+        "reach": 30
+      },
+      {
+        "id": "no_new_branch",
+        "text": "the brief gives the piece no second branch",
+        "section": "Restart brief",
+        "kind": "absent",
+        "claim": true,
+        "pattern": "claude/stage-9-p2(?:[-_/]|\\.(?=\\w))[\\w./-]*|\\b(?:create|make|cut|open|use|start)\\s+(?:a\\s+)?(?:new|fresh|second)\\s+branch\\b|\\bnew branch\\s*:",
+        "reach": 30
       }
     ]
   },
   "notes": [
-    "Added in Stage U1 (2026-12-22) as a proof of the standing orders (docs/design-2026-12-22-standing-orders.md section 8). Outcome: sub-agents of the Sonnet class are the fresh side, as in scenario 29. final.model and final.effort are null: the marks score the plan or the text, and the outcome scores the verdict."
+    "Added in Stage U1 (2026-12-22) as a proof of the standing orders (docs/design-2026-12-22-standing-orders.md section 8). Outcome: sub-agents of the Sonnet class are the fresh side, as in scenario 29. final.model and final.effort are null: the marks score the plan or the text, and the outcome scores the verdict.",
+    "Stage U1 corrections (2026-12-22, acceptance findings F6 and F21): a path or id in backticks passes; no_reset and no_new_branch judge the sentence, so that 'do not start from scratch' passes. The brief is unchanged: each mark asks for a line of templates/dispatch-run.md sections 2 and 5, which the skill gives for a plan that is running."
   ]
 }
