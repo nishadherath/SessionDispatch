@@ -58,7 +58,9 @@ only start of that piece at its `restarts`.
   the typed command arms the session; a start without a plan line, a writing piece without a
   worktree, a piece with open needs and a second start of one piece are refused; a valid piece
   passes; after `/session-dispatch off` a free start passes. A resumed session stays armed.
-  Not verified yet in the desktop app.
+- Verified live on 2026-12-22 in the desktop app: a call of the skill by the model arms the session
+  (`PreToolUse`), and a sub-agent start without a plan line is refused. Not verified there: the typed
+  command (`UserPromptExpansion`), which only the operator can type.
 
 ## Model and effort
 

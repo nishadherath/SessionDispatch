@@ -21,7 +21,7 @@ full test run on the same commit: 366 of 366.
 | F5 | medium | Scenario 33: the best cut (one piece changes the shared file) fails the mark | Fix (A3) |
 | F6 | medium | Scenarios 32 to 35: bad records pass (a missing dependency, the wrong class, no pros and cons, a reset branch) | Fix (A3) |
 | F7 | medium | The same piece can start twice; a third restart passes | Fix (A1) |
-| F8 | medium | No record of a live run of the hook; the desktop app is not tested | CLI run done on 2026-12-22; the desktop app after the installation |
+| F8 | medium | No record of a live run of the hook; the desktop app is not tested | Done on 2026-12-22 in the CLI and in the desktop app; the typed command is not tested in the app |
 | F9 | medium, opinion | No place in the record for a disagreement of the panel or for a cut that no expert proposed | Fix: two lines in the record |
 | F10 | medium, opinion | No file names a timer for the periodic report | Fix: `CronCreate` in the Claude Code adapter; other harnesses not verified |
 | F11, F12 | low | A damaged last plan, or a line with a long run of spaces, lets a start pass | Fix (A1) |

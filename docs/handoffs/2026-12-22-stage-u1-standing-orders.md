@@ -2,7 +2,7 @@
 stage: "Stage U1: the operator's three standing orders in each run of the skill"
 model: claude-opus-5-6
 effort: high
-status: in-progress
+status: "done on 2026-12-22: merged to main at 0c4943f, copies and hook installed"
 created: 2026-12-22
 from: "the operator's session of 2026-12-22 (claude-opus-5-6), which is also the dispatcher"
 ---
@@ -29,10 +29,10 @@ Each run of `/session-dispatch` applies the three orders of `docs/operator-proto
 
 ## Unresolved questions
 - D35, how much more a cut made only for speed may cost: decided by the operator on 2026-12-22, "Up to double" (it was 10 percent). Evidence: `eval/results-2026-12-22.md`.
-- Does `UserPromptExpansion` run in the desktop app? The hook piece tests it.
+- Does `UserPromptExpansion` run in the desktop app? Not tested: only the operator can type the command. The other half of the hook works there (a Skill call by the model arms the session, and a start without a plan is refused).
 
 ## Exact next action
-Read `docs/status.md` for the state of each piece, then continue the first piece that is not done.
+None in this stage. The next stage is row 1 of "To do" in `docs/status.md` (the formula stage, F19 and F20). The operator decides the version tag.
 
 ## Cost projection
 Rough estimates from the calculator's figures for pieces of 30 to 60 turns; low confidence.
@@ -43,7 +43,7 @@ Rough estimates from the calculator's figures for pieces of 30 to 60 turns; low 
 | T1a, Opus high | 7.87 | 30 | 36 | 10.43 | sub-agent |
 | T1b, Opus high | 7.87 | 30 | 17 | 2.32 | sub-agent |
 | U1b checker, Sonnet high | 3 | 45 | 33 | 1.98 | sub-agent |
-| U1c text, this session, Opus | 8 | 60 | pending | pending | this session |
+| U1c text and dispatcher, this session, Opus | 8 | 60 | 124 at the merge | 15.51 | `scripts/session-cost.mjs` |
 | U1d hook, Sonnet high | 2 | 35 | 26 | 1.55 | sub-agent |
 | U1e 17 runs, Sonnet medium | 16 for 14 runs | n/a | 17 runs | 23.59 | `eval/run.mjs` |
 | U1f acceptance, Fable high | 5 | 25 | 40 | 9.75 | sub-agent |
