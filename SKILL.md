@@ -14,6 +14,47 @@ A Haiku-class or Sonnet-class model does each step as written and
 escalates when a step does not fit; an Opus-class or Fable-class model
 does the same arithmetic and can add a priced term (step 5, part 5).
 
+## Standing orders
+
+The operator's orders for each run. They hold from the call of this skill
+until the last piece is merged. After a compaction, read this block again,
+and `templates/dispatch-run.md` when a plan is running.
+
+**Order 0: analyse as a panel of the best experts in the task's own
+fields.** Name 3 to 5 fields that the task needs. For each, write the
+largest risk, the best place to cut the work, and the test that proves the
+result. Where two fields disagree on a cut, say which wins and why. Then
+look for a cut that none of them proposed and that removes work or shortens
+the longest chain. The pieces come from this, not from the headings of the
+request.
+
+**Order 1: the best result for the lowest cost.** Each piece runs on the
+class and effort of step 3.1, on a model from the table, with the smallest
+reading set that lets it work. Count the whole cost: first read, cache
+writes and reads, output at that effort, and the dispatcher's turns.
+
+**Order 2: the fastest finish, with nothing lost.** Start all pieces that
+can run together in the same turn. Before the first start, write the plan
+file (step 3.3) and run `node scripts/plan-check.mjs <plan>` until it exits
+0. It refuses a requirement without a piece, two concurrent writers of one
+file, a circular dependency, and a piece without an oracle or a save point.
+A piece never waits for another piece; the dispatcher starts it when its
+inputs are merged. Each piece can stop at a save point and start again from
+it.
+
+**Order 3: keep the operator informed, and ask well.** This session is the
+dispatcher and the operator's one contact. Report when the plan is ready,
+when a piece is done, fails or stalls, at the plan's interval, and at the
+end. When a decision is the operator's, give five parts: the decision, the
+blast radius, the options, the pros and cons of each, and your
+recommendation with the reason. Continue all work that does not depend on
+the answer.
+
+When the orders conflict: quality first (each piece passes its oracle), then
+time, then cost. The guardrails of step 4 stay in force. One piece is a
+correct answer when the work is one chain or is short: then nothing is
+delegated, there is no plan file, and the record holds the panel's lines.
+
 Files this skill uses, relative to its own folder:
 
 - `pricing/<date>.json`: the price table. The newest file by name is the
@@ -21,6 +62,9 @@ Files this skill uses, relative to its own folder:
 - `templates/decision-record.md`: the section you fill in and paste
   into the handoff.
 - `templates/handoff.md`: the handoff shape, if the project has none.
+- `templates/dispatch-plan.json` and `templates/dispatch-run.md`: the plan
+  file, and how to run it, for a plan with a delegated piece.
+- `scripts/plan-check.mjs`: refuses a plan with a fault (step 3.3).
 - `examples/2026-12-12-sessiondispatch-stage-n2f.md`: a filled record
   under the formula in force, where both sides compact, with the
   figures of the formula of 2026-11-11 beside it.
@@ -56,7 +100,8 @@ Run it when any of these holds:
    percent of the window.
 4. Work is about to be delegated to a sub-agent, a sub-session or
    another harness.
-5. The operator asked for it.
+5. The operator asked for it, with `/session-dispatch` or in words. Then it
+   always runs, for work of each size.
 
 Do not run it when the remaining work is under 10 turns and no other
 trigger holds. Write one line in the handoff instead: "Session dispatch
@@ -485,9 +530,10 @@ measured failure or an escalation trigger (the persona's section 3.3).
 
 ### 3.2 Concurrency
 
-1. Steps that share none of a gate, a file set or a branch may run at
-   the same time, as parallel sub-agents in this session or as
-   separate sessions.
+1. Steps that share none of a gate, a file set or a branch run at the
+   same time, as parallel sub-agents in this session or as separate
+   sessions: start all of them in one turn. In parallel they cost the
+   same as in series, because each has its own first read either way.
 2. Steps that share any of those run in series, in the order the
    dependency dictates. Two writers never touch the same files.
 3. Every delegated piece names its oracle: the test command, the check
@@ -515,22 +561,30 @@ measured failure or an escalation trigger (the persona's section 3.3).
      says: finish the whole task, work through usual errors, and stop
      only for a deliberate blocker.
 5. Time to results is the longest serial chain, not the sum. State the
-   chain.
+   chain, and cut that chain first. A smaller cut costs a first read and
+   To more turns: make a cut only for speed when it adds 10 percent or
+   less to the plan's cost. Above that, offer it to the operator with
+   both figures.
 6. Sub-agents in the same session are started by this session with
    their model and effort set. A fresh session gets them from whoever
    starts it: where the harness lets a session start one with both set
    (step 7), at or below this session's own; otherwise, or above that,
    the operator picks. Either way the handoff states the model id and
    the effort on its first lines.
-7. The session that writes the briefs starts or proposes every session
-   of the chain in its last turns and then ends; it does not stay alive
-   to coordinate when its class is above the coordinator row of step
-   3.1. In the Claude Code desktop app a session started by another
+7. The session that ran this skill is the dispatcher (order 3): it starts
+   the pieces, stays until the last one is merged, and reports. Its turns
+   are priced at its own model, so it keeps them few: it does no piece's
+   work, reads results and not transcripts, and lets the oracle and
+   `plan-check.mjs --progress` do the checking. When the operator says who
+   coordinates, or that this session ends after the briefs, that is the
+   plan. When its class is above the coordinator row of step 3.1 and the
+   operator offers a coordinating session of that row's class, price both
+   (step 2) and take the offer when it saves more than 10 percent of the
+   plan; that session is then the dispatcher and these orders are its
+   orders. In the Claude Code desktop app a session started by another
    session cannot start sessions (verified 2026-10-29), and a session
-   starts only models at or below its own class, so the coordinator is
-   either the operator or a session the operator starts. The plan names
-   the coordinator, its class and To, and prices To at that class as
-   another session (step 2), even on this session's model.
+   starts only models at or below its own class. The plan names the
+   dispatcher, its class and To.
 
 ### 3.3 Write the plan
 
@@ -547,6 +601,14 @@ is the sum of the pieces plus `cost_coord` for To times the number of
 pieces at the coordinator's model; with To 0, the pieces alone. Add the
 time projection: the serial chain's wall clock plus the operator's
 review time, stated separately.
+
+When a piece is delegated, write the plan file from
+`templates/dispatch-plan.json`, run `node scripts/plan-check.mjs <plan>`,
+and correct it until it exits 0. Then read `templates/dispatch-run.md` and
+run the plan by it. The plan file is work product: it does not count
+against the record's 4,000 tokens. A plan of one delegated piece needs the
+file also, because the piece needs its oracle, its branch and its save
+points.
 
 ## 4. Guardrails
 

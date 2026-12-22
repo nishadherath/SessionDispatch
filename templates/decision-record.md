@@ -76,6 +76,15 @@ break-even>, margin <amount and percent of the smaller>.
 
 ### Step B: model, effort and concurrency
 
+Panel (order 0; 3 to 5 fields):
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| | | | |
+
+Plan file, when a piece is delegated: <path>, `plan-check.mjs` exit <0>.
+Without one: <one piece, and why>.
+
 | Piece | Class | Model id (from table) | Effort | Oracle | Serial or parallel | Cost |
 |---|---|---|---|---|---|---|
 | | | | | | | |

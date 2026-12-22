@@ -33,6 +33,20 @@ effort change, after a compaction, or before delegating, run the
 `session-dispatch` skill and paste its record into the handoff.
 ```
 
+## The hook (optional, Claude Code only)
+
+A rule in a text can be missed. This hook makes one rule strict: after the skill is called in a
+session, a sub-agent or a session starts only when its prompt names a piece of a plan that
+`scripts/plan-check.mjs` accepts (`Dispatch: <path of the plan> piece <id>`).
+
+- Install: `node scripts/install.mjs --hook claude`. It merges its entries into
+  `~/.claude/settings.json`, after a dated backup beside it. Remove: `--unhook claude`. State:
+  `--check`.
+- It acts only in a session that called the skill. Agents that only read (`Explore`, `Plan` and the
+  like) and a piece's own helpers always pass.
+- A fault in the hook itself lets the call pass, with a warning.
+- To switch it off for one run, set `SESSION_DISPATCH_HOOK=off` in the environment of Claude Code.
+
 ## Model and effort
 
 Read on 2026-12-12 (help text of `claude` 2.1.316 on this machine, and the vendor page
