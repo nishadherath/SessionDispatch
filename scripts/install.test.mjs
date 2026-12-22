@@ -1,8 +1,10 @@
 // The installer (scripts/install.mjs) run as a child process with the home
 // folder pointed at a temporary directory: dry run writes nothing, the
 // payload carries the runnable scripts, --check finds files that are
-// behind, --seed copies the protocol kit and refuses to overwrite.
+// behind, --seed copies the protocol kit and refuses to overwrite, --hook
+// and --unhook change only this hook's entries in the settings.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -271,5 +273,218 @@ test("--seed refuses invalid settings.json even with --force, this repository, a
     r = install(home, ["--force"]);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /--force applies to --seed only/);
+  });
+});
+
+// --- --hook and --unhook -------------------------------------------------
+
+const SETTINGS = (home) => path.join(home, ".claude", "settings.json");
+const HOOK_FILE = (home) => path.join(SKILL_DIR(home), "scripts", "dispatch-hook.mjs");
+const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+const backups = (home) => fs.readdirSync(path.join(home, ".claude")).filter((n) => n.startsWith("settings.json.bak-")).sort();
+const command = (home) => `node "${HOOK_FILE(home).split("\\").join("/")}"`;
+const handler = (home) => ({ type: "command", command: command(home), timeout: 30, onFailure: "continue" });
+const HOOK_GROUPS = (home) => ({
+  UserPromptExpansion: { matcher: "session-dispatch", hooks: [handler(home)] },
+  PreToolUse: { matcher: "^(Skill|Agent|Task|Workflow)$|(^|__)start_session$", hooks: [handler(home)] },
+});
+
+// Other people's settings: each entry must survive --hook and --unhook.
+const OTHER_SETTINGS = {
+  permissions: { allow: ["Bash(node:*)"] },
+  env: { A: "b" },
+  hooks: {
+    SessionStart: [{ hooks: [{ type: "command", command: "node \"C:/other/start.mjs\"" }] }],
+    PreToolUse: [
+      { matcher: "Bash", hooks: [{ type: "command", command: "guard.exe", args: ["-x"], timeout: 5 }] },
+      { matcher: "Agent", hooks: [{ type: "prompt", prompt: "is this safe?" }] },
+    ],
+  },
+};
+
+function installed(home, settings) {
+  assert.equal(install(home, []).status, 0);
+  if (settings !== undefined) fs.writeFileSync(SETTINGS(home), typeof settings === "string" ? settings : JSON.stringify(settings, null, 4) + "\n");
+}
+
+test("--hook refuses when the installed hook file is not there", () => {
+  withDirs("hook-absent", (home) => {
+    const r = install(home, ["--hook", "claude"]);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stderr, /dispatch-hook\.mjs is not there; run node scripts\/install\.mjs first/);
+    assert.deepEqual(fs.readdirSync(home), []);
+  });
+});
+
+test("--hook writes the two entries, and a second run changes nothing", () => {
+  withDirs("hook-new", (home) => {
+    installed(home);
+    let r = install(home, ["--hook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    const groups = HOOK_GROUPS(home);
+    assert.deepEqual(readJson(SETTINGS(home)), { hooks: { UserPromptExpansion: [groups.UserPromptExpansion], PreToolUse: [groups.PreToolUse] } });
+    assert.ok(!command(home).includes("\\"));
+    assert.deepEqual(backups(home), [], "there was no file to back up");
+
+    const bytes = fs.readFileSync(SETTINGS(home), "utf8");
+    r = install(home, ["--hook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /already installed; nothing written/);
+    assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), bytes);
+    assert.deepEqual(backups(home), []);
+  });
+});
+
+test("--hook keeps each other entry, makes a dated backup, and --unhook removes only this hook", () => {
+  withDirs("hook-merge", (home) => {
+    installed(home, OTHER_SETTINGS);
+    const before = fs.readFileSync(SETTINGS(home), "utf8");
+    let r = install(home, ["--hook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    const groups = HOOK_GROUPS(home);
+    const merged = readJson(SETTINGS(home));
+    assert.deepEqual(merged, {
+      ...OTHER_SETTINGS,
+      hooks: {
+        ...OTHER_SETTINGS.hooks,
+        UserPromptExpansion: [groups.UserPromptExpansion],
+        PreToolUse: [...OTHER_SETTINGS.hooks.PreToolUse, groups.PreToolUse],
+      },
+    });
+    assert.match(fs.readFileSync(SETTINGS(home), "utf8"), /^\{\n {4}"permissions"/, "the file keeps its indent");
+    assert.equal(backups(home).length, 1);
+    assert.match(backups(home)[0], /^settings\.json\.bak-\d{4}-\d{2}-\d{2}$/);
+    assert.equal(fs.readFileSync(path.join(home, ".claude", backups(home)[0]), "utf8"), before);
+
+    r = install(home, ["--unhook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(readJson(SETTINGS(home)), OTHER_SETTINGS);
+    assert.equal(backups(home).length, 2, "a second backup of the same day does not overwrite the first");
+    assert.equal(fs.readFileSync(path.join(home, ".claude", backups(home)[0]), "utf8"), before);
+
+    const after = fs.readFileSync(SETTINGS(home), "utf8");
+    r = install(home, ["--unhook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /not installed; nothing written/);
+    assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), after);
+    assert.equal(backups(home).length, 2);
+  });
+});
+
+test("--unhook keeps another handler in the same group, and --hook replaces an outdated entry", () => {
+  withDirs("hook-shared", (home) => {
+    const mine = { type: "command", command: "node \"D:\\old\\home\\.claude\\skills\\session-dispatch\\scripts\\dispatch-hook.mjs\"" };
+    const theirs = { type: "command", command: "node theirs.mjs" };
+    installed(home, { hooks: { PreToolUse: [{ matcher: "Agent", hooks: [theirs, mine] }] } });
+    let r = install(home, ["--unhook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(readJson(SETTINGS(home)), { hooks: { PreToolUse: [{ matcher: "Agent", hooks: [theirs] }] } });
+
+    fs.writeFileSync(SETTINGS(home), JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Agent", hooks: [mine] }] } }));
+    r = install(home, ["--hook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    const groups = HOOK_GROUPS(home);
+    assert.deepEqual(readJson(SETTINGS(home)), { hooks: { PreToolUse: [groups.PreToolUse], UserPromptExpansion: [groups.UserPromptExpansion] } });
+  });
+});
+
+test("--hook and --unhook with --dry-run write nothing", () => {
+  withDirs("hook-dry", (home) => {
+    installed(home, OTHER_SETTINGS);
+    const before = fs.readFileSync(SETTINGS(home), "utf8");
+    let r = install(home, ["--hook", "claude", "--dry-run"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /dry run, nothing written/);
+    assert.ok(r.stdout.includes("UserPromptExpansion") && r.stdout.includes("dispatch-hook.mjs"), r.stdout);
+    assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), before);
+
+    assert.equal(install(home, ["--hook", "claude"]).status, 0);
+    const hooked = fs.readFileSync(SETTINGS(home), "utf8");
+    r = install(home, ["--unhook", "claude", "--dry-run"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /dry run, nothing written/);
+    assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), hooked);
+    assert.equal(backups(home).length, 1);
+  });
+});
+
+test("a settings file that is not valid JSON, or not of the expected shape, is refused and left as it is", () => {
+  withDirs("hook-bad", (home) => {
+    installed(home);
+    for (const text of ["{ not json", "[1]", "{\"hooks\": []}", "{\"hooks\": {\"PreToolUse\": {}}}"]) {
+      for (const flag of ["--hook", "--unhook"]) {
+        fs.writeFileSync(SETTINGS(home), text);
+        const r = install(home, [flag, "claude"]);
+        assert.equal(r.status, 1, `${flag} ${text}: ${r.out}`);
+        assert.match(r.stderr, /nothing written/);
+        assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), text);
+        assert.deepEqual(backups(home), []);
+      }
+    }
+  });
+});
+
+test("a settings file with a byte order mark is read and keeps it", () => {
+  withDirs("hook-bom", (home) => {
+    installed(home, "\uFEFF{\r\n  \"env\": {}\r\n}\r\n");
+    const r = install(home, ["--hook", "claude"]);
+    assert.equal(r.status, 0, r.out);
+    const text = fs.readFileSync(SETTINGS(home), "utf8");
+    assert.ok(text.startsWith("\uFEFF{\r\n  \"env\""), JSON.stringify(text.slice(0, 20)));
+    assert.ok(!/[^\r]\n/.test(text), "the line ends stay as they were");
+  });
+});
+
+test("--hook refuses another harness and another mode", () => {
+  withDirs("hook-modes", (home) => {
+    for (const args of [["--hook", "codex"], ["--unhook", "all"], ["--hook"], ["--hook", "claude", "--check"], ["--hook", "claude", "--unhook", "claude"], ["--hook", "claude", "--harness", "claude"], ["--unhook", "claude", "--user"]]) {
+      const r = install(home, args);
+      assert.equal(r.status, 1, `${args.join(" ")}: ${r.out}`);
+    }
+    assert.deepEqual(fs.readdirSync(home), []);
+  });
+});
+
+test("--check reports the hook's state and its exit code does not change", () => {
+  withDirs("hook-check", (home) => {
+    installed(home);
+    let r = install(home, ["--check"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /^hook \(claude\): not installed/m);
+
+    assert.equal(install(home, ["--hook", "claude"]).status, 0);
+    r = install(home, ["--check"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /^hook \(claude\): installed in /m);
+
+    fs.writeFileSync(SETTINGS(home), fs.readFileSync(SETTINGS(home), "utf8").replaceAll("/.claude/skills/", "/gone/skills/"));
+    r = install(home, ["--check"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /^hook \(claude\): installed with a path that does not exist: .*gone\/skills\/session-dispatch\/scripts\/dispatch-hook\.mjs/m);
+
+    fs.writeFileSync(SETTINGS(home), JSON.stringify({ hooks: { UserPromptExpansion: [HOOK_GROUPS(home).UserPromptExpansion] } }));
+    r = install(home, ["--check"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /^hook \(claude\): installed in part/m);
+
+    fs.writeFileSync(SETTINGS(home), "{ not json");
+    r = install(home, ["--check"]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /^hook \(claude\): unknown, .*not valid JSON/m);
+  });
+});
+
+test("the installed hook runs: arm, then refuse a start with no line", () => {
+  withDirs("hook-run", (home, repo) => {
+    installed(home);
+    const env = { ...process.env, TEMP: repo, TMP: repo, TMPDIR: repo, SESSION_DISPATCH_HOOK: "" };
+    const send = (input) => spawnSync(process.execPath, [HOOK_FILE(home)], { input: JSON.stringify({ session_id: "s1", cwd: repo, ...input }), encoding: "utf8", env });
+    assert.equal(send({ hook_event_name: "UserPromptExpansion", command_name: "session-dispatch" }).stdout, "");
+    assert.ok(fs.existsSync(path.join(repo, "session-dispatch-hook", "s1.json")));
+    const r = send({ hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: { prompt: "x" } });
+    // A tree without the checker fails open with a warning.
+    const out = JSON.parse(r.stdout);
+    if (fs.existsSync(path.join(ROOT, "scripts", "plan-check.mjs"))) assert.equal(out.hookSpecificOutput.permissionDecision, "deny");
+    else assert.match(out.systemMessage, /session-dispatch hook/);
   });
 });
