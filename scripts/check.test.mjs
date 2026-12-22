@@ -9,11 +9,14 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { addNullPrice, copyTree, FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
+import { newestTableFile } from "./price-table.mjs";
 
 const runGate = (tree, args = []) => run(path.join(tree, "scripts", "check.mjs"), args, { cwd: tree });
 
-// A fixed day inside the table of 2026-12-13 (its anthropic family was read 7 days before, and deepseek, kimi and glm that day) and on or after the newest model note's fetched date (2026-12-12), so neither a stale table nor a future note can fail a test that expects a finding count.
-const FIXED_DAY = ["--today", "2026-12-13"];
+// The day of the newest table in the tree, so that neither a stale table nor a figure dated after
+// "today" can fail a test that expects a finding count. A day written here went out of date with the
+// next price refresh.
+const FIXED_DAY = ["--today", JSON.parse(fs.readFileSync(newestTableFile(path.join(ROOT, "pricing")), "utf8")).table_date];
 
 function withTree(label, fn) {
   const tree = tmpDir(label);
@@ -84,6 +87,7 @@ test("a dispatch plan with a fault exits 1 and names the file; a finished plan m
     const dir = path.join(tree, "docs", "dispatch");
     fs.writeFileSync(path.join(dir, "2026-01-01-record.plan.json"), JSON.stringify(record));
     const green = runGate(tree, FIXED_DAY);
+    assert.notEqual(green.status, 1, green.out);
     assert.doesNotMatch(green.stdout, /\.plan\.json|dispatch-plan\.json/);
 
     record.pieces[0].state = "todo";
@@ -447,12 +451,10 @@ test("a map value outside levels, or a map that goes down, in the table in force
     table.families.google.models["gemini-4-carbon"].effort.map.xhigh = "xhigh"; // carbon has no xhigh
     table.families.anthropic.models["claude-opus-5-5"].effort.map.max = "low"; // down as the steps go up
     fs.writeFileSync(file, JSON.stringify(table, null, 2) + "\n");
-    // The day of the table under test: an earlier fixed day calls every figure of a newer table future.
-    const r = runGate(tree, ["--today", table.table_date]);
+    const r = runGate(tree, FIXED_DAY);
     assert.equal(r.status, 1, r.out);
     assert.match(r.stdout, /gemini-4-carbon\.effort\.map\.xhigh must be one of levels \(low, medium, high\), found "xhigh"/);
     assert.match(r.stdout, /claude-opus-5-5\.effort\.map goes down: max is "low", below xhigh "xhigh"/);
-    // Two faults, and no other but a family already stale on the table's own day.
-    assert.match(r.stdout, /2 finding\(s\)$|3 finding\(s\) \(one is the stale table\)/m);
+    assert.match(r.stdout, /2 finding\(s\)/);
   });
 });
