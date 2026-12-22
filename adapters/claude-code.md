@@ -50,9 +50,11 @@ only start of that piece at its `restarts`.
 - To end it for the session, the operator types `/session-dispatch off`. The model cannot do this.
   To switch it off for each session, set `SESSION_DISPATCH_HOOK=off` in the environment of Claude
   Code.
-- Verified live on 2026-12-22 in the command line (2.1.354): the typed command arms the session, a
-  start without a plan line is refused, a valid piece passes, and a piece with open needs is
-  refused. Not verified yet in the desktop app.
+- Verified live on 2026-12-22 in the command line (2.1.354), with the hook written by the installer:
+  the typed command arms the session; a start without a plan line, a writing piece without a
+  worktree, a piece with open needs and a second start of one piece are refused; a valid piece
+  passes; after `/session-dispatch off` a free start passes. A resumed session stays armed.
+  Not verified yet in the desktop app.
 
 ## Model and effort
 
