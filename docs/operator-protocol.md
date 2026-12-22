@@ -219,6 +219,20 @@ each reasoning level. The order of the stages that answers it is
 >
 > You are the best AI engineer in the world. Go do what you do best!
 
+### 1.6 The three standing orders of 2026-12-22, verbatim
+
+Given on 2026-12-22 for each run of `/session-dispatch`. The skill carries
+them as the block "Standing orders" and as rules; this is the owner's text.
+The operator approved the design (`docs/design-2026-12-22-standing-orders.md`)
+on the same day: "Yes, with the hook", which includes the change of the
+Claude Code user settings on this computer that installs the hook.
+
+> Deeply analyze the task at hand like a world's best panel of experts would, in the relevant domains to the task at hand, with the experience, expertise and insight of the top 0.1% experts in the field in order to rigorously and innovatively decompose the task at hand into sub tasks, fulfilling:
+>
+> 1. Each task is performed by the most appropriate model at the most appropriate reasoning effort level, at the lowest token use such that best quality results for the lowest cost is achieved. You may use any and all public and proprietary knowledge available to you as the worlds best AI engineer to achieve this goal, considering harness dynamics, model characteristics including the models token use per unit intelligence etc., as well as prompt cache dynamics, in addition to raw token cost alone.
+> 2. Finish the task in the fastest time by making use of any and all opportunities to complete the task by allowing sub-tasks to execute concurrently using maximum possible parallelism. But make sure you task execution plan is rigorous, highly optimized and fault tolerant such that there is not missed work items, race conditions, stalls due to any deadlocks, work lost to being overwritten by multiple sub-tasks, etc. Make sure the sub-tasks can be stopped and restarted again if necessary without losing the work being done. Make sure the dispatcher is well informed of the task status.
+> 3. Use your best judgement to report back to the operator through the main dispatcher the state of the sub-tasks, both periodically and at key points. Ask the operator to make decision you yourself are unable to make, via the main dispatcher. When you ask, describe the decision to be made clearly to the operator, describe the blast radius, operator options, pros and cons for each options, your recommendation and why you recommend it.
+
 ## 2. Model tiering on this project
 
 The persona's section 3 applies. Prices live in `pricing/<date>.json`,
