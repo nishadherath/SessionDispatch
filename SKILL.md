@@ -50,8 +50,13 @@ blast radius, the options, the pros and cons of each, and your
 recommendation with the reason. Continue all work that does not depend on
 the answer.
 
+In a session or sub-agent that runs one piece of a plan, orders 2 and 3
+belong to the dispatcher: do the piece, commit at each save point, and
+report to the dispatcher.
+
 When the orders conflict: quality first (each piece passes its oracle), then
-time, then cost. The guardrails of step 4 stay in force. One piece is a
+time within the 10 percent limit of step 3.2 rule 5, then cost. The
+guardrails of step 4 stay in force. One piece is a
 correct answer when the work is one chain or is short: then nothing is
 delegated, there is no plan file, and the record holds the panel's lines.
 
@@ -161,7 +166,7 @@ say so. Never present an estimate as a measurement.
 | Cache misses over the stage | M | Turns whose prompt is no longer in cache and is written again in full. Pauses longer than the cache lifetime ttl cause them (operator review, a long tool run): under `5m` a short pause misses, under `1h` few do. So does any change early in the prompt, and so does a model switch, which writes the whole context to the new model's cache once (measured: 160,458 tokens, 2.06 USD in six calls, Stage S6 2026-11-10). Unmeasured so far for pauses: default 0 (n = 0), say so, and in step 5 count one miss per review pause longer than ttl that you expect. |
 | Rediscovery turns | L | Turns a fresh session would spend finding again the unrecorded context you choose not to write down. 0 when that list is empty. |
 | Acceptance turns and re-read | Ta, Ra | For the split of step 2.1 only: the turns an acceptance session takes and what it reads (the brief, the diff, the files named). |
-| Coordinating turns per piece | To | Turns the coordinating session spends after the briefs are written: starting each session, receiving its note, running the oracle on its result, merging, re-exporting, recording the outcome and talking to the operator. Count per piece: start 1, note 1, verification 3 to 10, merge 2 to 5, record 1 to 3; the floor by count is 8. Default 30 per piece, range 20 to 40 (n = 1, Tsunami 2026-11-02, an upper bound that included other work); test 40 in step 5. 0 when nobody coordinates: the operator starts the next session from a card, or this session starts it itself and ends (that one turn is already in T); say which. The fresh plan has 1 piece, the split 2 (run and acceptance), a step 3.3 plan as many as it lists. |
+| Coordinating turns per piece | To | Turns the coordinating session spends after the briefs are written: starting each session, receiving its note, running the oracle on its result, merging, re-exporting, recording the outcome and talking to the operator. Count per piece: start 1, note 1, verification 3 to 10, merge 2 to 5, record 1 to 3; the floor by count is 8. Add the reports at an interval: the chain's minutes divided by the interval. Default 30 per piece, range 20 to 40 (n = 1, Tsunami 2026-11-02, an upper bound that included other work); test 40 in step 5. 0 when nobody coordinates: the operator starts the next session from a card, or this session starts it itself and ends (that one turn is already in T); say which. The fresh plan has 1 piece, the split 2 (run and acceptance), a step 3.3 plan as many as it lists. |
 | Coordinator and its turn sizes | Fo, Oo | The session that coordinates: this session unless the plan names another session (step 3.2, rule 7), on any model, the current one included. Its turns are writing-heavy: Fo 3,000 and Oo 3,000 unless measured (n = 1, the same stage: 6,446 tokens written and 2,825 output per call). |
 | Task type | one of the rows in step 3.1 | Decides the model class. If the stage mixes types, split it into pieces and dispatch each piece. |
 | Design-heavy | yes or no | Yes when the stage involves choosing between designs, cross-module changes, evaluation design, or an assessment. Guardrail 2 depends on this. |
@@ -592,10 +597,14 @@ measured failure or an escalation trigger (the persona's section 3.3).
 
 ### 3.2 Concurrency
 
+Fill the panel table of the record first (order 0): the pieces come from
+it. Past the cap of step 0, keep one line for each field.
+
 1. Steps that share none of a gate, a file set or a branch run at the
    same time, as parallel sub-agents in this session or as separate
-   sessions: start all of them in one turn. In parallel they cost the
-   same as in series, because each has its own first read either way.
+   sessions: start all of them in one turn. The same pieces cost the
+   same in parallel as in series, because each has its own first read
+   either way.
 2. Steps that share any of those run in series, in the order the
    dependency dictates. Two writers never touch the same files.
 3. Every delegated piece names its oracle: the test command, the check
@@ -668,9 +677,10 @@ When a piece is delegated, write the plan file from
 `templates/dispatch-plan.json`, run `node scripts/plan-check.mjs <plan>`,
 and correct it until it exits 0. Then read `templates/dispatch-run.md` and
 run the plan by it. The plan file is work product: it does not count
-against the record's 4,000 tokens. A plan of one delegated piece needs the
-file also, because the piece needs its oracle, its branch and its save
-points. A verdict of `pieces` (step 2, rule 4) is run the same way: cut
+against the record's 4,000 tokens or the 10 minutes of step 0. A plan of
+one delegated piece needs the file also, a sub-agent of guardrail 1
+included, because the piece needs its oracle, its branch and its save
+points. Only an agent that only reads needs none. A verdict of `pieces` (step 2, rule 4) is run the same way: cut
 where order 0 says, each piece at or below K, in parallel where the cuts
 are independent.
 

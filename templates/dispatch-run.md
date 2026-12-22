@@ -1,7 +1,8 @@
 # Running a dispatched plan
 
 Read this when a plan has a delegated piece (`SKILL.md` step 3.3). The
-session that ran the skill is the dispatcher. It alone writes the plan
+session that ran the skill, or the one that step 3.2 rule 7 names, is the
+dispatcher. It alone writes the plan
 file, starts pieces, merges and talks to the operator.
 
 ## 1. Before the first start
@@ -25,8 +26,7 @@ file, starts pieces, merges and talks to the operator.
 ## 2. The brief
 
 The shape by class is in `SKILL.md` step 3.2 rule 4. Each brief also has
-these lines. Put the text that all briefs share first and in the same
-words, because pieces on one model can then share its cache entry.
+these lines.
 
 ```
 Dispatch: <path of the plan> piece <id>
@@ -37,14 +37,23 @@ Save points: <list>. Commit at each one, never a broken tree, and end the messag
   Dispatch-Piece: <id>
   Dispatch-State: running | done | blocked
   Dispatch-Next: <the next action, one line>
-Do not merge, push, or take a step that leaves the machine.
+Do not merge or push. Take no step that leaves the machine, except <the
+step that the plan's `approval` for this piece names, or "none">.
 Do not wait for another piece. If you are blocked, commit, then give five
-lines: tried, found, options, your recommendation, what you need.
+lines: task, tried, evidence, hypothesis, the decision you need.
 Final message: result, oracle output with counts, commits, what is not done.
 ```
 
 A piece without a Git repository writes only in its own output folder and
 keeps `<id>.status.json` there: write a temporary file, then rename it.
+
+Keep long waits out of a piece. A sub-agent's cache entry can live for 5
+minutes only (`SKILL.md` step 7); after a longer wait the next call writes
+its whole context again. Measured in one piece: 3 such misses, about 5.1 of
+10.43 USD. So the piece runs the tests of its own files, in short commands,
+and the dispatcher runs the long suite after the merge. For the same reason
+a question to an agent that ended long ago can cost more than a new agent
+with a short brief.
 
 ## 3. Start
 
