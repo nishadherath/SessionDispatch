@@ -47,6 +47,10 @@ changes the effort cell of step 3.1 and three inputs of step 1.2 for that model 
 | `xhigh`, acceptance, sub-agent | 2,250 | 1.6 times the plan estimate | 1 | ledger row F10, arm at `xhigh`: 2,234 output a call, 48 calls, 8.77 USD, 6 of 6 seeded faults |
 | `xhigh`, coordinator (Oo) | 2,750 | To as counted | 1 | ledger row F7, coordinator: 2,763 |
 
+Step 0 of `SKILL.md` scales the 10 minutes above `high` by one of the two T factors for `xhigh`: 2 when
+a session decides, 1.6 when a sub-agent decides. Both were measured on acceptance work, and no row
+measures a decision, so mark the factor as an estimate.
+
 These rows are estimates of the spread, not findings. In Step B, give the cost at the level you
 chose and at one level below it.
 
