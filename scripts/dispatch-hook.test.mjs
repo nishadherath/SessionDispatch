@@ -244,6 +244,9 @@ test("a start_session call passes with a card only, and is checked when it has a
   const reason = reasonOf(await s.call(tool, { title: "t", initiation: "user_asked", prompt: line(s.rel) }));
   assert.ok(reason.includes(`model: "${SONNET}"`), reason);
   reasonOf(await s.call(tool, { title: "t", initiation: "own_initiative", prompt: "no line" }));
+  // A brief is judged even when it comes with an offer or a proposal id.
+  reasonOf(await s.call(tool, { proposal_id: "task_1", prompt: "no line", model: SONNET }));
+  reasonOf(await s.call(tool, { title: "t", initiation: "offer", prompt: "no line" }));
 });
 
 test("a Workflow script needs the line, and only the plan is checked", async () => {
@@ -344,6 +347,15 @@ test("process: arm, refuse without a line, pass with a valid line", () => {
   reasonOf(w.agent("no line"));
   assert.equal(w.agent(line(w.rel)), null);
   assert.equal(w.agent("no line", "another-session"), null);
+});
+
+test("process: arming again forgets the plan of the run before", () => {
+  const w = world();
+  w.arm();
+  assert.equal(w.agent(line(w.rel)), null);
+  writePlan(w.cwd, makePlan({ P1: "done", P2: "done", P3: "done" }));
+  w.arm();
+  reasonOf(w.agent("the next task, no line"));
 });
 
 test("process: a session that is not armed returns before the checker is imported", () => {
