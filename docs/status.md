@@ -7,7 +7,10 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-19, seventieth update, by a session on claude-sonnet-5-5.
+Last updated: 2026-12-22, seventy-first update, by the dispatcher of Stage U1 (claude-opus-5-6, high).
+Done since the last update: Stage U1 (the operator's three standing orders in each run of `/session-dispatch`: the block in `SKILL.md`, the run guide, the plan checker, the Claude Code hook) and Stage T1 (decision D30: formula 2026-12-22, the verdict `pieces`). The acceptance refused the stage first (22 findings, two high); a second look found 8 more; all are corrected but F19 and F20, which need a formula stage (`docs/acceptance-2026-12-22-stage-u1.md`). Evaluation: 17 of 17 verdicts on Sonnet 5.6 at `medium`, and 4 of 4 again after decision D35 (`eval/results-2026-12-22.md`).
+Cost at list price: about 83 USD (sub-agents 38, this session about 15, evaluation 29, live tests of the hook about 1.5); the rough estimate was 55.
+The seventieth update, of 2026-12-19, by a session on claude-sonnet-5-5, follows.
 Done since the last update: `docs/optimisation-2026-12-19.md`, the guide to the skills and Claude Code features that cut cost, with the plan Q1 to Q10 (first five stages 5.57 USD, projected) and decisions D31 to D33. No change to `SKILL.md`, the scripts or the price table. Gate exit 0 (185 files, 0 findings); 4 installed copies, 0 files behind.
 Faults found and not fixed: `docs/status.md` is 35,846 bytes (Stage Q4 trims it); its line D2 says ASD-STE100 is "no" and `docs/operator-preferences.json` says `true`. The Anthropic prices are good until 2026-12-20; no table of 2026-12-19 exists yet (the weekly task was not checked). Stage T1 is open and unblocked; its handoff stays the active one.
 The sixty-ninth update, of 2026-12-13, by the coordinating session (claude-fable-5-2, high), follows.
@@ -130,6 +133,8 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | Stage M3b: the open price defects | 2026-12-12 | A7, A9, A10 and A11 closed, each with a commit and a test. On `origin` at `42a48db`, 252 of 252 tests. 1.79 USD measured, 1.64 projected. |
 | Stage N2f: the formula stops at the window (C10) | 2026-12-12 | Formula 2026-12-12, input S, `examples/2026-12-12-sessiondispatch-stage-n2f.md`, scenarios 30 and 31, the C1 rule in step 3.1, the step 7 correction. 255 of 255 tests on the branch. 15.64 USD measured, 16.11 projected. |
 | The removal of unreachable Git objects (D24) | 2026-12-12 | 1,282 unreachable objects removed from the local store; `git fsck` clean. |
+| Stage T1: the verdict `pieces` (D30) | 2026-12-22 | Formula 2026-12-22, `cost_pieces`, `examples/2026-12-22-sessiondispatch-stage-t1.md`, the text items R7, P1-2 and A3. 12.75 USD measured, 15.74 projected for the two pieces. |
+| Stage U1: the standing orders | 2026-12-22 | `SKILL.md`, `templates/dispatch-run.md`, `scripts/plan-check.mjs`, `scripts/dispatch-hook.mjs`, scenarios 32 to 35, the price table of 2026-12-22. Handoff: `docs/handoffs/2026-12-22-stage-u1-standing-orders.md`. |
 
 ## In progress
 
@@ -153,9 +158,9 @@ From `docs/design-2026-12-12-capability.md` section 10 and from the reports of t
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | Stage T1 (D30): the verdict when the fresh side also compacts (A1); then a worked example, the range of a default in step 5 part 4 (R7), a model note and the effort cell (P1-2), the two T factors of the Fable note (A3); version `v1.3.1` | opus, high, two pieces in series; `docs/handoffs/2026-12-13-stage-t1-both-sides-compact.md` | 20.21 USD with the coordinator; 2 to 4 hours | the weekly reset of 2026-12-13T12:00 UTC; the operator starts the session |
+| 1 | Formula stage: a piece of exactly `a` turns has no room below K (F19); the dispatcher's cache misses while it waits are not priced (F20) | opus, high | 8 to 12 USD (estimate) | none |
 | 2 | Price stage: the calculator applies the table rules on load (P4-1, P1-6, and the `max_age_days` defect), two pulls at one time (P4-2), `check-pricing.mjs --age` validates (P4-3), exit 3 for a table with no 1-hour price | sonnet, high | 2 to 4 USD (estimate) | none |
-| 3 | Runner stage: the retry of a harness-limited run (P2-2), a second `prepare` (P2-3), the withheld-name list (P2-4), the tests of the runner (P2-5), the long-context price in `usd_priced` (P2-6), a run with no record in n (P3-2), the scorer takes S from the record, an Antigravity adapter | sonnet, high | 4 to 8 USD (estimate) | none; the adapter needs an Antigravity login |
+| 3 | Runner stage: `cost_split` is recomputed for the stage where the skill prices one piece (scenarios 01 and 12, 2026-12-22); the retry of a harness-limited run (P2-2), a second `prepare` (P2-3), the withheld-name list (P2-4), the tests of the runner (P2-5), the long-context price in `usd_priced` (P2-6), a run with no record in n (P3-2), the scorer takes S from the record, an Antigravity adapter | sonnet, high | 4 to 8 USD (estimate) | none; the adapter needs an Antigravity login |
 | 4 | Gate and scenarios: a gate check of the Model and effort section of each adapter (P1-1); scenarios 02 and 09 get a table with effort data (R6); the two model notes follow the ledger (P1-3, P1-4) | sonnet, medium | 2 to 3 USD (estimate) | row 1 for the notes |
 | 5 | The cells that did not run: Haiku at `low`; the Codex Sonnet-class cell again after rows 1 and 4; the Antigravity cells | fable, high, as coordinator | 5 to 20 USD of runs (estimate) | rows 1, 3 and 4; the operator's yes for the runs |
 | 6 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
@@ -202,7 +207,9 @@ assessment; D8 and D9 are repeated below.
 - D28 Which logins N3 can use without a person (N1, 2026-12-12): decided 2026-12-13, A: Codex and Antigravity, after the doctor command shows a login; if it shows none, Codex only.
 - D27 again (N3, 2026-12-13): decided 2026-12-13, A ("Yes, all tiers"): all three tiers at the new estimate of 200 to 260 USD of plan usage, a ceiling of 260 USD at list price, no new cell at 90 percent of the weekly figure, a full stop when usage credits show a spend.
 - D29 The classes of the 17 models of deepseek, kimi and glm (D26, 2026-12-13): decided 2026-12-13, option A with the operator's change of the same day: the vendor's flagship is opus (`deepseek-v4-pro`; `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `kimi-k3`; `glm-5.4`, `glm-5.3`), the flash models are sonnet (`deepseek-flash`, `glm-5.3-flash`, `glm-5.3-flashx`), the others are sonnet. Each class is a placement from the vendor's words and the prices, not a measurement.
-- D30 A stage that compacts on each side (finding A1 of the N3 acceptance, 2026-12-13): decided 2026-12-13, A, after the tag: where the fresh side also compacts, the verdict is to split the stage into pieces that each end at or below K. An Opus-class text stage after `v1.3.0`, with a new worked example and a new result for scenario 30.
+- D35 How much more a plan may cost when it is made only for speed (U1, 2026-12-22): decided 2026-12-22, A ("Up to double"): the plan with the shortest chain is taken at up to 2 times the cheapest plan. It was 10 percent.
+- D34 The operator's standing orders for each run of `/session-dispatch` (U1, 2026-12-22): decided 2026-12-22, A ("Yes, with the hook"): text, plan checker and the hook in the user settings of this computer. Done.
+- D30 (done in Stage T1, 2026-12-22) A stage that compacts on each side (finding A1 of the N3 acceptance, 2026-12-13): decided 2026-12-13, A, after the tag: where the fresh side also compacts, the verdict is to split the stage into pieces that each end at or below K. An Opus-class text stage after `v1.3.0`, with a new worked example and a new result for scenario 30.
 - F3-7 H2's runner (the coordinating session's, not the operator's): A, the `Agent` runner as H1 used it, decided 2026-10-30 so that H1 and H2 share one harness and F4 can attribute any change to the text; S4's CLI runner follows H2.
 - Carried from Stage 0: whether to paste the printed pointer blocks into `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`: answered yes by the operator on 2026-10-30 (S3); the blocks were already there and stay.
 
