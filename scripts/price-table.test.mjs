@@ -294,7 +294,7 @@ test("effort_fetched has no maximum age: an old read date adds no error and no s
   const r = curCheck(t);
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.stale, []);
-  assert.deepEqual(staleFamilies(t, "2026-12-30").map((s) => s.family), ["anthropic", "openai", "google", "deepseek", "kimi", "glm"]); // the price rule, unchanged
+  assert.deepEqual(staleFamilies(t, new Date(Date.parse(cur.table_date) + 15 * 86400000).toISOString().slice(0, 10)).map((s) => s.family), ["anthropic", "openai", "google", "deepseek", "kimi", "glm"]); // the price rule, unchanged
 });
 
 test("a table from before the field (no effort keys at all) is still valid, so older tables keep validating", () => {
