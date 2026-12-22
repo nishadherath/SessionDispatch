@@ -38,8 +38,8 @@ const DEFAULT_STALL_MINUTES = 30;
 const MAX_BRACE_ALTERNATIVES = 64;
 const MAX_CYCLES_REPORTED = 5;
 const MAX_SHOWN_CHARS = 120;
-/** Texts in approval that approve nothing. */
-const NO_APPROVAL = /^(?:none|no|n\/a|-|tbd)[.!]*$/i;
+/** Texts that name nothing, in approval or oracle. */
+const NAMES_NOTHING = /^(?:none|no|n\/a|-|tbd)[.!]*$/i;
 
 const UNPRINTABLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g;
 const clean = (value) => String(value).replace(UNPRINTABLE, " ");
@@ -376,13 +376,13 @@ function checkPiece(p, where, { plan, requirementIds, ids }, fail) {
   else for (const w of p.writes) if (pathFault(w)) fail(where, "writes", `${show(w)} ${pathFault(w)}`);
   if (plan.repository === true && p.effort === "low" && listOf(p.writes).length) fail(where, "effort", '"low" is not allowed for a piece that writes to a repository (SKILL.md step 3.1); use "medium" or higher');
   if (!isTextList(p.uses)) fail(where, "uses", `must be a list of names ([] for none), found ${show(p.uses)}`);
-  if (!isText(p.oracle)) fail(where, "oracle", `must name the command or artefact that proves the piece done, found ${show(p.oracle)}`);
+  if (!isText(p.oracle) || NAMES_NOTHING.test(p.oracle.trim())) fail(where, "oracle", `must name the command or artefact that proves the piece done, found ${show(p.oracle)}`);
   if (!Number.isInteger(p.turns) || p.turns < 1) fail(where, "turns", `must be a whole number, 1 or more, found ${show(p.turns)}`);
   if (!isTextList(p.savepoints) || p.savepoints.length === 0) fail(where, "savepoints", `must list at least 1 save point, found ${show(p.savepoints)}`);
   else if (p.savepoints.length < 2 && p.turns > ONE_SAVEPOINT_MAX_TURNS) fail(where, "savepoints", `needs at least 2 save points when turns is more than ${ONE_SAVEPOINT_MAX_TURNS} (turns is ${show(p.turns)})`);
   if (!isTextList(p.outward)) fail(where, "outward", `must be a list of outward-facing steps ([] for none), found ${show(p.outward)}`);
   for (const key of ["approval", "reason"]) if (p[key] !== undefined && p[key] !== null && !isText(p[key])) fail(where, key, `must be a text or null, found ${show(p[key])}`);
-  if (listOf(p.outward).length && (!isText(p.approval) || NO_APPROVAL.test(p.approval.trim()))) fail(where, "approval", `must name the human step, because outward is not empty, found ${show(p.approval)}; say who approves what, and when`);
+  if (listOf(p.outward).length && (!isText(p.approval) || NAMES_NOTHING.test(p.approval.trim()))) fail(where, "approval", `must name the human step, because outward is not empty, found ${show(p.approval)}; say who approves what, and when`);
   if (!STATES.includes(p.state)) fail(where, "state", `must be ${STATES.join(", ")}, found ${show(p.state)}`);
   if (!Number.isInteger(p.restarts) || p.restarts < 0) fail(where, "restarts", `must be a whole number, 0 or more, found ${show(p.restarts)}`);
 }

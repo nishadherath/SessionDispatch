@@ -103,7 +103,7 @@
       "outward": [],
       "approval": null,
       "reason": "path rules with many edge cases",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {

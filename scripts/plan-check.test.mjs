@@ -324,6 +324,7 @@ test("uses: two pieces that can run together may not hold one thing", () => {
 
 test("oracle, savepoints and turns", () => {
   rejects(broken({ oracle: "" }), /piece P1: oracle/);
+  for (const oracle of ["none", "TBD", " n/a. "]) rejects(broken({ oracle }), /piece P1: oracle/);
   rejects(broken({ savepoints: [] }), /piece P1: savepoints/);
   rejects(broken({ savepoints: ["only one"], turns: 21 }), /piece P1: savepoints/, /2/);
   assert.deepEqual(check(broken({ savepoints: ["only one"], turns: 20 })).errors, []);

@@ -106,14 +106,14 @@ Schema 1. Only the dispatcher writes it.
 | `class`, `model` | The model is in the newest price table, in that class |
 | `effort` | `low`, `medium`, `high`, `xhigh`, `max`. `low` with a non-empty `writes` is refused in a repository (step 3.1) |
 | `needs` | Known ids, not itself, no cycle (the message names the cycle) |
-| `writes` | Paths or globs, relative, with `/`, no `..`. Two pieces that can run at the same time (neither depends on the other, directly or through others) must not overlap |
+| `writes` | Paths or globs, relative, with `/`, no `..`. Two pieces that can run at the same time (neither depends on the other, directly or through others) must not overlap. A piece that owns a name owns what is below it. A `done` piece conflicts with nothing |
 | `uses` | Names of shared things that one piece at a time can hold (a port, a database, a device, a paid quota). The same overlap rule |
-| `oracle` | Not empty |
+| `oracle` | Names a command or an artefact; empty, `none` or `tbd` is refused |
 | `savepoints` | At least 1; at least 2 when `turns` is more than 20 |
-| `branch` | In a repository: necessary for a piece that writes, distinct, and not the integration branch. Without a repository: `output`, a distinct folder, in its place |
+| `branch` | In a repository: necessary for a piece that writes, distinct, not the integration branch, and not above or below another branch name (Git cannot hold both). Without a repository: `output`, a distinct folder, in its place |
 | `turns` | A whole number, 1 or more |
-| `outward` | When not empty, `approval` names the human step |
-| `state` | `todo`, `running`, `done`, `failed`, `stopped`. A piece that is `running` or `done` has each of its `needs` `done` |
+| `outward` | When not empty, `approval` names the human step; `none` and the like are refused |
+| `state` | `todo`, `running`, `done`, `failed`, `stopped`. A piece in any state but `todo` has each of its `needs` `done` |
 | `restarts` | A whole number, 0 or more. 2 or more with `failed` or `stopped`: the checker prints that the operator decides |
 | `reports` | `interval_minutes` 5 or more; `timer` true or false |
 
