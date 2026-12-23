@@ -35,6 +35,10 @@ import { isMainModule } from "../scripts/main-module.mjs";
 import { scoreRun, renderReport } from "./score.mjs";
 import { findModel, modelForClass, roundTo } from "../scripts/dispatch-core.mjs";
 
+// On Windows a program named without a folder is looked for in the working folder before PATH, and a subject writes in its sandbox,
+// the folder its harness starts in. This variable ends that search, for this process and, passed on, for each child (V3E-3).
+process.env.NoDefaultCurrentDirectoryInExePath = "1";
+
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // The four classes of the skill (N2b, change C8). The default pair stays haiku and sonnet: a bare `prepare` still makes the H3 set.
 const SUBJECT_CLASSES = ["haiku", "sonnet", "opus", "fable"];
@@ -99,10 +103,16 @@ function folderSha256(dir) {
 /** The newest pricing file name in a folder, for the manifest. */
 const newestTable = (dir) => fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().pop();
 
+// A subject writes its own sandbox, so what it left there is read only where it is a normal file: a link or a junction could name
+// any file of the operator, and a record goes into the repository (V3E-13).
+const RECORD_LIMIT_BYTES = 1024 * 1024;
+const statOf = (file) => { try { return fs.lstatSync(file); } catch { return null; } };
+const isNormalFile = (file) => statOf(file)?.isFile() === true;
+
 /** True when a sandbox holds a record that `collect` has not copied, so to make the sandbox again would lose it. */
 function uncollected(sandbox, runDir) {
   const record = path.join(sandbox, "record.md"), kept = path.join(runDir, "record.txt");
-  return fs.existsSync(record) && !(fs.existsSync(kept) && fs.readFileSync(kept).equals(fs.readFileSync(record)));
+  return isNormalFile(record) && !(fs.existsSync(kept) && fs.readFileSync(kept).equals(fs.readFileSync(record)));
 }
 
 /** Copies a record to the first of record.<tag>.txt, record.<tag>.2.txt, ... that no file holds, so that none is replaced. */
@@ -142,6 +152,9 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
   const { template, sha256: promptSha } = promptTemplate(repoRoot);
   const dayDir = path.join(runsRoot, date);
   const runs = [], pending = [];
+  // The real path: a permission rule is anchored where the harness finds itself, and on macOS the temp folder is behind a link.
+  fs.mkdirSync(sandboxRoot, { recursive: true });
+  sandboxRoot = fs.realpathSync(sandboxRoot);
   for (const sc of scenariosOf(repoRoot, only)) {
     const table = readJson(path.join(repoRoot, ...sc.table.split("/")));
     const age = Math.round((Date.parse(sc.today) - Date.parse(table.table_date)) / DAY_MS);
@@ -262,7 +275,7 @@ const PERMITTED_NAMES = [
   "SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "OS", "USERPROFILE", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH",
   "APPDATA", "LOCALAPPDATA", "ProgramData", "ALLUSERSPROFILE", "PUBLIC", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
   "CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432", "DriverData", "COMPUTERNAME", "LOGONSERVER", "PSModulePath",
-  "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER",
+  "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER", "NoDefaultCurrentDirectoryInExePath",
   // Where each harness keeps its login and settings, and the Git Bash that claude starts on Windows.
   "CODEX_HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH",
 ];
@@ -278,13 +291,36 @@ export const childEnv = (env = process.env, extra = []) => { const ok = permits(
 // --setting-sources project the user-level settings and hooks; the sandbox sits outside any
 // repository, so no project settings, CLAUDE.md or AGENTS.md is found either.
 const CLI_ISOLATION = ["--disable-slash-commands", "--setting-sources", "project", "--no-session-persistence"];
-// The hand arm needs no shell. The calculator arm gets Bash for the two scripts the skill has it run: the calculator and the plan checker.
-// F5: the Haiku subjects wrote `cd "<sandbox>/skill" && node scripts/dispatch.mjs ...` and `node "<absolute path>/dispatch.mjs" ...`
-// (eval/runs/2026-11-01, permission_denials); the CLI checks each part of a compound command, so `cd` is granted too. No pattern holds a
-// comma, which --allowedTools uses as its separator.
-const scriptGrant = (name) => [`Bash(node *${name}*)`, `Bash(node "*${name}"*)`, `Bash(cd * && node *${name}*)`];
-const CALCULATOR_GRANT = ["Bash(cd *)", ...["dispatch.mjs", "plan-check.mjs"].flatMap(scriptGrant)];
-export const CLI_TOOLS = { hand: { tools: "Read,Write", allowed: "Read,Write" }, calculator: { tools: "Read,Write,Bash", allowed: ["Read,Write", ...CALCULATOR_GRANT].join(",") } };
+// The grants of a claude subject (V3E-1). The text under test goes to a model that nobody watches, so a grant names exactly what
+// the prompt asks for. The rule syntax is that of code.claude.com/docs/en/permissions, read 2026-12-24: a path rule that begins
+// with "/" is anchored at the primary working directory, which is the sandbox; `Edit` rules cover each tool that edits a file, and
+// `Write(path)` rules match nothing; `*` in a Bash rule matches any text, so one before a script's name would admit any program.
+// Writes are of Markdown and JSON only (the record, an inputs file, a plan): no script in the sandbox can be changed or added, so
+// the two scripts the shell may run are the ones `prepare` copied.
+const FILE_GRANT = ["Read(/**)", "Edit(/**/*.md)", "Edit(/**/*.json)"];
+const SCRIPT_NAMES = ["dispatch.mjs", "plan-check.mjs"];
+export const CLI_TOOLS = { hand: { tools: "Read,Write" }, calculator: { tools: "Read,Write,Bash" } };
+
+/**
+ * The shell rules of the calculator arm: `node <script>` for the two scripts, by the paths a subject writes from the sandbox or
+ * from its skill folder, and by the absolute path the prompt shows (`sandbox`, in each spelling a Bash command can give it); and
+ * `cd` to the skill folder, exact, with no wildcard.
+ */
+function shellGrant(sandbox) {
+  const relative = ["", "./", "skill/", "./skill/"], quoted = (p) => [p, `"${p}"`, `'${p}'`];
+  const dirs = new Set();
+  if (sandbox) {
+    const skill = path.join(sandbox, "skill"), forward = skill.replaceAll("\\", "/");
+    for (const d of [skill, forward, forward.replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`)]) if (!d.includes(",")) dirs.add(d);
+  }
+  const rules = new Set();
+  for (const name of SCRIPT_NAMES) {
+    const paths = [...relative.map((p) => `${p}scripts/${name}`), ...[...dirs].flatMap((d) => [`${d}/scripts/${name}`, `${d}\\scripts\\${name}`])];
+    for (const p of paths.flatMap(quoted)) rules.add(`Bash(node ${p} *)`);
+  }
+  for (const d of ["skill", "./skill", ...dirs].flatMap(quoted)) rules.add(`Bash(cd ${d})`);
+  return [...rules];
+}
 
 // The codex subject. Flags are from `codex exec --help` (codex-cli 0.154.0, read 2026-12-12) and from the live runs of the
 // harness-dispatch skill (H3 of that skill, 2026-11-20) for the --disable names. The user's config, rules and session files stay out
@@ -308,12 +344,12 @@ function checkAutocompact(value, subject) {
 }
 
 /** The `claude -p` arguments for one run. The prompt goes in on stdin, so a variadic flag cannot swallow it. `effort` is the level the model takes (null: the CLI's default). */
-export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autocompact = null, effort = null }) {
+export function cliArgs({ model, arm, maxTurns = 40, maxBudgetUsd = null, autocompact = null, effort = null, sandbox = null }) {
   const grant = CLI_TOOLS[arm];
   if (!grant) throw new Error(`arm ${JSON.stringify(arm)} must be one of ${ARMS.join(", ")}`);
   if (!levelOk(effort)) throw new Error(`effort ${JSON.stringify(effort)} is not a level name`);
   const args = ["-p", "--model", model, "--output-format", "json", "--max-turns", String(maxTurns), ...CLI_ISOLATION,
-    "--tools", grant.tools, "--allowedTools", grant.allowed, "--permission-mode", "dontAsk"];
+    "--tools", grant.tools, "--allowedTools", [...FILE_GRANT, ...(arm === "calculator" ? shellGrant(sandbox) : [])].join(","), "--permission-mode", "dontAsk"];
   if (effort !== null) args.push("--effort", effort);
   if (maxBudgetUsd !== null) args.push("--max-budget-usd", String(maxBudgetUsd));
   // F5: the CLI gave claude-haiku-5-5 a 200,000-token window behind a baseline of about 150,000, so its session was summarised mid-run.
@@ -478,6 +514,29 @@ export function limitsOf(harness, parsed, timedOut) {
   return out;
 }
 
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
+const TOKEN_FIELDS = ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
+const tokensOf = (u) => ({ ...pick(u, TOKEN_FIELDS), ...(u?.cache_creation ? { cache_creation: pick(u.cache_creation, ["ephemeral_1h_input_tokens", "ephemeral_5m_input_tokens"]) } : {}) });
+
+// What cli-result.json keeps (V3E-14): the figures and reasons that the price, the marks and the reports read, and no other field,
+// because the file is committed to a public repository and a harness adds fields (ids, commands, paths) without notice.
+function keptClaude(r) {
+  const usage = r.usage ? { ...tokensOf(r.usage), ...(Array.isArray(r.usage.iterations) ? { iterations: r.usage.iterations.map((i) => ({ ...pick(i, ["type"]), ...tokensOf(i) })) } : {}) } : null;
+  const models = Object.entries(r.modelUsage ?? {}).map(([m, v]) => [m, pick(v, ["inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "costUSD", "costBasis", "contextWindow"])]);
+  return {
+    ...pick(r, ["type", "subtype", "is_error", "num_turns", "duration_ms", "stop_reason", "terminal_reason", "total_cost_usd"]),
+    ...(usage ? { usage } : {}), ...(r.modelUsage ? { modelUsage: Object.fromEntries(models) } : {}),
+    // The names of the tools a subject was refused, which is how a fault in the grants shows; never the refused input.
+    ...(Array.isArray(r.permission_denials) ? { permission_denials: r.permission_denials.map((d) => pick(d, ["tool_name"])) } : {}),
+  };
+}
+const short = (text) => String(text).slice(0, 200);
+const keptCodex = ({ harness, exit_code, events }) => ({ harness, exit_code, events: events.map((e) => ({
+  ...pick(e, ["type"]), ...(e.item ? { item: pick(e.item, ["type", "status", "exit_code"]) } : {}),
+  ...(e.usage ? { usage: pick(e.usage, ["input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens"]) } : {}),
+  ...(e.error?.message ? { error: { message: short(e.error.message) } } : {}), ...(typeof e.message === "string" ? { message: short(e.message) } : {}),
+})) });
+
 /** The last line of a claude run's stdout as the result object, or null. */
 function parseClaude({ stdout, code, timedOut, timeoutMs, pricing, requested, wallMs, effort, level }) {
   const line = stdout.trim().split(/\r?\n/).pop() ?? "";
@@ -510,8 +569,8 @@ function parseCodex({ stdout, code, timedOut, timeoutMs, pricing, requested, wal
  * the model, the level) and the parser of what it prints. The agy adapter waits for decision D28 (its login).
  */
 export const HARNESSES = {
-  claude: { binary: "claude", args: (o) => cliArgs(o), parse: parseClaude },
-  codex: { binary: "codex", args: (o) => codexArgs(o), parse: parseCodex },
+  claude: { binary: "claude", args: (o) => cliArgs(o), parse: parseClaude, keep: keptClaude },
+  codex: { binary: "codex", args: (o) => codexArgs(o), parse: parseCodex, keep: keptCodex },
 };
 
 /** The arguments as one line a person can paste: bare where safe, else in single quotes (PowerShell and POSIX shells read both). */
@@ -550,7 +609,7 @@ const wallTimer = (fire, ms) => { const t = setTimeout(fire, ms); return () => c
  * Runs one prepared run through its harness. Resolves { run, ok, usage, error, limits }. `command` is [binary, ...leading args].
  * `attempt` names the file that says the tokens are unknown, where the time limit stopped a harness that had printed nothing.
  */
-function runOneCli({ plan, runDir, command, limits, pricing, attempt, passEnv, startTimer }) {
+function runOneCli({ plan, runDir, command, limits, pricing, attempt, passEnv, startTimer, rawResult }) {
   const { r, harness, model, effort, level } = plan;
   const prompt = fs.readFileSync(r.prompt, "utf8");
   const started = Date.now();
@@ -567,7 +626,7 @@ function runOneCli({ plan, runDir, command, limits, pricing, attempt, passEnv, s
       cancel();
       fs.writeFileSync(path.join(runDir, "cli-stderr.txt"), err);
       const p = HARNESSES[harness].parse({ stdout: out, code, timedOut, timeoutMs, pricing, requested: model, wallMs: Date.now() - started, effort, level });
-      if (p.raw) fs.writeFileSync(path.join(runDir, "cli-result.json"), `${JSON.stringify(p.raw, null, 2)}\n`);
+      if (p.raw) fs.writeFileSync(path.join(runDir, "cli-result.json"), `${JSON.stringify(rawResult ? p.raw : HARNESSES[harness].keep(p.raw), null, 2)}\n`);
       if (p.usage) fs.writeFileSync(path.join(runDir, "usage.json"), `${JSON.stringify(p.usage, null, 2)}\n`);
       // A stopped attempt still cost tokens. Where none were reported, a file beside the run says so; it is not usage.json,
       // so a later `run` starts the run again.
@@ -592,7 +651,7 @@ function keepFirstAttempt(runDir, record) {
   for (const [from, to] of [["cli-result.json", "cli-result.attempt1.json"], ["cli-stderr.txt", "cli-stderr.attempt1.txt"], ["usage.json", "usage.attempt1.json"]]) {
     if (fs.existsSync(path.join(runDir, from))) fs.renameSync(path.join(runDir, from), path.join(runDir, to));
   }
-  if (fs.existsSync(record)) keepRecord(record, runDir, "attempt1");
+  if (isNormalFile(record)) keepRecord(record, runDir, "attempt1");
 }
 
 /** Puts a sandbox back as `copy` holds it: what the first attempt wrote or changed is gone, and so is any record. */
@@ -632,13 +691,13 @@ async function runWithRetry({ plan, runDir, manifestFile, limited, ...one }) {
 
 /**
  * Runs the prepared runs of `date` through each run's harness from its sandbox, `concurrency` at a time, and writes usage.json
- * (measured tokens and cost) and cli-result.json beside each prompt. A run whose usage.json exists is skipped unless `force`.
+ * (measured tokens and cost) and cli-result.json (the fields of keptClaude or keptCodex) beside each prompt. A run whose usage.json exists is skipped unless `force`.
  * A run cut short by the harness (limitsOf) is marked "harness-limited" in its manifest entry and run once more, in a clean
  * sandbox, with the limits doubled; its first attempt's files stay as `.attempt1`. `dryRun` plans every command and starts
- * nothing. `passEnv` names variables a child gets beyond childEnv's list, and `startTimer` replaces the time limit's clock: both
- * are for the tests. Returns { ran, skipped, failed, limited }, and { plan, passed, withheld } for a dry run.
+ * nothing. `passEnv` names variables a child gets beyond childEnv's list, `startTimer` replaces the time limit's clock and
+ * `rawResult` keeps the harness's whole result in cli-result.json: all three are for the tests. Returns { ran, skipped, failed, limited }, and { plan, passed, withheld } for a dry run.
  */
-export async function runCli({ date, only, force = false, concurrency = 2, maxTurns = 40, maxBudgetUsd = null, timeoutMin = 20, models = {}, autocompact = {}, command = null, dryRun = false, runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, onRun = () => {}, passEnv = [], startTimer = wallTimer }) {
+export async function runCli({ date, only, force = false, concurrency = 2, maxTurns = 40, maxBudgetUsd = null, timeoutMin = 20, models = {}, autocompact = {}, command = null, dryRun = false, runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, onRun = () => {}, passEnv = [], startTimer = wallTimer, rawResult = false }) {
   const m = loadManifest(runsRoot, date);
   const pricing = readJson(path.join(repoRoot, "pricing", newestTable(path.join(repoRoot, "pricing"))));
   for (const [subject, v] of Object.entries(autocompact)) if (!SUBJECT_CLASSES.includes(subject)) throw new Error(`--autocompact names subject ${JSON.stringify(subject)}; use ${SUBJECT_CLASSES.join(", ")}`); else checkAutocompact(v, subject);
@@ -661,7 +720,7 @@ export async function runCli({ date, only, force = false, concurrency = 2, maxTu
     while (next < plans.length) {
       const plan = plans[next++];
       const runDir = path.join(runsRoot, date, plan.r.run), cmd = commandFor(plan.harness);
-      const res = await runWithRetry({ plan, runDir, manifestFile: path.join(runsRoot, date, "manifest.json"), limited, command: cmd, pricing, passEnv, startTimer });
+      const res = await runWithRetry({ plan, runDir, manifestFile: path.join(runsRoot, date, "manifest.json"), limited, command: cmd, pricing, passEnv, startTimer, rawResult });
       ran += 1;
       if (!res.ok) failed.push({ run: res.run, error: res.error });
       onRun(res);
@@ -671,14 +730,19 @@ export async function runCli({ date, only, force = false, concurrency = 2, maxTu
   return { ran, skipped, failed, limited };
 }
 
-/** Copies each sandbox's record.md to record.txt. Returns the runs with no record. */
+/**
+ * Copies each sandbox's record.md to record.txt, where it is a normal file under 1 MB. Returns { collected, missing (the runs
+ * with no record taken) } and, where a record.md was there and not taken, `refused` with those runs, which `missing` lists too.
+ */
 export function collect({ date, runsRoot = path.join(REPO, "eval", "runs") }) {
-  const m = loadManifest(runsRoot, date), missing = [];
+  const m = loadManifest(runsRoot, date), missing = [], refused = [];
   for (const r of m.runs) {
-    if (!fs.existsSync(r.record)) { missing.push(r.run); continue; }
+    const found = statOf(r.record);
+    if (!found) { missing.push(r.run); continue; }
+    if (!found.isFile() || found.size >= RECORD_LIMIT_BYTES) { missing.push(r.run); refused.push(r.run); continue; }
     fs.copyFileSync(r.record, path.join(runsRoot, date, r.run, "record.txt"));
   }
-  return { collected: m.runs.length - missing.length, missing };
+  return { collected: m.runs.length - missing.length, missing, ...(refused.length ? { refused } : {}) };
 }
 
 /**
@@ -762,8 +826,9 @@ function main() {
       const models = Object.fromEntries(list(v.models).map((p) => p.split("=")));
       console.log(`wrote usage.json for ${recordUsage({ date, entries: readJson(v.file), models }).written} run(s)`);
     } else if (cmd === "collect") {
-      const { collected, missing } = collect({ date });
+      const { collected, missing, refused } = collect({ date });
       console.log(`collected ${collected} record(s)`);
+      if (refused) console.error(`run: record.md not taken, because it is not a normal file under 1 MB: ${refused.join(", ")}; look at it in the run's sandbox`);
       if (missing.length) { console.error(`run: no record.md for: ${missing.join(", ")}`); process.exit(1); }
     } else if (cmd === "score") {
       const { scored, skipped, resultsFile } = score({ date });

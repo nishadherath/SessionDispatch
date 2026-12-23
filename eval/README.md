@@ -435,7 +435,7 @@ node eval/run.mjs collect --date YYYY-MM-DD
 node eval/run.mjs score   --date YYYY-MM-DD
 ```
 
-`prepare` merges into the day's manifest if one exists (a new call adds its runs, `--force` replaces a run's entry) and refuses when the skill text, the model notes in `models/` (`models_sha256`) or the prompt differs from the manifest's, or the manifest has no `models_sha256`: one manifest, one text under test. A sandbox that holds a record `collect` has not copied is never removed: `prepare` refuses the whole call, and with `--force` it keeps that record first, as `record.uncollected.txt` in the run's folder (then `.2`, `.3`). `--skill` takes the payload from another folder, so a variant of `SKILL.md`
+`prepare` merges into the day's manifest if one exists (a new call adds its runs, `--force` replaces a run's entry) and refuses when the skill text, the model notes in `models/` (`models_sha256`) or the prompt differs from the manifest's, or the manifest has no `models_sha256`: one manifest, one text under test. `collect` takes a `record.md` only where it is a normal file under 1 MB (a link or a junction could name any file of the operator) and names what it refused. A sandbox that holds a record `collect` has not copied is never removed: `prepare` refuses the whole call, and with `--force` it keeps that record first, as `record.uncollected.txt` in the run's folder (then `.2`, `.3`). `--skill` takes the payload from another folder, so a variant of `SKILL.md`
 can be scored on the same scenarios. `scripts/eval-score.test.mjs` is the
 scorer's oracle and `scripts/eval-run.test.mjs` the CLI runner's (against a
 stand-in for `claude`).
@@ -455,14 +455,39 @@ changes and `run` refuses it (`--runner agent`).
 
 `run --runner cli` starts `claude -p` once per prepared run, from the run's
 sandbox (outside the repository), with the prompt on stdin, and writes beside
-`prompt.txt`: `cli-result.json` (the CLI's JSON result as printed),
+`prompt.txt`: `cli-result.json` (the figures and reasons of the CLI's result:
+tokens, turns, time, stop reason, the models' usage and the names of refused
+tools; no id, command or path, because the file is committed to a public
+repository),
 `cli-stderr.txt` and `usage.json`. A run that already has a `usage.json` is
 skipped unless `--force`; a run whose CLI prints no JSON, times out (20
 minutes by default) or reports an error is listed as failed and exits 1. Model
 ids come from the price table in force (the family's row of the subject's class),
 or `--models`. The subject's tools are `Read,Write` in the hand arm and
-`Read,Write,Bash` in the calculator arm, where Bash is limited to `node *dispatch.mjs*` and `node *plan-check.mjs*`, each also in the quoted-path form (`node "*dispatch.mjs"*`) and after a `cd`, and `cd` alone, with
-`--permission-mode dontAsk`. `--autocompact haiku=<tokens>` sets the subject's auto-compact window (100,000 to 1,000,000, or `auto`); it is passed only where named, because the window is a vendor fact and the CLI gave `claude-haiku-5-5` 200,000 behind a baseline of about 150,000 (H3). `usage.json` carries the measured figures:
+`Read,Write,Bash` in the calculator arm, with `--permission-mode dontAsk`, so a
+call that no rule allows is refused.
+
+**The grants** (`cliArgs` in `run.mjs`; the rule syntax of the public permission
+documentation, read 2026-12-24):
+
+- Files: `Read(/**)`, `Edit(/**/*.md)`, `Edit(/**/*.json)`. A rule that begins
+  with `/` is anchored at the primary working directory, which is the sandbox.
+  `Edit` rules cover every tool that edits a file (`Write(path)` rules match
+  nothing). A subject can write its record, an inputs file and a plan, and can
+  change or add no script.
+- Shell, calculator arm: `node <script>` for `dispatch.mjs` and `plan-check.mjs`
+  only, by `scripts/` or `skill/scripts/` and by the sandbox's absolute path in
+  the spellings a Bash command takes, and `cd` to the skill folder. No `*`
+  stands before a script's name.
+
+Not checked: no run with a model has used these grants. In particular, how the
+program matches a Bash rule that holds Windows backslashes is not documented;
+the relative and forward-slash spellings do not depend on it. Read the
+`permission_denials` names of the first run. The arguments after a script's name
+are free, so a subject can give the calculator a `--json` or `--table` file
+outside the sandbox.
+
+`--autocompact haiku=<tokens>` sets the subject's auto-compact window (100,000 to 1,000,000, or `auto`); it is passed only where named, because the window is a vendor fact and the CLI gave `claude-haiku-5-5` 200,000 behind a baseline of about 150,000 (H3). `usage.json` carries the measured figures:
 
 | Field | Holds |
 |---|---|
@@ -493,7 +518,7 @@ or `--models`. The subject's tools are `Read,Write` in the hand arm and
 - **Names.** A run's id is `<scenario>.<class>[-<family>][-<effort>].<arm>` (and `.n` for the nth repeat). The family shows only when it is not `anthropic` and the effort only when one is named, so a run prepared without these options has the id it had before. The manifest entry holds `family`, `harness` and `effort`; `usage.json` holds `harness`, `effort` (the step) and `effort_level` (what the harness was given).
 - **Level.** The level passed is `effort.map[<step>]` of the model's row in the price table in force (the field comes from Stage N2a); a row without the field gets the step as written, and the harness refuses a name it does not know. A run whose step is above `high` gets twice the time limit (design C3 gives the factor 2 where no model note has one).
 - **Cells.** The scorer (`eval/score.mjs`, Stage N2e) groups by cell: class, harness, family, effort and arm each get their own row. `score` of `eval/run.mjs` (Stage N3) passes `scoreRun` the run's cell from its manifest entry, its `harness_limited` mark and the model note (`models/<id>.md` for the model id in `usage.json`, else none), so one day's manifest may hold several cells and each gets its own summary row (`rubric.md` sections 6 and 8). A run made before Stage N2b has no cell in its entry and scores as `claude`, `anthropic` and no effort named. The header names the model id of each cell, not of each class, so two cells of one class show their own ids. A run above `high` gets the scaled decision cap of its model note, else 2.
-- **No key, no login here.** A subject gets its model only through a harness command line with the login the operator already has. The runner reads no API key. It starts each child with the variables of a list of permitted names and no other (`PERMITTED_NAMES` in `run.mjs`: what a program needs to start and to find the user's own folders on Windows and POSIX, the language and time zone, `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_GIT_BASH_PATH`), so a key, a proxy, `NODE_OPTIONS` or a variable of the calling session reaches no subject, whatever its name. The dry run prints the names it passes and the names it withholds, never a value. A shell that needs a proxy or a certificate variable to reach the service cannot run subjects until that name is added to the list. `scripts/eval-run.test.mjs` pins this. On 2026-12-24, on Windows, `claude --version` and `codex --version` started under the list; no run with a model has used it yet.
+- **No key, no login here.** A subject gets its model only through a harness command line with the login the operator already has. The runner reads no API key. It starts each child with the variables of a list of permitted names and no other (`PERMITTED_NAMES` in `run.mjs`: what a program needs to start and to find the user's own folders on Windows and POSIX, the language and time zone, `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_GIT_BASH_PATH`), so a key, a proxy, `NODE_OPTIONS` or a variable of the calling session reaches no subject, whatever its name. The runner also sets `NoDefaultCurrentDirectoryInExePath`, for itself and each child, so that on Windows a program in the sandbox is not started in place of one on `PATH`. The dry run prints the names it passes and the names it withholds, never a value. A shell that needs a proxy or a certificate variable to reach the service cannot run subjects until that name is added to the list. `scripts/eval-run.test.mjs` pins this. On 2026-12-24, on Windows, `claude --version` and `codex --version` started under the list; no run with a model has used it yet.
 
 | Harness | Command | Isolation and grant | Parser |
 |---|---|---|---|
