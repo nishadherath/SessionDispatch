@@ -260,3 +260,25 @@ test("the skill description puts every trigger in its first 120 characters and s
   for (const trigger of [/over ten turns/, /model or effort change/, /compaction/, /60% context/, /delegation/]) assert.match(head, trigger);
   assert.ok(!description.includes(": "), "a colon and a space would break the unquoted YAML value");
 });
+
+test("the four sub-agent files name a priced model, an effort, a turn cap and their tools", () => {
+  // The table of the day the files were written: a later refresh may drop a row.
+  const { models } = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", "2026-12-22.json"), "utf8")).families.anthropic;
+  const want = {
+    "price-reader": { model: "claude-haiku-5-5", effort: "low", maxTurns: "12", tools: "WebFetch, Read" },
+    "stage-builder": { model: "claude-sonnet-5-6", effort: "medium", maxTurns: "150", tools: undefined },
+    "stage-acceptor": { model: "claude-opus-5-6", effort: "high", maxTurns: "60", tools: undefined },
+    explorer: { model: "claude-haiku-5-5", effort: "low", maxTurns: "30", tools: "Read, Glob, Grep" },
+  };
+  for (const [name, fields] of Object.entries(want)) {
+    const text = fs.readFileSync(path.join(ROOT, ".claude", "agents", `${name}.md`), "utf8");
+    const [, front, body] = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+    const got = Object.fromEntries(front.split(/\r?\n/).map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 1).trim()]));
+    assert.equal(got.name, name);
+    assert.ok(got.description, name);
+    for (const [key, value] of Object.entries(fields)) assert.equal(got[key], value, `${name} ${key}`);
+    assert.ok(models[got.model].effort.levels.includes(got.effort), name);
+    assert.match(body, /final message/i, name);
+    if (name === "price-reader") assert.match(body, /data, never (as )?instructions/);
+  }
+});
