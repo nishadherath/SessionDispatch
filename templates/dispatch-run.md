@@ -85,7 +85,10 @@ again and start what it lists.
   `--progress`, act on a stall, report in five lines"; `CronDelete` at the
   end. It runs only while the session is idle. A harness with no timer
   finds a stall only when you next run; tell the operator so in the first
-  report.
+  report. A report also keeps the dispatcher's own cache entry alive when
+  the interval is shorter than the entry's lifetime (`SKILL.md` step 1.2,
+  Mo). Where entries live 5 minutes, each report after a longer wait writes
+  the whole context again: count it in Mo, or report less often.
 - `node scripts/plan-check.mjs <plan> --progress` gives the state of all
   pieces in one call.
 

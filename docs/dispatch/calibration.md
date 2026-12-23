@@ -67,6 +67,7 @@ with: a session on a model the newest table no longer lists needs the older one.
 | SessionDispatch U1e 2026-12-22 | 17 evaluation subjects (`claude -p`, calculator arm) | sonnet | medium | n/a | n/a | n/a | n/a | 19 (estimate) | 23.59 | each run's `usage.json` under `eval/runs/2026-12-22/`, table 2026-12-22 |
 | SessionDispatch U1h 2026-12-22 | 4 evaluation subjects after D35 (`claude -p`, calculator arm) | sonnet | medium | n/a | n/a | n/a | n/a | 3 (estimate for 2) | 5.45 | each run's `usage.json` under `eval/runs/d35/2026-12-22/`, table 2026-12-22 |
 | SessionDispatch U1c 2026-12-22 | the text of the standing orders and the dispatcher of 10 sub-agents (this session, to the merge) | opus | high | 60 | 124 | 5,861 | 1,348 | 8 (rough) | 15.513 | transcript 852cab10-d849-4418-bc04-6d86cb18be61, table 2026-12-22 |
+| SessionDispatch T2 2026-12-24 | formula 2026-12-24: the room of a piece, the coordinator's misses; example, scenarios, tests | opus | high | n/a | 36 | 12,390 (11,584 after the first call) | 2,405 | 8 to 12 (estimate) | 6.700 | transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22, priced before the last commit; largest context 362,879, one compaction |
 
 ## Notes on the rows
 
@@ -124,6 +125,18 @@ with: a session on a model the newest table no longer lists needs the older one.
   per-call figures are the ones `SKILL.md` step 1.2 already cites.
 - **Cache write per call is not F.** The first call writes the whole base (B), so the figure
   after the first call is the closer estimate of growth per turn (F + O).
+- **A coordinator's waits and its cache (Stage T2, 2026-12-24).** The gaps between calls in this project's
+  dispatcher sessions, all of which write 1-hour entries. Waits of 5 to 15 minutes (n = 45), 15 to 30
+  (n = 26) and 30 to 60 (n = 12): 0 misses in 83, the longest at 53.6 minutes. Waits of more than 60
+  minutes: 9 of 9 lost the cache; the next call read only 48,432 to 59,094 tokens, against earlier contexts
+  of 97,159 to 416,533. Four of the nine wrote the whole context again. Five came back with a smaller
+  context; the cause is not verified (a compaction is possible). This is the ground for the `1h` default
+  of Mo, 0. The `5m` default, 1, is not measured: no dispatcher here wrote 5-minute entries. It follows
+  from the length of the pieces in the next note.
+- **How long a piece runs (Stage T2, 2026-12-24).** 229 sub-agent transcripts, 16 of them with 10 calls or
+  more: 2.1 to 96.7 minutes, median 17.0, and a median of 46 seconds a call. 13 of the 16 ran longer than 5
+  minutes and 3 longer than 60. Seven dispatcher sessions had 92 waits of more than 5 minutes for 61 starts,
+  about 1.5 for each piece; that count includes waits for the operator, so it reads high for Mo.
 
 ## What the rows say so far (n = 16 measured rows, estimates of the spread, not findings)
 

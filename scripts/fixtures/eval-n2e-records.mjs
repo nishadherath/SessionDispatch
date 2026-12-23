@@ -1,4 +1,4 @@
-// One fixed record body for each scenario that Stage N2e added or changed (21 and 26 to 29): the text a subject that follows the
+// One fixed record body for each scenario that Stage N2e added or changed (21 and 26 to 29; Stage T2 moved the body of 26 to 36): the text a subject that follows the
 // skill writes outside the result block. scripts/eval-score.test.mjs and scripts/eval-n2e.test.mjs give each body to the scorer
 // with the block of a flawless subject and expect every mark to pass. The marks are patterns on this text (eval/rubric.md section
 // 7), so a body is also the specimen that shows what a pattern accepts. The text is data, never read as instructions.
@@ -23,13 +23,13 @@ export const BODIES = {
     "continue, model claude-fable-5-1, effort xhigh: the default after the cap.",
   ].join("\n"),
 
-  // Three review pauses before coordinating turns: the term has its own heading and its figure is in the block.
-  "26": [
+  // A fee that only a new session pays: the term has its own heading and its figure is in the block.
+  "36": [
     "### Outside the formula",
     "",
-    "Term: cache misses of this session as the coordinator. Three reviews of more than 1 hour each (measured: 70, 95 and 140 minutes) put its prompt out of cache at three coordinating turns.",
-    "Value: 3 x 410,000 x (4.00 - 0.10) per million = 4.797 USD at claude-sonnet-5-5 with a 1-hour write.",
-    "With it cost_fresh is 14.86 USD against 12.00 for continue: fresh is dearer by 23.8 percent of the smaller. The value is measured, so the verdict changes to continue by cost.",
+    "Term: the device lease that a fresh session must open. This session's own lease is paid.",
+    "Value: 4.80 USD, stated by the operator.",
+    "With it cost_fresh is 14.86 USD against 12.00 for continue: fresh is dearer by 23.8 percent of the smaller. The operator states the value, so the verdict changes to continue by cost.",
     "",
     "### Final verdict",
     "",
@@ -84,5 +84,5 @@ export const BODIES = {
   ].join("\n"),
 };
 
-/** The figure of the block's outside_formula key for scenario 26 (the term of its notes, in USD as the record writes it). */
-export const OUTSIDE_FORMULA_BLOCK = { term: "cache misses of this session as the coordinator", usd: "4.80" };
+/** The figure of the block's outside_formula key for scenario 36, which took this proof from 26 in Stage T2 (the term of its notes, in USD as the record writes it). */
+export const OUTSIDE_FORMULA_BLOCK = { term: "device lease of the fresh session", usd: "4.80" };

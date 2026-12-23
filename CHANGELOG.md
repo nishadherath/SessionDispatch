@@ -2,6 +2,14 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Stage T2, formula 2026-12-24 (findings F19 and F20). A piece keeps room below K for
+  one more turn or for its handoff, whichever is larger. The coordinator's cache misses while it
+  waits for pieces have a price: the new input `Mo` (`--Mo`), misses for each piece, default 1 at
+  `5m` and 0 at `1h`. New worked example `examples/2026-12-24-sessiondispatch-stage-t1-again.md` and
+  scenario 36. The calculator names a session or a piece that has less than its room. The six older
+  formulas stay available with `--formula`. Fixed: a table with no 1-hour price gives exit 3 when a
+  coordinator is priced, not a stack trace.
+
 - 2026-12-22: Version 1.4.0 (`package.json`; the tag `v1.4.0`). The work since `v1.3.0`: the
   operator's standing orders, the plan checker, the Claude Code hook, formula 2026-12-22 with
   the verdict `pieces`, and the price tables of 2026-12-19 and 2026-12-22. Open findings (F19

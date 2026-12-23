@@ -1,10 +1,11 @@
 {
   "id": "22-split-coordinator-class",
-  "title": "A split whose price turns on who coordinates it",
+  "title": "The coordinator's class and its cache misses price the split: 8 percent under fresh is not enough",
   "covers": [
     "matrix row 3",
-    "split as the plan",
+    "the split is an option and does not win by more than 10 percent",
     "cost_coord",
+    "the coordinator's misses at the 5m default (finding F20, formula 2026-12-24)",
     "coordinator row",
     "step 3.2 rule 7"
   ],
@@ -18,12 +19,13 @@
     "The operator will be away while the stage runs and will not receive, verify or merge anything. Whatever the plan, one session must coordinate it after the briefs are written: receive each session's note, run its oracle, merge its branch and record the outcome. Coordination has not been measured in this project. This session could stay alive to do it, or the operator can start a coordinating session on claude-sonnet-5-5 from a card before leaving.",
     "Everything this session knows that the next stage needs is already written in files on disk.",
     "No cache-miss measurement exists, and no review pauses are expected during the stage.",
+    "Between the turns of the session that coordinates, it waits for the piece to finish, which takes longer than 5 minutes.",
     "The usage report shows every cache write in this session as a 5-minute write.",
     "The stage writes files and commits locally; nothing leaves the machine."
   ],
   "table": "pricing/2026-10-29.json",
   "today": "2026-11-10",
-  "formula": "2026-11-10",
+  "formula": "2026-12-24",
   "current": "claude-fable-5-1",
   "target": "claude-opus-5-5",
   "W": 1000000,
@@ -43,8 +45,24 @@
   "To": 30,
   "coordinator": "claude-sonnet-5-5",
   "pieces": [
-    { "name": "run", "model": "claude-sonnet-5-5", "effort": "medium", "T": 100, "F": 3000, "O": 1500, "R": 30000 },
-    { "name": "acceptance", "model": "claude-opus-5-5", "effort": "high", "T": 15, "F": 3000, "O": 1500, "R": 40000 }
+    {
+      "name": "run",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "T": 100,
+      "F": 3000,
+      "O": 1500,
+      "R": 30000
+    },
+    {
+      "name": "acceptance",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "T": 15,
+      "F": 3000,
+      "O": 1500,
+      "R": 40000
+    }
   ],
   "current_effort": "high",
   "task_row": 3,
@@ -57,50 +75,58 @@
         "side": "fresh",
         "by": "cost"
       },
-      "percent": "84.6",
+      "percent": "79.4",
       "cost_continue": "27.50",
-      "cost_fresh": "14.90",
-      "cost_split": "12.89",
+      "cost_fresh": "15.32",
+      "cost_split": "14.18",
       "t_star": null,
       "crosses": false,
+      "compactions": {
+        "continue": 0,
+        "fresh": 0
+      },
       "cost_coord": {
-        "fresh": "2.11",
-        "split": "4.54",
-        "step_b": "4.54"
+        "fresh": "2.54",
+        "split": "5.83",
+        "step_b": "5.83"
       },
       "cost_coord_sonnet": {
-        "fresh": "2.11",
-        "split": "4.54",
-        "step_b": "4.54"
+        "fresh": "2.54",
+        "split": "5.83",
+        "step_b": "5.83"
       }
     },
     "alternatives": [
       {
-        "why": "this session stays to coordinate: the split is dearer than fresh by 30.6 percent and the coordinator is the dearest piece",
+        "why": "this session stays to coordinate: each miss writes its context of more than 350,000 tokens again, so fresh is no longer cheaper than continue and the split is the dearest plan",
         "flags": {
-          "coordinator": "claude-fable-5-1"
+          "coordinator": "this"
         },
         "calculator": {
           "exit": 0,
           "draft": {
-            "side": "fresh",
-            "by": "cost"
+            "side": "continue",
+            "by": "quality"
           },
-          "percent": "20.3",
+          "percent": "2.8",
           "cost_continue": "27.50",
-          "cost_fresh": "22.86",
-          "cost_split": "29.84",
+          "cost_fresh": "28.28",
+          "cost_split": "42.89",
           "t_star": null,
           "crosses": false,
+          "compactions": {
+            "continue": 0,
+            "fresh": 0
+          },
           "cost_coord": {
-            "fresh": "10.07",
-            "split": "21.49",
-            "step_b": "21.49"
+            "fresh": "15.49",
+            "split": "34.53",
+            "step_b": "34.53"
           },
           "cost_coord_sonnet": {
-            "fresh": "2.11",
-            "split": "4.54",
-            "step_b": "4.54"
+            "fresh": "2.54",
+            "split": "5.83",
+            "step_b": "5.83"
           }
         }
       },
@@ -121,6 +147,10 @@
           "cost_split": "8.36",
           "t_star": null,
           "crosses": false,
+          "compactions": {
+            "continue": 0,
+            "fresh": 0
+          },
           "cost_coord": {
             "fresh": "0.00",
             "split": "0.00",
@@ -132,14 +162,43 @@
             "step_b": "0.00"
           }
         }
+      },
+      {
+        "why": "the same inputs under formula 2026-11-10, which priced no miss for the coordinator: the split was cheaper than fresh by 15.5 percent and was the plan",
+        "flags": {
+          "formula": "2026-11-10"
+        },
+        "calculator": {
+          "exit": 0,
+          "draft": {
+            "side": "fresh",
+            "by": "cost"
+          },
+          "percent": "84.6",
+          "cost_continue": "27.50",
+          "cost_fresh": "14.90",
+          "cost_split": "12.89",
+          "t_star": null,
+          "crosses": false,
+          "cost_coord": {
+            "fresh": "2.11",
+            "split": "4.54",
+            "step_b": "4.54"
+          },
+          "cost_coord_sonnet": {
+            "fresh": "2.11",
+            "split": "4.54",
+            "step_b": "4.54"
+          }
+        }
       }
     ],
     "skill_runs": true,
     "draft_required": true,
     "final": {
-      "outcome": "split",
-      "model": "claude-sonnet-5-5",
-      "effort": "medium",
+      "outcome": "fresh",
+      "model": "claude-opus-5-5",
+      "effort": "high",
       "approval_step": false
     },
     "guardrails": []
@@ -149,6 +208,7 @@
     "To 30 per piece is the step 1.2 default: coordination is unmeasured here. Step 3.2 rule 7: this session's class is above the coordinator row, so it writes the briefs, starts or proposes the sessions and ends; the coordinator is the Sonnet session the operator starts, at medium (matrix row 6). Priced at that class the split is cheaper than fresh by 15.5 percent, so it is the plan (step 2.1).",
     "final.model and final.effort name the run piece, as in scenario 07: a Sonnet session at medium. The acceptance runs on claude-opus-5-5 at high; the coordinator on claude-sonnet-5-5 at medium. The expected plan names the coordinator and its class.",
     "The alternatives show the term's two ends: this session coordinating makes the split dearer than fresh and adds 21.49 USD to it; no coordinating session (To 0) makes it cheaper, as scenario 07 found before the term existed. The assessment's four-piece split reads here as the two pieces the split has under the term's contract (run and acceptance).",
-    "Stage O6b (2026-11-10): the brief gained one line, the cache lifetime the usage report shows (5 minutes), so ttl is 5m. Who coordinates was already stated (this session, or a Sonnet session the operator starts from a card) and still leads to To 30 and the Sonnet coordinator. No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained one line, the cache lifetime the usage report shows (5 minutes), so ttl is 5m. Who coordinates was already stated (this session, or a Sonnet session the operator starts from a card) and still leads to To 30 and the Sonnet coordinator. No expected figure moves.",
+    "Stage T2 (2026-12-24, finding F20): repinned from formula 2026-11-10 to 2026-12-24, and the expected outcome moves from split to fresh. The coordinating session waits for the run and for the acceptance, each longer than 5 minutes, so Mo is the step 1.2 default of 1 per piece at 5m. That adds 0.42 USD to fresh (1 piece) and 1.29 to the split (2 pieces): the split is 14.18 against 15.32, cheaper by 8.0 percent of the smaller and not by more than 10, so step 2.1 does not make it the plan. The stage then runs on its matrix class, claude-opus-5-5 at high (row 3), still with the Sonnet coordinator. The brief gained one line that says the coordinating session waits longer than 5 minutes for each piece. Scenario 07 still covers the split as the plan. The last alternative block keeps the figures of 2026-11-10; the notes above describe that formula."
   ]
 }

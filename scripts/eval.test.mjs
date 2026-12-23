@@ -44,7 +44,7 @@ test("the gate names a wrong cost_coord figure in a scenario and in one of its a
     });
     const r = run(path.join(tree, "scripts", "check.mjs"), FIXED_DAY, { cwd: tree });
     assert.equal(r.status, 1, r.out);
-    assert.match(r.stdout, /22-split-coordinator-class\.json: expected\.calculator\.cost_coord is \{"fresh":"2\.11","split":"4\.64","step_b":"4\.54"\}, the calculator gives \{"fresh":"2\.11","split":"4\.54","step_b":"4\.54"\}/);
+    assert.match(r.stdout, /22-split-coordinator-class\.json: expected\.calculator\.cost_coord is \{"fresh":"2\.54","split":"4\.64","step_b":"5\.83"\}, the calculator gives \{"fresh":"2\.54","split":"5\.83","step_b":"5\.83"\}/);
     assert.match(r.stdout, /22-split-coordinator-class\.json: expected\.alternatives\[0\]\.calculator\.cost_coord_sonnet is/);
     assert.match(r.stdout, /2 finding\(s\)/);
   } finally { rm(tree); }

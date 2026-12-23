@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  FORMULAS, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, DRAFT_SIDES, TTLS, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS, formulaHas, validateInputs, findModel, resolveModel,
+  FORMULAS, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, FORMULA_ROOM, DRAFT_SIDES, TTLS, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS, formulaHas, validateInputs, findModel, resolveModel,
   missingPrices, effectiveTtl, stepA, splitCost, breakEven, pieceCost, planCoord, coordCost, modelForClass, CLASS_RANK,
 } from "./dispatch-core.mjs";
 import { checkPlan, readPlan } from "./plan-check.mjs";
@@ -42,7 +42,7 @@ const COST_ROWS = ["Context at start", "Context at end", "Input tokens read", "O
 const INPUT_ROWS = [
   "Formula", "Current model", "Target model", "Window W", "Compaction point K", "Current context C0",
   "Compacted already", "Expected turns T", "Fresh input per turn F", "Output per turn O", "Fresh baseline B",
-  "Re-read set R", "Handoff size H", "Cache misses M", "Rediscovery turns L", "Coordinating turns To", "Coordinator",
+  "Re-read set R", "Handoff size H", "Cache misses M", "Rediscovery turns L", "Coordinating turns To", "Coordinator misses per piece Mo", "Coordinator",
   "Kept after a compaction S",
 ];
 const INSTALLED_FOLDER_ITEMS = ["pricing/", "templates/", "examples/", "models/", "scripts/"];
@@ -343,6 +343,7 @@ function recomputeExample(file, text) {
   if (formulaHas(inp.formula, FORMULA_GROWTH) && inp.M === undefined) errors.push(`M must be stated under formula ${inp.formula} (0 when unmeasured, and say so)`);
   if (formulaHas(inp.formula, FORMULA_COORD) && inp.To === undefined) errors.push(`"Coordinating turns To" must be stated under formula ${inp.formula} (0 when nobody coordinates, and say so)`);
   if (formulaHas(inp.formula, FORMULA_WINDOW) && inp.S === undefined) errors.push(`"Kept after a compaction S" must be stated under formula ${inp.formula} (the measured default 30,000 when the harness gives none, and say so)`);
+  if (formulaHas(inp.formula, FORMULA_ROOM) && inp.Mo === undefined) errors.push(`"Coordinator misses per piece Mo" must be stated under formula ${inp.formula} (the coordinator's waits longer than ttl, or the step 1.2 default, and say so)`);
   if (formulaHas(inp.formula, FORMULA_TTL) && inp.ttl === undefined) errors.push(`"Cache lifetime ttl" must be stated under formula ${inp.formula} (${TTLS.join(" or ")}, with its source)`);
   const current = findModel(table, cell("Current model").split(/\s/)[0]);
   const target = findModel(table, cell("Target model").split(/\s/)[0]);

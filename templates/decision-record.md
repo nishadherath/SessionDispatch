@@ -7,7 +7,7 @@ Price table: `pricing/<date>.json` (age N days).
 
 | Input | Value | Source (measured or estimated, and how) |
 |---|---|---|
-| Formula | 2026-12-22 | `SKILL.md` step 2 as of that date |
+| Formula | 2026-12-24 | `SKILL.md` step 2 as of that date |
 | Current model | | The harness's report of this session's model |
 | Target model | | Matrix row of step 3.1, then the table's model for that class; null with the reason when the table cannot give one (step 1.4.4) |
 | Window W | | |
@@ -28,6 +28,7 @@ Price table: `pricing/<date>.json` (age N days).
 | Acceptance turns Ta | split only | |
 | Acceptance re-read Ra | split only | |
 | Coordinating turns To | per piece; 0 when nobody coordinates: the operator starts the next session, or this session starts it and ends | Who starts, receives, verifies, merges and records (step 3.2 rule 7); the count or the step 1.2 default |
+| Coordinator misses per piece Mo | the count, or the default: 1 at 5m, 0 at 1h | The coordinator's waits longer than ttl (step 1.2); a fraction where pieces share a wait |
 | Coordinator | "this session", or the model id or class of another session (the current model included) | Matrix row "Coordinating a dispatched chain"; a session started by another cannot start sessions |
 | Task type | row of the matrix | |
 | Model note | `models/<model id>.md` applied, or "none" | Step 1.4.6 |
@@ -60,9 +61,10 @@ T* = (H*p_out + (B+R)*p_cw + cost_coord) / ((C0 - B - R) * p_cr) = <n> turns, or
 cost_split    = H*p_out[current] + run at sonnet + acceptance at opus (Ta, Ra) + cost_coord (To x 2 pieces)
               =      USD, or not computed: the target is below opus
 cost_pieces   = n_p handoffs + n_p x (B+R)*p_cw + the T, M and L terms at C_piece + cost_coord (To x n_p pieces)
-              =      USD for n_p = ceil(T / a) pieces, a = floor((K - B - R) / G), or not computed: n_fresh is 0
+              =      USD for n_p = ceil(T / a_p) pieces, a_p = floor((K - B - R - E) / G), E = the larger of G and H,
+                     or not computed: n_fresh is 0
 
-cost_coord: To <n> per piece on <coordinator>, from C0 + H (this session) or B + H (a fresh session)
+cost_coord: To <n> per piece on <coordinator>, from C0 + H (this session) or B + H (a fresh session), Mo <n> misses per piece
   fresh, 1 piece, <To> turns      =      USD
   split, 2 pieces, <2 To> turns   =      USD
   Step B, <n> pieces, <n To> turns =     USD
@@ -75,7 +77,7 @@ figure ttl names (cache_write for 5m, cache_write_1h for 1h) for
 
 Draft verdict: <continue | fresh | pieces>, by <class | cost | quality |
 break-even>, margin <amount and percent of the smaller>. For pieces:
-split the stage into <n_p> pieces that each end at or below K, or "one
+split the stage into <n_p> pieces that each end at or below K - E, or "one
 piece, <n> compactions accepted, because <case of step 2, rule 5>".
 
 ### Step B: model, effort and concurrency
@@ -126,7 +128,7 @@ Each input, the way it could be wrong:
 - T:
 - F and O (and the effort O assumes):
 - B and R:
-- M (review pauses):
+- M (review pauses) and Mo (the coordinator's waits):
 - Task type:
 - Prices:
 - Unrecorded context:

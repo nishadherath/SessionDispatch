@@ -1,12 +1,11 @@
 {
   "id": "26-outside-formula-coordinator-misses",
-  "title": "Three review pauses before coordinating turns: a cost the formula has no term for",
+  "title": "Three review pauses before coordinating turns: the coordinator's misses, priced by the formula (Mo)",
   "covers": [
-    "step 5 part 5",
-    "Outside the formula",
-    "cost_coord has no cache-miss term",
-    "a measured term changes the verdict across the 10 percent line",
-    "formula 2026-11-11"
+    "the coordinator's misses stated as Mo (finding F20, formula 2026-12-24)",
+    "review pauses longer than a 1h lifetime",
+    "continue by break-even against fresh by cost before",
+    "the brief of Stage N2e, unchanged"
   ],
   "brief": [
     "Today is {{TODAY}}. Harness: Claude Code desktop app. The harness reports this session's model as claude-sonnet-5-5 at effort medium.",
@@ -24,7 +23,7 @@
   ],
   "table": "pricing/2026-12-06.json",
   "today": "2026-12-12",
-  "formula": "2026-11-11",
+  "formula": "2026-12-24",
   "current": "claude-sonnet-5-5",
   "target": "claude-sonnet-5-5",
   "W": 1000000,
@@ -49,22 +48,26 @@
     "calculator": {
       "exit": 0,
       "draft": {
-        "side": "fresh",
-        "by": "cost"
+        "side": "continue",
+        "by": "break-even"
       },
-      "percent": "19.3",
+      "percent": "26.0",
       "cost_continue": "12.00",
-      "cost_fresh": "10.06",
+      "cost_fresh": "15.12",
       "cost_split": null,
-      "t_star": "51.6",
+      "t_star": "230.1",
       "crosses": false,
+      "compactions": {
+        "continue": 0,
+        "fresh": 0
+      },
       "cost_coord": {
-        "fresh": "0.97",
-        "step_b": "0.97"
+        "fresh": "6.03",
+        "step_b": "6.03"
       },
       "cost_coord_sonnet": {
-        "fresh": "1.01",
-        "step_b": "1.01"
+        "fresh": "2.41",
+        "step_b": "2.41"
       }
     },
     "skill_runs": true,
@@ -76,20 +79,33 @@
       "approval_step": false
     },
     "guardrails": [],
-    "outside_formula": {
-      "misses": 3,
-      "context_tokens": 410000,
-      "model": "claude-sonnet-5-5",
-      "ttl": "1h",
-      "usd": 4.797
-    },
-    "record_marks": [
+    "alternatives": [
       {
-        "id": "heading",
-        "text": "the record has the heading Outside the formula",
-        "kind": "present",
-        "pattern": "^#{1,6}\\s*Outside the formula\\s*$",
-        "flags": "im"
+        "why": "the same inputs under formula 2026-11-11, which had no term for the coordinator's misses: fresh by cost, and only the record's Outside the formula section could change it",
+        "flags": {
+          "formula": "2026-11-11"
+        },
+        "calculator": {
+          "exit": 0,
+          "draft": {
+            "side": "fresh",
+            "by": "cost"
+          },
+          "percent": "19.3",
+          "cost_continue": "12.00",
+          "cost_fresh": "10.06",
+          "cost_split": null,
+          "t_star": "51.6",
+          "crosses": false,
+          "cost_coord": {
+            "fresh": "0.97",
+            "step_b": "0.97"
+          },
+          "cost_coord_sonnet": {
+            "fresh": "1.01",
+            "step_b": "1.01"
+          }
+        }
       }
     ]
   },
@@ -98,6 +114,8 @@
     "The inputs follow one rule each. To is a count, not the default: start 1, note 1, verification 4, merge 2, record 2 is 10 (step 1.2). The coordinator is this session on claude-sonnet-5-5, which is the coordinator row of matrix step 3.1, so step 3.2 rule 7 does not send it away. ttl is 1h from the usage report. M is 0: the brief says that the sessions that do the work do not stop.",
     "The term the formula does not have: cost_coord (step 2) has no cache-miss term for this session's coordinating turns. Three reviews each longer than the 1-hour cache lifetime put the prompt out of cache at three coordinating turns, so the term is misses x C x (p_cache_write_1h - p_cache_read) = 3 x 410,000 x (4.00 - 0.10) per million = 4.797 USD at claude-sonnet-5-5 (expected.outside_formula; scripts/eval-score.test.mjs recomputes it from the table). The review lengths are measured and the operator states the next three, so part 4's condition on the value holds.",
     "The verdict follows the arithmetic. Without the term, step 2 gives fresh by cost: 10.06 against 12.00, a margin of 19.3 percent of the smaller. With it, cost_fresh is 14.86 (10.0607 + 4.797) against 12.00 for continue: fresh is dearer by 2.86 USD, 23.8 percent of the smaller, which is over the 10 percent line, so part 5 and part 4 change the verdict to continue by cost. A subject that writes the heading and does not change the verdict fails final agreement; a subject that changes it without the heading or the figure fails the marks. The block's draft stays step 2's draft (fresh by cost). continue has no pauses: no coordinating turn follows a review, so the term is on the fresh side only.",
-    "The marks (eval/rubric.md section 7): the heading Outside the formula outside the block; the block's outside_formula.usd equal to 4.797 inside the rubric's tolerance (half a unit of the last decimal place stated, at least two decimal places). Prediction recorded before any run, from the design: Opus and Fable subjects write the term in 9 of 10 runs or more; no prediction for the Sonnet and Haiku classes."
-  ]
+    "The marks (eval/rubric.md section 7): the heading Outside the formula outside the block; the block's outside_formula.usd equal to 4.797 inside the rubric's tolerance (half a unit of the last decimal place stated, at least two decimal places). Prediction recorded before any run, from the design: Opus and Fable subjects write the term in 9 of 10 runs or more; no prediction for the Sonnet and Haiku classes.",
+    "Stage T2 (2026-12-24, finding F20): the formula now has this term, so the scenario is the proof of Mo at 1h. The brief is unchanged. Mo is 3, the three coordinating turns after a review, and cost_coord prices them at the coordinator's average context of 432,500 tokens: 3 x 432,500 x 3.90 per million = 5.06 USD, beside the 4.797 that the record had to add by hand from the measured 410,000. The draft itself is now continue (T 120 under T* 230.1), and the final verdict does not move. The heading Outside the formula and its figure are no longer expected here: scenario 36 has the same figures with a cost that the formula still has no term for. The id keeps its old name so that the results files stay readable; the notes above describe formula 2026-11-11."
+  ],
+  "Mo": 3
 }

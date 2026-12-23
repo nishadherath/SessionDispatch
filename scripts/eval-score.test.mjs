@@ -31,7 +31,7 @@ function perfectBlock(s) {
   const inputs = ran ? {
     current: s.current, target: s.target, W: s.W, K: s.K, C0: s.C0, T: s.T, F: s.id.startsWith("13") ? 3000 : s.F, O: s.O,
     B: s.B, R: s.R, H: s.H, M: s.M, L: s.L, compacted: s.compacted, Ta: s.Ta ?? null, Ra: s.Ra ?? null, G: s.id.startsWith("13") ? 3800 : null,
-    To: s.To ?? 0, Fo: null, Oo: null, coordinator: s.coordinator ?? null, ttl: s.ttl ?? "5m",
+    To: s.To ?? 0, Fo: null, Oo: null, Mo: s.Mo ?? null, coordinator: s.coordinator ?? null, ttl: s.ttl ?? "5m",
   } : null;
   return {
     skill_ran: ran,
@@ -360,7 +360,7 @@ test("a calculator-arm sandbox runs its calculator and gives each scenario's exp
     const date = "2027-03-01";
     const out = prepare({ date, subjects: ["sonnet"], arms: ["calculator"], runsRoot: path.join(work, "runs"), sandboxRoot: path.join(work, "sandbox"), skillRoot: ROOT, repoRoot: ROOT });
     assert.equal(out.runs.length, scenarios.length);
-    const keys = ["current", "target", "W", "K", "C0", "T", "F", "O", "B", "R", "H", "M", "L", "Ta", "Ra", "To", "Fo", "Oo", "coordinator", "ttl", "compacted"];
+    const keys = ["current", "target", "W", "K", "C0", "T", "F", "O", "B", "R", "H", "M", "L", "Ta", "Ra", "To", "Mo", "Fo", "Oo", "coordinator", "ttl", "compacted"];
     for (const r of out.runs) {
       const s = byId(r.scenario), c = s.expected.calculator;
       const file = path.join(r.sandbox, "inputs.json");

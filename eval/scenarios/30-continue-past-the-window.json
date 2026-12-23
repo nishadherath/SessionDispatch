@@ -6,6 +6,7 @@
     "formula 2026-12-12 (change C10)",
     "both sides compact four times",
     "pieces by quality (decision D30, formula 2026-12-22)",
+    "the room of a piece (finding F19, formula 2026-12-24)",
     "S at the step 1.2 default"
   ],
   "brief": [
@@ -24,7 +25,7 @@
   ],
   "table": "pricing/2026-12-06.json",
   "today": "2026-12-12",
-  "formula": "2026-12-22",
+  "formula": "2026-12-24",
   "current": "claude-sonnet-5-5",
   "target": "claude-sonnet-5-5",
   "W": 400000,
@@ -63,9 +64,9 @@
         "fresh": 4
       },
       "pieces": {
-        "count": 4,
-        "turns": "20",
-        "cost": "11.26"
+        "count": 5,
+        "turns": "16",
+        "cost": "11.75"
       },
       "cost_coord": {
         "fresh": "0.00",
@@ -77,6 +78,42 @@
       }
     },
     "alternatives": [
+      {
+        "why": "the same inputs under formula 2026-12-22, where a piece kept no room: 4 pieces of 20 turns that each ended at 362,413, 5,587 tokens below K and less than one turn of 10,500 (finding F19 of docs/acceptance-2026-12-22-stage-u1.md)",
+        "flags": {
+          "formula": "2026-12-22"
+        },
+        "calculator": {
+          "exit": 0,
+          "draft": {
+            "side": "pieces",
+            "by": "quality"
+          },
+          "percent": "6.3",
+          "cost_continue": "10.38",
+          "cost_fresh": "11.03",
+          "cost_split": null,
+          "t_star": "1336.4",
+          "crosses": true,
+          "compactions": {
+            "continue": 4,
+            "fresh": 4
+          },
+          "pieces": {
+            "count": 4,
+            "turns": "20",
+            "cost": "11.26"
+          },
+          "cost_coord": {
+            "fresh": "0.00",
+            "step_b": "0.00"
+          },
+          "cost_coord_sonnet": {
+            "fresh": "0.00",
+            "step_b": "0.00"
+          }
+        }
+      },
       {
         "why": "the same inputs under formula 2026-12-12, which has the same costs and no rule for a fresh side that compacts too: fresh by quality, and the fresh session gets the same verdict at its start (finding A1 of docs/acceptance-2026-12-13-stage-n2.md)",
         "flags": {
@@ -122,6 +159,7 @@
           "percent": "2.7",
           "cost_continue": "11.48",
           "cost_fresh": "11.80",
+          "cost_split": null,
           "t_star": "1336.4",
           "crosses": true,
           "cost_coord": {
@@ -149,6 +187,7 @@
     "Added in Stage N2f (2026-12-12) as the proof of design change C10 on the probe of finding 5 (design section 7): W 400,000, C0 157,349, T 80, F 6,500, O 4,000, with B 88,413 and R 64,000, so B + R is the probe's 152,413. Formula 2026-12-12, table pricing/2026-12-06.json. The calculator figures are those the gate captures.",
     "By step 1.3: G = 10,500 and C_re = 88,413 + 30,000 + 64,000 = 182,413, so b = floor((368,000 - 182,413) / 10,500) = 17. Continue: a = floor(210,651 / 10,500) = 20, n = ceil(60 / 17) = 4. Fresh: a = floor(215,587 / 10,500) = 20, n = 4. Each side pays four compaction penalties of 94,000 x 4e-6 + 5,000 x 10e-6 = 0.426 USD at the sonnet row's 1-hour prices, 1.704 in all.",
     "Both totals fall inside the band, and crosses is true, so the draft is fresh by quality under both formulas: the formula moves the figures (the alternative block keeps the old ones), not the verdict. S is the step 1.2 default, 30,000, because the brief says no compaction has been measured.",
-    "Stage T1a (2026-12-22, decision D30): repinned to formula 2026-12-22. No cost moves. Fresh becomes pieces: at this R a piece holds floor((368,000 - 152,413) / 10,500) = 20 turns, so 80 turns are 4 pieces that each end at 362,413, 11.26 USD against 11.03 for one fresh session with four compactions. The alternative block keeps the verdict of 2026-12-12. The brief gained one line that says the stage can be divided."
+    "Stage T1a (2026-12-22, decision D30): repinned to formula 2026-12-22. No cost moves. Fresh becomes pieces: at this R a piece holds floor((368,000 - 152,413) / 10,500) = 20 turns, so 80 turns are 4 pieces that each end at 362,413, 11.26 USD against 11.03 for one fresh session with four compactions. The alternative block keeps the verdict of 2026-12-12. The brief gained one line that says the stage can be divided.",
+    "Stage T2 (2026-12-24, finding F19): repinned to formula 2026-12-24. No verdict moves. The 4 pieces of 20 turns ended 5,587 tokens below K, less than one turn of 10,500. With that turn kept free a piece holds floor((368,000 - 152,413 - 10,500) / 10,500) = 19 turns, so 80 turns are 5 pieces of 16 that each end at 320,413, 11.75 USD against 11.26. The first alternative block keeps the figures of 2026-12-22."
   ]
 }
