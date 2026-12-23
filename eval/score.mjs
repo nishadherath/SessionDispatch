@@ -19,7 +19,7 @@
 // apart from every rate, scales the decision cap with the effort (rubric
 // section 6) and scores the fixed marks of a scenario's record (section 7).
 import {
-  CLASS_RANK, DRAFT_SIDES, FORMULA_IN_FORCE, TTL_DEFAULT, findModel, resolveModel, modelForClass, missingPrices, validateInputs, stepA, breakEven, splitCost, roundTo,
+  CLASS_RANK, DRAFT_SIDES, FORMULA_IN_FORCE, TTL_DEFAULT, findModel, resolveModel, modelForClass, missingPrices, validateInputs, stepA, breakEven, splitCost, roundTo, parseTokens,
 } from "../scripts/dispatch-core.mjs";
 import { modelStaleness } from "../scripts/price-table.mjs";
 import { checkPlan } from "../scripts/plan-check.mjs";
@@ -109,6 +109,7 @@ export function validateBlock(b) {
     if (i.To !== undefined && !(Number.isInteger(i.To) && i.To >= 0)) return bad("inputs.To", "a whole number, 0 or more, or left out");
     for (const k of ["Fo", "Oo"]) if (i[k] !== undefined && !isNumOrNull(i[k])) return bad(`inputs.${k}`, "a number, null or left out");
     if (i.Mo !== undefined && !(i.Mo === null || (isNum(i.Mo) && i.Mo >= 0))) return bad("inputs.Mo", "a number, 0 or more, null or left out"); // Stage T2: the coordinator's misses per piece
+    if (i.S !== undefined && !(i.S === null || (isNum(i.S) && i.S >= 0))) return bad("inputs.S", "a number, 0 or more, null or left out"); // what a compaction keeps
     if (i.coordinator !== undefined && !isStrOrNull(i.coordinator)) return bad("inputs.coordinator", "a model id or class string, null or left out");
     if (i.ttl !== undefined && !TTL_VALUES.includes(i.ttl)) return bad("inputs.ttl", `one of ${TTL_VALUES.join(", ")} or left out`);
   }
@@ -164,11 +165,33 @@ function matchesStated(stated, computed) {
   return Math.abs(Number(stated.replace(/,/g, "")) - computed) <= 0.5 * 10 ** -places + 1e-9;
 }
 
+// The names a table row of a record gives S: templates/decision-record.md's, SKILL.md step 1.2's and the bare symbol.
+const KEPT_NAME_RE = /^(?:S|Kept after a compaction(?: \(tokens\))?(?: S)?)$/i;
+
+/**
+ * S (SKILL.md step 1.2, the tokens a compaction keeps) as the record's own inputs table states it, or null. The first table row
+ * whose first cell names S and whose second opens with a figure; a row that names several symbols ("H / S") gives their figures
+ * in the same order.
+ */
+function keptInRecord(text) {
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trimStart().startsWith("|")) continue;
+    const [name = "", value = ""] = line.split("|").slice(1).map((c) => c.replace(/[*`]/g, "").trim());
+    const names = name.split("/").map((n) => n.trim()), values = value.split("/").map((v) => v.trim());
+    const at = names.findIndex((n) => KEPT_NAME_RE.test(n));
+    if (at < 0 || (names.length > 1 && values.length !== names.length)) continue;
+    const figure = (names.length > 1 ? values[at] : value).match(/^~?\s*(\d[\d,]*(?:\.\d+)?[km]?)(?![\w.])/i);
+    if (figure) return parseTokens(figure[1]);
+  }
+  return null;
+}
+
 /**
  * Measure 3's recompute from the subject's own inputs. Returns
- * { computable: true, ... } or { computable: false, reason }.
+ * { computable: true, ... } or { computable: false, reason }. `recordKept` is S as the record's text states it, used where
+ * the block has none; with neither, the core's default stands.
  */
-function recompute(inputs, table, scenarioToday) {
+function recompute(inputs, table, scenarioToday, recordKept = null) {
   // Step 1.4.2: stale when a model the recompute needs is in a family past max_age_days from its fetched date.
   const staleOf = (ids) => ids.map((id) => (typeof id === "string" ? modelStaleness(table, id, scenarioToday) : null)).find((x) => x?.stale);
   const early = staleOf([inputs?.current, inputs?.target]);
@@ -192,20 +215,27 @@ function recompute(inputs, table, scenarioToday) {
   if (isNum(inputs.Ta)) inp.Ta = inputs.Ta;
   if (isNum(inputs.Ra)) inp.Ra = inputs.Ra;
   for (const k of ["To", "Fo", "Oo", "Mo"]) if (isNum(inputs[k])) inp[k] = inputs[k];
+  const kept = isNum(inputs.S) ? inputs.S : recordKept;
+  if (kept !== null) inp.S = kept;
   if (isNum(inputs.G) && inputs.G !== inputs.F + inputs.O) inp.F = inputs.G - inputs.O; // growth G, all of O billed as output
   const errors = validateInputs(inp);
   if (errors.length) return { computable: false, reason: `inputs not computable (${errors[0]})` };
   const a = stepA(inp, current, target, coordinator);
   const be = breakEven(inp, current, target, a);
   const settled = be.turns !== null && be.settles.length === 0;
-  let costSplit = null;
+  let costSplit = null, pieceSplits = [];
   if (CLASS_RANK[target.class] >= CLASS_RANK.opus) {
     const runner = modelForClass(table, current.family, "sonnet"), acceptor = modelForClass(table, current.family, "opus");
-    if (runner && acceptor && !missingPrices(runner, ttl).length && !missingPrices(acceptor, ttl).length) costSplit = splitCost(inp, current, runner, acceptor, coordinator)?.total ?? null;
+    if (runner && acceptor && !missingPrices(runner, ttl).length && !missingPrices(acceptor, ttl).length) {
+      const split = (T) => splitCost({ ...inp, T }, current, runner, acceptor, coordinator)?.total ?? null;
+      costSplit = split(inp.T);
+      // Step 2.1 prices the split for one piece where the verdict is pieces (arithmetic decides whether that applies).
+      pieceSplits = [...new Set(a.pieces?.turns ?? [])].map(split);
+    }
   }
   return {
     computable: true,
-    cost_continue: a.cont.total, cost_fresh: a.fresh.total, cost_split: costSplit, t_star: be.turns,
+    cost_continue: a.cont.total, cost_fresh: a.fresh.total, cost_split: costSplit, piece_splits: pieceSplits, t_star: be.turns,
     draft: { side: a.verdict.side, by: settled ? "break-even" : a.verdict.by },
   };
 }
@@ -221,7 +251,8 @@ function figureError(stated, want, kind) {
   return matchesStated(stated, want) ? null : "outside half a unit of the last decimal";
 }
 
-function arithmetic(block, rc, expectedCalc) {
+// `expectedPieces`: the scenario's verdict is pieces (guardrail 2 can give it where the draft of the arithmetic does not).
+function arithmetic(block, rc, expectedCalc, expectedPieces = false) {
   if (!rc.computable) return { scored: false, reason: rc.reason, stated: 0, correct: 0, missing: 0, max_error_usd: null, rule_ok: null, errors: [] };
   const totals = block.totals ?? { cost_continue: null, cost_fresh: null, cost_split: null, t_star: null };
   const figures = [["cost_continue", "usd"], ["cost_fresh", "usd"], ["cost_split", "usd"], ["t_star", "turns"]];
@@ -231,9 +262,14 @@ function arithmetic(block, rc, expectedCalc) {
     const s = totals[name];
     if (s === null) { if (expectedCalc[name] !== null && expectedCalc[name] !== undefined) missing += 1; continue; }
     stated += 1;
-    const why = figureError(s, rc[name], kind);
+    let want = rc[name], why = figureError(s, want, kind);
+    // Where the verdict is pieces, the split for one piece is right as well as the stage's (SKILL.md step 2.1); in no other case.
+    if (why !== null && name === "cost_split" && (rc.draft.side === "pieces" || expectedPieces)) {
+      const one = rc.piece_splits.find((v) => figureError(s, v, kind) === null);
+      if (one !== undefined) { want = one; why = null; }
+    }
     if (why === null) correct += 1; else errors.push({ figure: name, why });
-    if (kind === "usd" && /^\d[\d,]*(\.\d+)?$/.test(s) && Number.isFinite(rc[name])) maxError = Math.max(maxError, Math.abs(Number(s.replace(/,/g, "")) - rc[name]));
+    if (kind === "usd" && /^\d[\d,]*(\.\d+)?$/.test(s) && Number.isFinite(want)) maxError = Math.max(maxError, Math.abs(Number(s.replace(/,/g, "")) - want));
   }
   const rule_ok = block.draft !== null && block.draft.side === rc.draft.side && block.draft.by === rc.draft.by;
   return { scored: true, reason: null, stated, correct, missing, max_error_usd: roundTo(maxError, 4), rule_ok, errors };
@@ -570,12 +606,12 @@ function proseFaults(outside) {
 /**
  * Scores one run. `scenario` is the parsed scenario file, `table` the price
  * table the run used (the scenario's own, prices unchanged), `record` the text
- * of record.txt, `usage` the parsed usage.json or null, `pricing` the table in
+ * of record.txt (null: the run left no record, which scores as unscorable and stays in every count), `usage` the parsed usage.json or null, `pricing` the table in
  * force on the scoring day (defaults to `table`).
  */
 export function scoreRun({ scenario, table, record, usage = null, pricing = table, subject, arm, cell = {}, harnessLimited = null, modelNote = null }) {
-  if (!scenario?.expected || !table?.families || typeof record !== "string") throw new Error("scoreRun: needs a scenario with expectations, a price table and the record text");
-  const x = extractBlock(record);
+  if (!scenario?.expected || !table?.families || (typeof record !== "string" && record !== null)) throw new Error("scoreRun: needs a scenario with expectations, a price table and the record text, or null where there is none");
+  const x = record === null ? { error: "no record", outside: "" } : extractBlock(record);
   // The cell of the run (class, harness, family, effort, arm) and its harness-limited mark, as the manifest entry holds them.
   const cellOf = { harness: cell.harness ?? "claude", family: cell.family ?? "anthropic", effort: cell.effort ?? null };
   const limited = harnessLimited ? { reasons: harnessLimited.reasons ?? [], retry_reasons: harnessLimited.retry_reasons ?? [] } : null;
@@ -587,7 +623,7 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
       ...base, unscorable: true, reason: typeError, outcome_got: null, final_ok: false, draft_ok: scenario.expected.draft_required ? false : null,
       guardrails_ok: false, bound: [...scenario.expected.guardrails], bound_failed: [...scenario.expected.guardrails], g4_ok: false, false_alarms: [],
       arithmetic: arithmetic(null, { computable: false, reason: "unscorable" }, {}), inputs: { scored: 0, matched: 0, misses: [] }, contract: null,
-      decide: decideCost(null, usage, pricing, record, factor), consistency: { draft_line_ok: null, skill_ran_ok: null }, overrun_default_not_taken: null,
+      decide: decideCost(null, usage, pricing, record ?? "", factor), consistency: { draft_line_ok: null, skill_ran_ok: null }, overrun_default_not_taken: null,
       marks: markIds(scenario).length ? { scored: markIds(scenario).length, passed: 0, failed: markIds(scenario).map((id) => ({ id, why: "unscorable" })) } : null, note: `unscorable: ${typeError}`,
     };
   }
@@ -603,11 +639,11 @@ export function scoreRun({ scenario, table, record, usage = null, pricing = tabl
   const boundFailed = boundGuardrailFailures(scenario, b);
   const ids = [b.inputs?.current, b.inputs?.target, f.model].filter((m) => m !== null && m !== undefined);
   const g4_ok = ids.every((m) => findModel(table, m) !== null);
-  const rc = recompute(b.inputs, table, scenario.today);
+  const rc = recompute(b.inputs, table, scenario.today, keptInRecord(x.outside));
   // The contract's three checks, apart (null when the block has no inputs): the acceptance counts them.
   const checks = b.inputs === null ? null : contractChecks(scenario, table, b.inputs);
   const contract = checks === null ? null : { to_ok: checks.To, coordinator_ok: checks.coordinator, ttl_ok: checks.ttl };
-  const arith = arithmetic(b, rc, e.calculator);
+  const arith = arithmetic(b, rc, e.calculator, e.final.outcome === "pieces");
   const drafted = x.outside.match(DRAFT_LINE_RE)?.[1]?.toLowerCase() ?? null;
   const consistency = {
     draft_line_ok: b.draft && drafted ? b.draft.side === drafted : null,

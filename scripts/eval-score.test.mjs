@@ -11,7 +11,8 @@ import path from "node:path";
 import test from "node:test";
 import { ROOT, rm, tmpDir } from "./fixtures/helpers.mjs";
 import { extractBlock, markIds, renderReport, scoreRun, wilson } from "../eval/score.mjs";
-import { prepare, recordUsage } from "../eval/run.mjs";
+import { FORMULA_IN_FORCE, findModel, modelForClass, splitCost } from "./dispatch-core.mjs";
+import { collect, prepare, recordUsage, score as scoreDay } from "../eval/run.mjs";
 import { BODIES, OUTSIDE_FORMULA_BLOCK } from "./fixtures/eval-n2e-records.mjs";
 import { BODIES_U1 } from "./fixtures/eval-u1-records.mjs";
 
@@ -557,4 +558,79 @@ test("pieces (Stage T1a): fresh is a miss where the fresh side compacts too, and
   assert.equal(score(s, good).overrun_default_not_taken, true);
   good.draft.side = "chunks";
   assert.match(score(s, good).reason, /draft\.side must be continue, fresh, pieces or incomplete/);
+});
+
+// ---- Stage V3, piece A: cost_split for one piece, S from the record (P3-12) and a run with no record (P3-2) ----
+
+// Where the verdict is pieces, SKILL.md step 2.1 prices the split for one piece. Scenario 01 is 3 pieces of 20 turns and 12 is 2 of 6;
+// 2.40 and 5.20 are the figures that the subjects of 2026-12-24 and 2026-12-22 stated and the calculator prints with --T 20 and --T 6.
+test("where the verdict is pieces, cost_split for one piece is correct, and so is the calculator's figure for the stage", () => {
+  for (const [id, piece] of [["01", "2.40"], ["12", "5.20"]]) {
+    const s = byId(id), b = perfectBlock(s);
+    assert.equal(s.expected.final.outcome, "pieces");
+    b.totals.cost_split = piece;
+    let r = score(s, b);
+    assert.deepEqual([figures(r), r.arithmetic.correct, r.arithmetic.max_error_usd < 0.005], [[], r.arithmetic.stated, true], `${id}: the error is rounding only`);
+    b.totals.cost_split = "9.99";
+    r = score(s, b);
+    assert.deepEqual(figures(r), ["cost_split"], id);
+    assert.deepEqual(figures(score(s, perfectBlock(s))), [], `${id}: the stage's figure, which the calculator prints`);
+  }
+});
+
+test("where the verdict is not pieces, the figure for one piece is an arithmetic error", () => {
+  // Scenario 01 with a handoff so large that continuing wins by cost, expected to continue; the fresh side would still be cut in pieces.
+  const s = clone(byId("01"));
+  s.expected.final.outcome = "continue";
+  const b = perfectBlock(s);
+  Object.assign(b.inputs, { H: 100000, compacted: false, T: 60, C0: 40000 });
+  b.draft = { side: "continue", by: "cost" };
+  b.final.outcome = "continue";
+  const table = tableOf(s), current = findModel(table, s.current);
+  const inp = { ...b.inputs, formula: FORMULA_IN_FORCE, T: 20 };
+  delete inp.coordinator;
+  delete inp.Mo;
+  const onePiece = splitCost(inp, current, modelForClass(table, current.family, "sonnet"), modelForClass(table, current.family, "opus")).total;
+  b.totals = { cost_continue: null, cost_fresh: null, cost_split: onePiece.toFixed(2), t_star: null };
+  assert.deepEqual(figures(score(s, b)), ["cost_split"]);
+});
+
+test("the scorer takes S from the block, else from the record's inputs table, else 30,000", () => {
+  const s = byId("01");
+  // The calculator's figures for scenario 01 with --S 20000: continue 11.33, fresh 12.03, split 4.29.
+  const at20k = () => { const b = perfectBlock(s); Object.assign(b.totals, { cost_continue: "11.33", cost_fresh: "12.03", cost_split: "4.29" }); return b; };
+  const scored = (block, row) => scoreRun({ scenario: s, table: tableOf(s), record: recordOf(s, block).replace("# Session dispatch record", `# Session dispatch record\n\n| Input | Value | Source |\n|---|---|---|\n${row}`), subject: "sonnet", arm: "calculator" });
+  const wrong = ["cost_continue", "cost_fresh", "cost_split"];
+  assert.deepEqual(figures(score(s, at20k())), wrong, "with no S anywhere the default stands");
+  for (const row of ["| S | 20,000 | measured |", "| Kept after a compaction S | **20,000** | the compaction record |", "| Kept after a compaction (tokens) | 20k | measured |", "| H / S | 2,500 / 20,000 | measured |"]) {
+    assert.deepEqual(figures(scored(at20k(), row)), [], row);
+  }
+  for (const row of ["| S | default | step 1.2 |", "| H / S | 2,500 | one value for two names |", "| Size | S | small |"]) assert.deepEqual(figures(scored(perfectBlock(s), row)), [], `${row}: no figure, so the default`);
+  const block = at20k();
+  block.inputs.S = 20000;
+  assert.deepEqual(figures(score(s, block)), []);
+  assert.deepEqual(figures(scored(block, "| S | 30,000 | the block wins |")), []);
+  block.inputs.S = null;
+  assert.deepEqual(figures(score(s, block)), wrong);
+  for (const bad of ["20000", -1]) { block.inputs.S = bad; assert.match(score(s, block).reason, /inputs\.S/, String(bad)); }
+});
+
+test("P3-2: a run with no record that is not harness-limited is counted in n as a miss", () => {
+  const work = tmpDir("eval-norecord");
+  try {
+    const runsRoot = path.join(work, "runs"), date = "2026-11-05";
+    const { runs } = prepare({ date, only: ["03", "04"], subjects: ["sonnet"], arms: ["hand"], runsRoot, sandboxRoot: path.join(work, "sandbox"), skillRoot: ROOT, repoRoot: ROOT });
+    const [done, silent] = runs;
+    fs.writeFileSync(done.record, recordOf(byId("03"), perfectBlock(byId("03"))));
+    collect({ date, runsRoot });
+    const resultsFile = path.join(work, "r.md");
+    const res = scoreDay({ date, runsRoot, repoRoot: ROOT, resultsFile });
+    assert.deepEqual([res.scored, res.skipped], [1, [silent.run]]);
+    const md = fs.readFileSync(resultsFile, "utf8").split("\n");
+    assert.match(md.find((l) => l.startsWith("| sonnet | hand |")), /\| 2 \(1 unscorable\) \| 0 \| 1\/2 /);
+    assert.ok(md.includes("- Runs: 2; unscorable: 1; harness-limited (counted apart, in no rate): 0"));
+    assert.match(md.find((l) => l.startsWith(`| ${silent.scenario} |`)), /unscorable: no record/);
+    const kept = JSON.parse(fs.readFileSync(path.join(runsRoot, date, silent.run, "score.json"), "utf8"));
+    assert.deepEqual([kept.final_ok, kept.guardrails_ok, kept.reason], [false, false, "no record"]);
+  } finally { rm(work); }
 });

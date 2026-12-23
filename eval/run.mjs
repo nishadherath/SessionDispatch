@@ -681,7 +681,10 @@ export function collect({ date, runsRoot = path.join(REPO, "eval", "runs") }) {
   return { collected: m.runs.length - missing.length, missing };
 }
 
-/** Scores every run with a record, writes score.json per run and the results file. */
+/**
+ * Scores every run of the day, writes score.json per run and the results file. A run with no record counts as a miss (rubric
+ * section 2), except a harness-limited one, which is in no rate. Returns { scored (runs with a record), skipped (without), resultsFile }.
+ */
 export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, resultsFile = path.join(repoRoot, "eval", `results-${date}.md`) }) {
   const m = loadManifest(runsRoot, date);
   const pricingName = newestTable(path.join(repoRoot, "pricing"));
@@ -693,11 +696,11 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
   const cellId = (r) => `${r.subject}/${cellOf(r).harness}/${cellOf(r).family}/${cellOf(r).effort ?? "default"}/${r.arm}`;
   for (const r of m.runs) {
     const dir = path.join(runsRoot, date, r.run);
-    if (!fs.existsSync(path.join(dir, "record.txt"))) {
+    const recordFile = path.join(dir, "record.txt"), record = fs.existsSync(recordFile) ? fs.readFileSync(recordFile, "utf8") : null;
+    if (record === null) {
       skipped.push(r.run);
       // A harness-limited run that left no record still counts in Runs and Limited, and is in no rate (rubric section 8).
-      if (r.harness_limited) unrecorded.push({ subject: r.subject, arm: r.arm, ...cellOf(r) });
-      continue;
+      if (r.harness_limited) { unrecorded.push({ subject: r.subject, arm: r.arm, ...cellOf(r) }); continue; }
     }
     const sc = readJson(path.join(repoRoot, "eval", "scenarios", `${r.scenario}.json`));
     const table = readJson(path.join(repoRoot, ...sc.table.split("/")));
@@ -708,17 +711,18 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
     // The model note sets the factor of the decision cap above high (score.mjs capFactor); no note, or no usage.json, gives the scorer's default.
     const noteFile = typeof usage?.model === "string" && /^[A-Za-z0-9._-]+$/.test(usage.model) ? path.join(repoRoot, "models", `${usage.model}.md`) : null;
     const modelNote = noteFile && fs.existsSync(noteFile) ? fs.readFileSync(noteFile, "utf8") : null;
-    const result = scoreRun({ scenario: sc, table, record: fs.readFileSync(path.join(dir, "record.txt"), "utf8"), usage, pricing, subject: r.subject, arm: r.arm, cell: cellOf(r), harnessLimited: r.harness_limited ?? null, modelNote });
+    const result = scoreRun({ scenario: sc, table, record, usage, pricing, subject: r.subject, arm: r.arm, cell: cellOf(r), harnessLimited: r.harness_limited ?? null, modelNote });
     fs.writeFileSync(path.join(dir, "score.json"), `${JSON.stringify(result, null, 2)}\n`);
     scores.push(result);
   }
-  if (!scores.length) throw new Error(`no run under ${path.join(runsRoot, date)} has a record.txt; run collect first`);
+  const recorded = m.runs.length - skipped.length;
+  if (!recorded) throw new Error(`no run under ${path.join(runsRoot, date)} has a record.txt; run collect first`);
   const earlier = fs.readdirSync(path.join(repoRoot, "eval")).filter((n) => /^results-\d{4}-\d{2}-\d{2}\.md$/.test(n) && n !== path.basename(resultsFile)).sort().pop();
   const earlierSha = earlier ? fs.readFileSync(path.join(repoRoot, "eval", earlier), "utf8").match(/Subject prompt SHA-256: ([0-9a-f]{64})/)?.[1] : null;
   const promptNote = `Subject prompt SHA-256: ${m.prompt_sha256}; ${earlier ? (earlierSha === m.prompt_sha256 ? `unchanged since ${earlier}` : `changed since ${earlier}`) : "no earlier results file"}. Skill source: ${m.skill_source}, SKILL.md SHA-256 ${m.skill_sha256}`;
   const text = renderReport({ header: { date, commit: m.commit, tableName: `pricing/${pricingName}`, subjectModels, promptNote, unrecorded }, scores });
   fs.writeFileSync(resultsFile, text);
-  return { scored: scores.length, skipped, resultsFile };
+  return { scored: recorded, skipped, resultsFile };
 }
 
 function main() {
@@ -763,7 +767,7 @@ function main() {
       if (missing.length) { console.error(`run: no record.md for: ${missing.join(", ")}`); process.exit(1); }
     } else if (cmd === "score") {
       const { scored, skipped, resultsFile } = score({ date });
-      console.log(`scored ${scored} run(s); wrote ${resultsFile}${skipped.length ? `; no record for ${skipped.join(", ")}` : ""}`);
+      console.log(`scored ${scored} run(s); wrote ${resultsFile}${skipped.length ? `; no record for ${skipped.join(", ")} (each a miss, unless harness-limited)` : ""}`);
     } else die(`unknown command ${JSON.stringify(cmd)}; use prepare, run, usage, collect or score`);
   } catch (e) { die(e.message); }
 }
