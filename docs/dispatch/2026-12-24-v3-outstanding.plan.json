@@ -58,6 +58,10 @@
     {
       "id": "RA",
       "text": "Acceptance before the tag"
+    },
+    {
+      "id": "RS",
+      "text": "The findings of docs/security-review-2026-12-24.md: V3E-1, 12, 13, 14 in piece A; V3E-6, 17 in piece C; the others in piece K"
     }
   ],
   "pieces": [
@@ -70,7 +74,8 @@
       "effort": "high",
       "covers": [
         "R3",
-        "R9"
+        "R9",
+        "RS"
       ],
       "needs": [],
       "writes": [
@@ -141,7 +146,8 @@
       "model": "claude-sonnet-5-6",
       "effort": "high",
       "covers": [
-        "R7"
+        "R7",
+        "RS"
       ],
       "needs": [],
       "writes": [
@@ -219,7 +225,7 @@
       "outward": [],
       "approval": null,
       "reason": "adversarial reading",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {
@@ -298,7 +304,8 @@
         "B",
         "C",
         "D",
-        "E"
+        "E",
+        "K"
       ],
       "writes": [
         "SKILL.md",
@@ -382,6 +389,55 @@
       "approval": null,
       "reason": "a reader above the class of the builders",
       "state": "todo",
+      "restarts": 0
+    },
+    {
+      "id": "K",
+      "title": "Security corrections in the scripts",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-6",
+      "effort": "high",
+      "covers": [
+        "RS"
+      ],
+      "needs": [
+        "E"
+      ],
+      "writes": [
+        "scripts/install.mjs",
+        "scripts/install.test.mjs",
+        "scripts/dispatch-hook.mjs",
+        "scripts/dispatch-hook.test.mjs",
+        "scripts/plan-check.mjs",
+        "scripts/plan-check.test.mjs",
+        "scripts/price-table.mjs",
+        "scripts/price-table.test.mjs",
+        "scripts/pricing-pull.mjs",
+        "scripts/pricing-pull.test.mjs",
+        "scripts/pricing-new.mjs",
+        "scripts/check-pricing.mjs",
+        "scripts/check-pricing.test.mjs",
+        "scripts/price-alarm.mjs",
+        "scripts/price-alarm.test.mjs",
+        "scripts/dispatch.mjs",
+        "scripts/dispatch.test.mjs",
+        "scripts/clean-text.mjs",
+        "docs/operator-protocol.md"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the medium findings",
+        "the low findings",
+        "the oracle passes"
+      ],
+      "branch": "claude/v3-k",
+      "turns": 60,
+      "outward": [],
+      "approval": null,
+      "reason": "exact findings with corrections, many edge cases",
+      "state": "running",
       "restarts": 0
     }
   ],
