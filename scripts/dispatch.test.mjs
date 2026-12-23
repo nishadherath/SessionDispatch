@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ROOT, newestTableDay, rm, tmpDir } from "./fixtures/helpers.mjs";
@@ -179,8 +180,8 @@ test("formula 2026-12-12 refuses K above W and a working set that does not fit a
 // Stage T1a (decision D30): under formula 2026-12-22 a stage that compacts on the fresh side
 // too gets pieces that each end at or below K, not a fresh session that hands off again.
 test("the calculator says to split the stage into pieces that each end at or below K where n_fresh is 1 or more", () => {
-  const r = totals(["--json", "eval/scenarios/30-continue-past-the-window.json"]);
-  assert.match(r.out, /formula 2026-12-22 \(in force\)/);
+  const r = totals(["--json", "eval/scenarios/30-continue-past-the-window.json", "--formula", "2026-12-22"]);
+  assert.match(r.out, /formula 2026-12-22 \(as the records of that date applied it: a piece can end at K with no room/);
   assert.match(r.out, /^Draft verdict: pieces, by quality, margin 0\.65 USD \(6\.3 percent of the smaller; band 10\)\.$/m);
   assert.match(r.out, /^Split the stage into pieces that each end at or below K \(step 2, rule 4\)/m);
   assert.match(r.out, /^cost_pieces on claude-sonnet-5-5: 4 pieces of 20 turns/m);
@@ -202,9 +203,61 @@ test("the pieces plan is printed beside a continue draft, for guardrail 2, and n
   const base = ["--current", "claude-sonnet-5-5", "--target", "sonnet", "--W", "400000", "--K", "368000", "--C0", "300000", "--T", "30", "--F", "2000", "--O", "1000",
     "--B", "88413", "--H", "3000", "--compacted", "yes", "--table", "pricing/2026-12-06.json", "--today", "2026-12-12"];
   const tight = totals([...base, "--R", "278000", "--target", "opus"]).out;
-  assert.match(tight, /^cost_pieces: not computed; at R 278,000 no turn fits below K\. One turn fits at R 276,587 or less, 10 turns at 249,587 or less\.$/m);
+  // 368,000 less B 88,413, less one turn (or ten) of 3,000, less the room of 3,000.
+  assert.match(tight, /^cost_pieces: not computed; at R 278,000 no turn fits below K\. One turn fits at R 273,587 or less, 10 turns at 246,587 or less\.$/m);
+  assert.match(totals([...base, "--R", "278000", "--target", "opus", "--formula", "2026-12-22"]).out, /One turn fits at R 276,587 or less, 10 turns at 249,587 or less\.$/m);
   assert.match(tight, /^If no split helps \(step 2, rule 5\), stop and ask the operator: C_re \+ G = 399,413 is above K/m);
   const none = totals([...base, "--R", "5000", "--S", "1000", "--W", "200000", "--K", "100000", "--C0", "90000", "--B", "98000", "--target", "opus"]).out;
-  assert.match(none, /^No split helps \(step 2, rule 5\): B \+ G = 101,000 is above K.*stop and ask the operator/m);
+  assert.match(none, /^No split helps \(step 2, rule 5\): B \+ G \+ E = 104,000 is above K.*stop and ask the operator/m);
   assert.doesNotMatch(none, /^Draft verdict: pieces/m);
+});
+
+// Stage T2 (findings F19 and F20): the example of formula 2026-12-24, and the figures of 2026-12-22 for the same inputs.
+test("the T1-again example: pieces with room and the coordinator's misses; --formula 2026-12-22 gives two pieces that end at K", () => {
+  const json = ["--json", "docs/dispatch/2026-12-24-example-t1-again.json", "--table", "pricing/2026-12-13.json", "--today", "2026-12-13"];
+  const now = totals(json);
+  assert.match(now.out, /formula 2026-12-24 \(in force\)/);
+  assert.deepEqual(now.usd, ["27.10", "23.66", "37.51"]);
+  assert.match(now.out, /^cost_pieces on claude-opus-5-5: 3 pieces of 24 turns \(at most 35 fit at R 60,000: floor\(\(K - B - R - E\) \/ G\), E 6,000 of room;/m);
+  assert.match(now.out, /^cost_coord: To 8 per piece .*; Mo 1$/m);
+  assert.match(now.out, /^  fresh, 1 piece, 8 turns\s+= 7\.24 USD   \(1 cache miss: 5\.001\)$/m);
+  assert.match(now.out, /^  Step B, 3 pieces, 24 turns\s+= 20\.96 USD   \(3 cache misses: 12\.929; crosses K 1 time: penalty_compaction 1\.540\)$/m);
+  const old = totals([...json, "--formula", "2026-12-22"]);
+  assert.deepEqual(old.usd, ["27.10", "18.66", "22.03"]);
+  assert.match(old.out, /^cost_pieces on claude-opus-5-5: 2 pieces of 36 turns \(at most 36 fit at R 60,000: floor\(\(K - B - R\) \/ G\);/m);
+  assert.doesNotMatch(old.out, /cache miss(es)?: |No room|Mo \d+ \(default/);
+});
+
+test("--formula 2026-12-22 still gives the T1 example's figures", () => {
+  const r = totals(["--json", "docs/dispatch/2026-12-22-example-t1.json", "--table", "pricing/2026-12-13.json", "--today", "2026-12-13", "--formula", "2026-12-22"]);
+  assert.deepEqual(r.usd, ["23.66", "15.87", "19.76"]);
+  assert.match(r.out, /^cost_pieces on claude-opus-5-5: 2 pieces of 30 turns \(at most 36 fit/m);
+});
+
+test("a session or a planned piece with less than its room is named; Mo keeps its fraction and its default is printed", () => {
+  const json = ["--json", "docs/dispatch/2026-12-24-example-t1-again.json", "--table", "pricing/2026-12-13.json", "--today", "2026-12-13"];
+  // T 36 is exactly a: one fresh session, no compaction, 963 tokens left.
+  assert.match(totals([...json, "--T", "36"]).out, /^No room \(step 2, rule 4\): one fresh session would end 963 tokens below K, and a piece keeps 6,000\./m);
+  assert.doesNotMatch(totals([...json, "--T", "35"]).out, /^No room/m);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sd-room-"));
+  try {
+    const inp = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "dispatch", "2026-12-24-example-t1-again.json"), "utf8"));
+    inp.pieces[0].T = 36;
+    inp.pieces[1].T = 35;
+    const file = path.join(dir, "inputs.json");
+    fs.writeFileSync(file, JSON.stringify(inp));
+    const out = totals(["--json", file, ...json.slice(2), "--Mo", "0.5"]).out;
+    assert.match(out, /^Piece "rule and calculator" ends 963 tokens below K, less than the room of 6,000/m);
+    assert.doesNotMatch(out, /^Piece "scenarios and gate" ends/m);
+    assert.match(out, /^Inputs: .*; Mo 0\.5; compacted/m);
+    assert.match(out, /3 pieces, 24 turns .*\(1\.5 cache misses: /);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const scenario = ["--json", "eval/scenarios/23-band-coordinated-fresh.json"];
+  assert.match(totals(scenario).out, /^cost_coord: .*; Mo 1 \(default at 5m\)$/m);
+  // The table of 2026-12-13 has the 1-hour price.
+  assert.match(totals(["--json", "docs/dispatch/2026-12-22-example-t1.json", ...json.slice(2), "--formula", "2026-12-24", "--ttl", "1h"]).out, /^cost_coord: .*; Mo 0 \(default at 1h\)$/m);
+  // The table of 2026-10-29 has no 1-hour price: a named gap and exit 3, not a stack trace.
+  const gap = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), ...scenario, "--ttl", "1h"], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(gap.status, 3, gap.stderr);
+  assert.match(gap.stdout, /^Draft verdict: incomplete: price of claude-sonnet-5-5 \(cache_write_1h\) unknown\.$/m);
 });

@@ -30,7 +30,7 @@ full test run on the same commit: 366 of 366.
 | F16 | low | A fork by `start_session`, a call with no effort, and the shipped example plan pass | Fix (A1). `hand_off_to_session` stays free: the operator's change of subject starts it |
 | F17 | low, opinion | Each piece's session reads and runs the whole skill again | Fix: the brief says that the decision is made |
 | F18 | low, opinion | "Undo the merge" is not an exact action | Fix: exact commands |
-| F19, F20 | low, opinion | A piece of exactly `a` turns ends at K with no room; the dispatcher's cache misses while it waits are not priced | Open: each changes the formula, so each needs a formula stage with its own worked example. Stage T1a ended at 98 percent of K, which supports F19 |
+| F19, F20 | low, opinion | A piece of exactly `a` turns ends at K with no room; the dispatcher's cache misses while it waits are not priced | Corrected on 2026-12-24 in Stage T2 (formula 2026-12-24, `examples/2026-12-24-sessiondispatch-stage-t1-again.md`). Until then open: each changes the formula, so each needs a formula stage with its own worked example. Stage T1a ended at 98 percent of K, which supports F19 |
 | F21 | low | Three forms that the skill permits fail the scorer | Fix (A3) |
 | F22 | low | No changelog lines | Done in `3208233` |
 

@@ -18,8 +18,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import {
-  FORMULA_IN_FORCE, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES, KEEP_DEFAULT, HANDOFF_FLOOR_TURNS, FORMULAS, TTLS, TTL_DEFAULT, effectiveTtl, BAND_PERCENT, CLASS_RANK, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS,
-  COORD_F_DEFAULT, COORD_O_DEFAULT, formulaHas, validateInputs, findModel, resolveModel, modelForClass, missingPrices,
+  FORMULA_IN_FORCE, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES, FORMULA_ROOM, KEEP_DEFAULT, HANDOFF_FLOOR_TURNS, FORMULAS, TTLS, TTL_DEFAULT, effectiveTtl, BAND_PERCENT, CLASS_RANK, REQUIRED_SYMBOLS, OPTIONAL_SYMBOLS,
+  COORD_F_DEFAULT, COORD_O_DEFAULT, COORD_MISSES_DEFAULT, coordContinues, coordMisses, formulaHas, validateInputs, findModel, resolveModel, modelForClass, missingPrices,
   growth, continueSide, freshSide, piecesPlan, draftVerdict, breakEven, splitCost, pieceCost, coordCost, planCoord, roundTo, parseTokens,
 } from "./dispatch-core.mjs";
 import { effortLevel, localToday, familyAgeDays, modelStaleness } from "./price-table.mjs";
@@ -38,6 +38,8 @@ Inputs (flags override the JSON file; token counts take 1,000,000, 86k or 1.5m):
   --L <turns>              rediscovery turns for unrecorded context (default 0)
   --Ta <turns> --Ra <tokens>   the split's acceptance turns and re-read
   --To <turns>             coordinating turns per piece (default 0: the operator starts the sessions)
+  --Mo <misses>            the coordinator's cache misses per piece, a fraction where pieces share a wait
+                           (default ${COORD_MISSES_DEFAULT["5m"]} under 5m, ${COORD_MISSES_DEFAULT["1h"]} under 1h; from formula ${FORMULA_ROOM})
   --coordinator this|<id or class>  who coordinates: this session (the default), or another session on that
                            model, the current model included (before formula ${FORMULA_TTL} the current model's id is this session)
   --Fo --Oo <tokens>       the coordinator's fresh input and output per turn (default ${COORD_F_DEFAULT} and ${COORD_O_DEFAULT})
@@ -69,7 +71,8 @@ function readInputs() {
   for (const [k, v] of Object.entries(parsed)) if (k !== "json" && v !== undefined) inp[k] = v;
   // A turn count stays fractional ("2.5") so validateInputs refuses it; parseTokens would round it.
   const fractionalTurns = (s, v) => ["T", "Ta", "To"].includes(s) && /^\d+\.\d+$/.test(String(v).trim());
-  for (const s of SYMBOLS) if (inp[s] !== undefined) inp[s] = fractionalTurns(s, inp[s]) ? Number(inp[s]) : parseTokens(inp[s]);
+  // Mo is a rate for each piece (0.5 where two pieces share one wait), so it keeps its fraction too.
+  for (const s of SYMBOLS) if (inp[s] !== undefined) inp[s] = s === "Mo" || fractionalTurns(s, inp[s]) ? Number(inp[s]) : parseTokens(inp[s]);
   if (typeof inp.compacted === "string") inp.compacted = { yes: true, no: false, true: true, false: false }[inp.compacted.toLowerCase()] ?? inp.compacted;
   inp.formula ??= FORMULA_IN_FORCE;
   const errors = validateInputs(inp);
@@ -154,9 +157,11 @@ function main() {
   const hasTtl = formulaHas(inp.formula, FORMULA_TTL);
   const hasWindow = formulaHas(inp.formula, FORMULA_WINDOW);
   const ttl = effectiveTtl(inp);
-  const coordHere = planCoord(inp, current, coordArg, 1).continues;
+  const coordHere = coordContinues(inp, current, coordArg);
   const hasPieces = formulaHas(inp.formula, FORMULA_PIECES);
+  const hasRoom = formulaHas(inp.formula, FORMULA_ROOM);
   const era = inp.formula === FORMULA_IN_FORCE ? " (in force)"
+    : hasPieces ? " (as the records of that date applied it: a piece can end at K with no room; the coordinator's cache misses are not priced)"
     : hasWindow ? " (as the records of that date applied it: the same costs; fresh, not pieces, where the fresh side compacts too)"
     : hasTtl ? " (as the records of that date applied it: the context grows without a limit; one compaction penalty, on the continue side and the coordinator only)"
     : hasCoord ? " (as the records of that date applied it: writes at the 5-minute price; the current model's id as coordinator is this session)"
@@ -165,7 +170,7 @@ function main() {
   out.push(`Session dispatch calculator, formula ${inp.formula}${era}`);
   out.push(`Table ${shown(file)}; ${familyAges(table, today, used)}; today ${today}`);
   out.push(`Current ${current.id} (${current.class}); target ${target.id} (${target.class})` + (hasCoord ? `; coordinator ${coordinator.id} (${coordinator.class})${coordHere ? ", this session" : ", another session"}` : ""));
-  out.push(`Inputs: ${SYMBOLS.filter((s) => inp[s] !== undefined).map((s) => `${s} ${tok(inp[s])}`).join("; ")}; compacted ${inp.compacted ? "yes" : "no"}${hasTtl ? `; ttl ${ttl}` : ""}`);
+  out.push(`Inputs: ${SYMBOLS.filter((s) => inp[s] !== undefined).map((s) => `${s} ${s === "Mo" ? inp[s] : tok(inp[s])}`).join("; ")}; compacted ${inp.compacted ? "yes" : "no"}${hasTtl ? `; ttl ${ttl}` : ""}`);
   out.push("");
 
   const priced = [current, target, ...(hasCoord && (inp.To ?? 0) > 0 ? [coordinator] : [])];
@@ -247,6 +252,7 @@ function main() {
     : v.by === "class" ? `: the work needs ${target.class} and this session is ${current.class}; ` : ", ";
   out.push(`Draft verdict: ${v.side}, by ${settled ? "break-even" : v.by}${why}margin ${usd(v.margin, 2)} USD (${roundTo(v.percent, 1).toFixed(1)} percent of the smaller; band ${BAND_PERCENT}).`);
   if (plan) out.push(...piecesLines(inp, g, target, plan, v));
+  else if (hasRoom && g.freshRoom.short) out.push(`No room (step 2, rule 4): one fresh session would end ${tok(g.freshRoom.left)} tokens below K, and a piece keeps ${tok(g.freshRoom.room)}. It compacts if it runs over T; where the verdict is fresh, record it as fragile.`);
 
   let sp = null;
   if (CLASS_RANK[target.class] >= CLASS_RANK.opus) {
@@ -282,12 +288,13 @@ function main() {
     const c0 = planCoord(inp, current, coordArg, 1);
     out.push("");
     out.push(`cost_coord: To ${tok(To)} per piece on ${coordinator.id}${c0.continues ? ", this session, from C0 + H" : ", a fresh session from B + H"} = ${tok(c0.cStart)}; Fo ${tok(inp.Fo ?? COORD_F_DEFAULT)}, Oo ${tok(inp.Oo ?? COORD_O_DEFAULT)}`
+      + (hasRoom ? `; Mo ${coordMisses(inp)}${inp.Mo === undefined ? ` (default at ${ttl})` : ""}` : "")
       + (To === 0 ? "; To 0: no session coordinates (the operator starts the sessions)" : ""));
     for (const [plan, n] of plans) {
       const c = planCoord(inp, current, coordArg, n);
       if (plan === "Step B") stepBCoord = c;
       const times = hasWindow ? ` ${c.compactions} time${c.compactions === 1 ? "" : "s"}` : "";
-      out.push(line(`  ${plan}, ${n} piece${n === 1 ? "" : "s"}, ${tok(c.turns)} turns`, `${usd(c.total, 2)} USD`, c.crosses ? `crosses K${times}: penalty_compaction ${usd(c.penaltyCompaction)}` : ""));
+      out.push(line(`  ${plan}, ${n} piece${n === 1 ? "" : "s"}, ${tok(c.turns)} turns`, `${usd(c.total, 2)} USD`, [c.misses > 0 ? `${roundTo(coordMisses(inp) * n, 2)} cache miss${coordMisses(inp) * n === 1 ? "" : "es"}: ${usd(c.misses)}` : "", c.crosses ? `crosses K${times}: penalty_compaction ${usd(c.penaltyCompaction)}` : ""].filter(Boolean).join("; ")));
     }
     if (!sonnet || missingPrices(sonnet, ttl).length) out.push("  on the sonnet-class model: not computed; the table has no complete sonnet row in this family");
     else {
@@ -313,6 +320,7 @@ function main() {
     sum += c;
     out.push(`| ${p.name} | ${m.id} | ${effortCell(m, p.effort)} | ${p.T} | ${tok(p.F)} | ${tok(p.O)} | ${tok(p.R)} | ${usd(c, 2)} |`);
     if (hasWindow && pc.compactions) pieceNotes.push(`Piece "${p.name}" compacts ${pc.compactions} time${pc.compactions === 1 ? "" : "s"} (penalty ${usd(pc.penaltyCompaction)} in its cost)${pc.thrashes ? ", before every turn once it reaches K: its working set leaves no room below K; split it" : ""}.`);
+    else if (hasRoom && pc.freshRoom.short) pieceNotes.push(`Piece "${p.name}" ends ${tok(pc.freshRoom.left)} tokens below K, less than the room of ${tok(pc.freshRoom.room)} (step 2, rule 4): one turn more, or its handoff, compacts it. Give it fewer turns or a smaller R.`);
   }
   out.push(...pieceNotes);
   if (!stepBCoord) out.push(`Pieces total: ${usd(sum, 2)} USD, plus the handoff ${usd(fresh.handoff, 3)} when the stage starts fresh.`);
@@ -329,15 +337,15 @@ function piecesLines(inp, g, target, plan, v) {
   const o = [];
   const times = `${g.nFresh} time${g.nFresh === 1 ? "" : "s"}`;
   if (v.costFails) o.push(`Fresh is cheaper, but the pieces it needs are not cheaper than continue by more than ${BAND_PERCENT} percent (cost_pieces below), so the quality terms decide (step 2, rule 4).`);
-  if (v.noSplit) o.push(`No split helps (step 2, rule 5): B + G = ${tok(inp.B + g.G)} is above K, so no piece fits at any R. The draft is for the whole stage; stop and ask the operator (a larger window, or a smaller stage).`);
+  if (v.noSplit) o.push(`No split helps (step 2, rule 5): B + G${plan.reserve ? " + E" : ""} = ${tok(inp.B + g.G + plan.reserve)} is above K, so no piece fits at any R. The draft is for the whole stage; stop and ask the operator (a larger window, or a smaller stage).`);
   else if (v.side === "pieces") o.push(`Split the stage into pieces that each end at or below K (step 2, rule 4): one fresh session would compact ${times}, and this skill at its start would hand off again.`);
   else o.push("The fresh side compacts too: where guardrail 2 gives fresh, it gives pieces (step 2, rule 4).");
   if (plan.count === null) {
-    const ten = inp.K - inp.B - HANDOFF_FLOOR_TURNS * g.G;
+    const ten = inp.K - inp.B - HANDOFF_FLOOR_TURNS * g.G - plan.reserve;
     if (plan.possible) o.push(`cost_pieces: not computed; at R ${tok(inp.R)} no turn fits below K. One turn fits at R ${tok(plan.maxR)} or less, ${ten >= 0 ? `${HANDOFF_FLOOR_TURNS} turns at ${tok(ten)} or less` : `${HANDOFF_FLOOR_TURNS} turns at no R`}.`);
   } else {
     const long = plan.turns[0], short = plan.turns[plan.count - 1];
-    o.push(`cost_pieces on ${target.id}: ${plan.count} pieces of ${short === long ? long : `${short} or ${long}`} turns (at most ${plan.turnsMax} fit at R ${tok(inp.R)}: floor((K - B - R) / G); a smaller R in a piece fits more)`);
+    o.push(`cost_pieces on ${target.id}: ${plan.count} pieces of ${short === long ? long : `${short} or ${long}`} turns (at most ${plan.turnsMax} fit at R ${tok(inp.R)}: ${plan.reserve ? `floor((K - B - R - E) / G), E ${tok(plan.reserve)} of room` : "floor((K - B - R) / G)"}; a smaller R in a piece fits more)`);
     o.push(line("  H*p_out", usd(plan.handoffs), `${plan.count} handoffs, the first at ${inp.current}`));
     o.push(line("  n*(B+R)*p_cw", usd(plan.first), "each piece's first read"));
     o.push(line("  T turns, no compaction", usd(plan.work), "reads, writes, output, misses and loss"));

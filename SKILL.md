@@ -70,6 +70,10 @@ Files this skill uses, relative to its own folder:
 - `templates/dispatch-plan.json` and `templates/dispatch-run.md`: the plan
   file, and how to run it, for a plan with a delegated piece.
 - `scripts/plan-check.mjs`: refuses a plan with a fault (step 3.3).
+- `examples/2026-12-24-sessiondispatch-stage-t1-again.md`: a filled record
+  under the formula of 2026-12-24, where the room of a piece and the
+  coordinator's misses (Mo) change the plan, with the figures of the
+  formula of 2026-12-22 beside it.
 - `examples/2026-12-22-sessiondispatch-stage-t1.md`: a filled record
   under the formula of 2026-12-22, with the verdict `pieces`, the panel
   table, and the measured figures of the first piece.
@@ -96,7 +100,7 @@ Prose rules for everything you write under this skill: Australian
 English, no em-dashes, no AI-telltale vocabulary (the engineering
 persona's section 14.1 lists it), numbers with their units and sources.
 
-**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status). The verdict `pieces` (step 2, rules 4 and 5, formula 2026-12-22) and the standing orders are newer than these runs: on 2026-12-22 `claude-sonnet-5-6` at `medium` gave 3 of 3 on the scenarios with that verdict, 4 of 4 on those of the standing orders and 10 of 10 on the core set (`eval/results-2026-12-22.md`); no other class has run them.
+**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status). The verdict `pieces` (step 2, rules 4 and 5, formula 2026-12-22) and the standing orders are newer than these runs: on 2026-12-22 `claude-sonnet-5-6` at `medium` gave 3 of 3 on the scenarios with that verdict, 4 of 4 on those of the standing orders and 10 of 10 on the core set (`eval/results-2026-12-22.md`); no other class has run them. The two corrections of formula 2026-12-24 (the room of a piece, and Mo) are newer than every run.
 
 ## 0. Should this skill run at all
 
@@ -171,6 +175,7 @@ say so. Never present an estimate as a measurement.
 | Rediscovery turns | L | Turns a fresh session would spend finding again the unrecorded context you choose not to write down. 0 when that list is empty. |
 | Acceptance turns and re-read | Ta, Ra | For the split of step 2.1 only: the turns an acceptance session takes and what it reads (the brief, the diff, the files named). |
 | Coordinating turns per piece | To | Turns the coordinating session spends after the briefs are written: starting each session, receiving its note, running the oracle on its result, merging, re-exporting, recording the outcome and talking to the operator. Count per piece: start 1, note 1, verification 3 to 10, merge 2 to 5, record 1 to 3; the floor by count is 8. Add the reports at an interval: the chain's minutes divided by the interval. Default 30 per piece, range 20 to 40 (n = 1, Tsunami 2026-11-02, an upper bound that included other work); test 40 in step 5. 0 when nobody coordinates: the operator starts the next session from a card, or this session starts it itself and ends (that one turn is already in T); say which. The fresh plan has 1 piece, the split 2 (run and acceptance), a step 3.3 plan as many as it lists. |
+| Coordinator's cache misses per piece | Mo | The coordinating turns that come more than ttl after the coordinator's turn before: while a piece runs, the coordinator waits and its cache entry can expire. Count them for each piece. Under `5m`: 1, the note of the piece, plus 1 for each report at an interval. Under `1h`: 1 for each wait or operator review of more than an hour, and 0 where the waits are shorter or a report falls inside each hour. Pieces that run together share a wait, so a fraction is correct (two pieces, one wait: 0.5). Default 1 under `5m` and 0 under `1h` (measured in the Claude Code desktop app at `1h`: 0 misses in 83 waits of 5 to 60 minutes, 9 in 9 longer ones; 13 of 16 sub-agents with 10 or more calls ran longer than 5 minutes). Never more than To. |
 | Coordinator and its turn sizes | Fo, Oo | The session that coordinates: this session unless the plan names another session (step 3.2, rule 7), on any model, the current one included. Its turns are writing-heavy: Fo 3,000 and Oo 3,000 unless measured (n = 1, the same stage: 6,446 tokens written and 2,825 output per call). |
 | Task type | one of the rows in step 3.1 | Decides the model class. If the stage mixes types, split it into pieces and dispatch each piece. |
 | Design-heavy | yes or no | Yes when the stage involves choosing between designs, cross-module changes, evaluation design, or an assessment. Guardrail 2 depends on this. |
@@ -222,6 +227,18 @@ which must still fit in W), and the stage does not fit the window. Split
 it into pieces with a smaller R (step 3.3); the calculator prints a
 warning. K is never above W, and the calculator refuses inputs where
 C_re + G passes W on a side that compacts.
+
+**A piece keeps room below K.** A session of exactly `a` turns ends at K
+with nothing left, and T does not count the turn that writes its handoff.
+So a stage that is cut into pieces (step 2, rule 4) keeps E free in each:
+
+```
+E         = the larger of G and H                  (one more turn, or the handoff)
+a_p       = floor((K - B - R - E) / G), at least 0 (the most turns one piece holds)
+```
+
+Where H is not above G, a_p is one less than a fresh session's `a`. E is
+room and not work: it has no price.
 
 Some harnesses drop earlier reasoning from the context; there growth is
 nearer F plus the visible output. Without a measurement, keep G = F + O
@@ -311,7 +328,7 @@ a JSON file (keys as the symbols; `--help` lists them) or as flags:
 
 ```
 node scripts/dispatch.mjs --json inputs.json
-node scripts/dispatch.mjs --current <model id> --target <class> --W .. --K .. --C0 .. --T .. --F .. --O .. --B .. --R .. --H .. --To .. --coordinator this --ttl 1h --compacted no
+node scripts/dispatch.mjs --current <model id> --target <class> --W .. --K .. --C0 .. --T .. --F .. --O .. --B .. --R .. --H .. --To .. --Mo .. --coordinator this --ttl 1h --compacted no
 ```
 
 `--coordinator this` (the default) is this session; `--coordinator <id
@@ -345,8 +362,9 @@ cost_fresh    = H * p_output[current]              (writing the handoff, in this
 cost_coord    = To * pieces turns at the coordinator's model, Go = Fo + Oo:
                 this session:    from C0 + H, the continue side's terms
                                  (reads, Go * p_cache_write, Oo * p_output),
-                                 no misses, penalty_compaction for each
-                                 compaction (step 1.3 with C_s = C0 + H
+                                 Mo * pieces misses, each its average context
+                                 * (p_cache_write - p_cache_read),
+                                 penalty_compaction for each compaction (step 1.3 with C_s = C0 + H
                                  and growth Go)
                 another session: (B + H) * p_cache_write, then the same
                                  terms from B + H, on its model (the
@@ -365,9 +383,11 @@ T* out, and it makes misses from pauses rarer (M in step 1.2).
 written to start the sessions, receive their notes, verify, merge and
 record. It belongs to every plan that has a coordinator (fresh 1 piece,
 the split 2, step 3.3 every piece) and never to the continue side,
-where T already counts every turn. It is 0 when To is 0. Its largest
-part is output at the coordinator's rate, so the coordinator's class
-moves it more than its context does: the calculator prints the same
+where T already counts every turn. It is 0 when To is 0. With no miss,
+its largest part is output at the coordinator's rate, so the coordinator's
+class moves it more than its context does. One miss writes the whole
+context again and can cost more than all its turns: a report inside each
+ttl (step 1.2, Mo) is the cheaper choice at `1h`. The calculator prints the same
 turns on the sonnet-class model as a fresh session beside it, which is
 what step 3.2's rule 7 would save.
 
@@ -418,13 +438,12 @@ continue, by break-even, T <n> under T* <n>" and go to step 3; Step A
 is settled in one line. Otherwise compute both sides in full.
 
 `cost_pieces`: only where n_fresh is 1 or more. It prices the stage as
-n_p fresh sessions that each end at or below K (rule 4 below), so no
+n_p fresh sessions that each end at or below K - E (rule 4 below), so no
 session pays penalty_compaction. The calculator prints it. By hand, with
-a = floor((K - B - R) / G), the turns that fit in one piece at the
-stage's R:
+a_p of step 1.3, the turns that fit in one piece at the stage's R:
 
 ```
-n_p         = ceil(T / a)                          (pieces, as equal as whole turns allow)
+n_p         = ceil(T / a_p)                        (pieces, as equal as whole turns allow)
 C_piece     = B + R + (T / n_p) * G / 2
 cost_pieces = H * p_output[current] + (n_p - 1) * H * p_output   (one handoff for each piece)
             + n_p * (B + R) * p_cache_write                      (one first read for each piece)
@@ -447,10 +466,14 @@ Verdict rule:
    into pieces that each end at or below K. One fresh session would reach
    K too, and this skill at its start would say fresh again, with no end.
    A verdict of continue stays, whatever n_fresh is.
-   - A piece of T_i turns that reads R_i ends at or below K when
-     B + R_i + T_i * G is not above K. At the stage's R a piece holds at
-     most `a` turns, so there are n_p pieces. A piece with a smaller R_i
-     can hold more turns; where `a` is 0, only a smaller R_i can help.
+   - A piece of T_i turns that reads R_i has its room when
+     B + R_i + T_i * G + E is not above K. At the stage's R a piece holds
+     at most a_p turns, so there are n_p pieces. A piece with a smaller R_i
+     can hold more turns; where a_p is 0, only a smaller R_i can help.
+   - n_fresh of 1 or more starts this rule, not the room: one fresh
+     session that ends between K - E and K stays one session. The
+     calculator names it. Record that verdict as fragile, because one more
+     turn than T compacts it.
    - By cost, the pieces must win themselves: where cost_pieces is not
      below cost_continue by more than 10 percent of the smaller, the
      quality terms of rule 3 decide between pieces and continue.
@@ -460,7 +483,7 @@ Verdict rule:
      piece does not reach K, so the verdict there is continue.
 5. Where no split helps, the stage runs whole, in one session. There are
    three cases:
-   - No turn fits: B + R_i + G is above K at the smallest R_i that a
+   - No turn fits: B + R_i + G + E is above K at the smallest R_i that a
      piece can have. C_re + G above K is not this case, because a piece
      never compacts.
    - The pieces have fewer than 10 turns each at the smallest R_i, and
@@ -483,6 +506,10 @@ Verdict rule:
    <class | cost | quality | break-even>, margin <amount and percent of
    the smaller>." The margin is always cost_continue against cost_fresh.
 
+Records that name the formula of 2026-12-22 (those dated 2026-12-22 and
+2026-12-23, before Stage T2) used no room and no Mo: a piece held `a`
+turns and could end at K, and cost_coord had no misses. `node
+scripts/dispatch.mjs --formula 2026-12-22` reproduces them.
 Records that name the formula of 2026-12-12 (those dated 2026-12-12 to
 2026-12-22, before Stage T1) used the same costs without rules 4 and 5: a
 fresh side that also compacts got "fresh". `node scripts/dispatch.mjs
@@ -696,8 +723,9 @@ against the record's 4,000 tokens or the 10 minutes of step 0. A plan of
 one delegated piece needs the file also, a sub-agent of guardrail 1
 included, because the piece needs its oracle, its branch and its save
 points. Only an agent that only reads needs none. A verdict of `pieces` (step 2, rule 4) is run the same way: cut
-where order 0 says, each piece at or below K, in parallel where the cuts
-are independent.
+where order 0 says, each piece at or below K - E (step 1.3), in parallel
+where the cuts are independent. The calculator names each piece of its
+`pieces` input that has less room.
 
 ## 4. Guardrails
 
@@ -761,7 +789,8 @@ are cut.
    stage really mechanical, or does it hide a design choice), prices
    (table age, long-context tier applied or not), the re-read set
    (what did you leave out), cache misses (how many review pauses the
-   stage will have), the loss list (what else is unrecorded).
+   stage will have, and how many waits longer than ttl the coordinator
+   will have), the loss list (what else is unrecorded).
 3. **Recompute with the adverse values.** Flip the input that moves the
    result most and recompute step 2. State whether the verdict holds.
 4. **Change the verdict only on arithmetic from a value someone claims

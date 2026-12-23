@@ -11,7 +11,7 @@ import {
   FORMULAS, FORMULA_IN_FORCE, COORD_F_DEFAULT, COORD_O_DEFAULT, validateInputs, findModel, modelForClass,
   sessionTurns, freshSession, coordCost, continueSide, freshSide, splitCost, stepA, breakEven, roundTo,
   effectiveTtl, missingPrices, ratesAt, planCoord,
-  FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES, KEEP_DEFAULT, draftVerdict, piecesPlan, contextPath, windowOf, pieceCost, growth,
+  FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES, FORMULA_ROOM, COORD_MISSES_DEFAULT, coordMisses, KEEP_DEFAULT, draftVerdict, piecesPlan, contextPath, windowOf, pieceCost, growth,
 } from "./dispatch-core.mjs";
 import { ROOT } from "./fixtures/helpers.mjs";
 
@@ -62,7 +62,7 @@ test("under 1h a row without cache_write_1h is a null price, and ratesAt refuses
 });
 
 test("formula 2026-11-11 at 5m gives what 2026-11-10 gives; at 1h only the write terms move", () => {
-  const coordinated = { ...stage0b, To: 30 };
+  const coordinated = { ...stage0b, To: 30, Mo: 0 }; // the misses are formula 2026-12-24's own term
   const a10 = stepA({ ...coordinated, formula: "2026-11-10" }, fable, opus);
   const a11 = stepA({ ...coordinated, formula: FORMULA_IN_FORCE, ttl: "5m" }, fable, opus);
   assert.equal(a11.cont.total, a10.cont.total);
@@ -119,7 +119,7 @@ test("formula 2026-10-29 still gives the Stage O1 example's 20.01, 9.49 and 7.23
 });
 
 test("cost_coord on the current model is the continue side's arithmetic from C0 + H", () => {
-  const inp = { ...stage0b, formula: FORMULA_IN_FORCE, To: 30 };
+  const inp = { ...stage0b, formula: FORMULA_IN_FORCE, To: 30, Mo: 0 };
   const c = coordCost(inp, fable, 2, true);
   const G = COORD_F_DEFAULT + COORD_O_DEFAULT;
   const want = sessionTurns(fable, { cStart: stage0b.C0 + stage0b.H, T: 60, G, O: COORD_O_DEFAULT, M: 0 });
@@ -133,7 +133,7 @@ test("cost_coord on the current model is the continue side's arithmetic from C0 
 });
 
 test("cost_coord on another model is a fresh session reading B + H; To 0 costs nothing", () => {
-  const inp = { ...stage0b, formula: FORMULA_IN_FORCE, To: 30 };
+  const inp = { ...stage0b, formula: FORMULA_IN_FORCE, To: 30, Mo: 0 };
   const c = coordCost(inp, sonnet, 1, false);
   const want = freshSession(sonnet, { B: stage0b.B, R: stage0b.H, T: 30, G: 6000, O: 3000 });
   assert.equal(c.cStart, stage0b.B + stage0b.H);
@@ -218,9 +218,9 @@ const wSonnet = modelForClass(wTable, "anthropic", "sonnet");
 const probe = { W: 400000, K: 368000, C0: 157349, compacted: false, T: 80, F: 6500, O: 4000, B: 88413, R: 64000, H: 5000, M: 0, L: 0, ttl: "1h" };
 const at = (formula, extra = {}) => ({ ...probe, ...extra, formula });
 
-test("six formulas, the pieces' in force; S defaults to the measured 30,000", () => {
-  assert.deepEqual([...FORMULAS], ["2026-10-27", "2026-10-29", "2026-11-10", "2026-11-11", "2026-12-12", "2026-12-22"]);
-  assert.equal(FORMULA_IN_FORCE, FORMULA_PIECES);
+test("seven formulas, the room's in force; S defaults to the measured 30,000", () => {
+  assert.deepEqual([...FORMULAS], ["2026-10-27", "2026-10-29", "2026-11-10", "2026-11-11", "2026-12-12", "2026-12-22", "2026-12-24"]);
+  assert.equal(FORMULA_IN_FORCE, FORMULA_ROOM);
   assert.equal(KEEP_DEFAULT, 30000);
   assert.equal(windowOf(at(FORMULA_TTL), probe.R), null, "no window before 2026-12-12");
   assert.deepEqual(windowOf(at(FORMULA_WINDOW), probe.R), { K: 368000, cRe: 88413 + 30000 + 64000, rewrite: 94000, restate: 5000 });
@@ -449,4 +449,85 @@ test("no split can help: B + R + G above K needs a smaller R, and B + G above K 
   const thrash = { ...tight, W: 200000, K: 160000, C0: 126450, B: 86450, R: 45000, T: 30, F: 2500, O: 1500 };
   assert.equal(growth(thrash).thrashes, true);
   assert.equal(piecesPlan(thrash, wSonnet, wSonnet).turnsMax, 7);
+});
+
+// Formula 2026-12-24 (Stage T2). F19: a piece of exactly `a` turns ended at K, with no room for one
+// more turn or for the handoff that T does not count. F20: the coordinator's cache misses while it
+// waits for a piece had no price.
+test("F19: every piece keeps room for one more turn and for its handoff; at 2026-12-22 a piece could end at K", () => {
+  const was = piecesPlan(at(FORMULA_PIECES), wSonnet, wSonnet), now = piecesPlan(at(FORMULA_ROOM), wSonnet, wSonnet);
+  assert.deepEqual([was.turnsMax, was.count, was.turns[0]], [20, 4, 20]);
+  assert.deepEqual([now.turnsMax, now.count, now.turns[0], now.reserve], [19, 5, 16, 10500]);
+  assert.ok(probe.B + probe.R + 21 * 10500 > probe.K, "the old piece of 20 turns had no room for a turn 21");
+  // K set so that B + R + 20 turns is K to the token: the exact case of the finding.
+  const exact = { K: probe.B + probe.R + 20 * 10500 };
+  assert.equal(piecesPlan(at(FORMULA_PIECES, exact), wSonnet, wSonnet).turnsMax, 20);
+  assert.equal(piecesPlan(at(FORMULA_ROOM, exact), wSonnet, wSonnet).turnsMax, 19);
+  let cases = 0;
+  for (const T of [21, 45, 80, 133]) for (const R of [40000, 64000, 120000]) for (const G of [4000, 7000, 10500]) for (const H of [2500, 5000, 20000]) {
+    const inp = at(FORMULA_ROOM, { T, R, F: G - 1500, O: 1500, H, C0: 200000 });
+    const plan = piecesPlan(inp, wSonnet, wSonnet);
+    if (plan === null) { assert.equal(growth(inp).nFresh, 0); continue; }
+    const why = `T ${T}, R ${R}, G ${G}, H ${H}`;
+    assert.equal(plan.turns.reduce((x, y) => x + y, 0), T, `${why}: no turn is lost`);
+    for (const t of plan.turns) {
+      const end = inp.B + R + t * G;
+      assert.ok(end + G <= inp.K && end + H <= inp.K, `${why}: a piece of ${t} turns has no room`);
+      assert.equal(growth({ ...inp, T: t + 1 }).nFresh, 0, `${why}: one turn more compacts the piece`);
+      assert.equal(stepA({ ...inp, T: t, C0: inp.B + R, compacted: false }, wSonnet, wSonnet).verdict.side, "continue", `${why}: the piece hands off again`);
+      cases += 1;
+    }
+    assert.ok(inp.B + R + (plan.turnsMax + 1) * G + Math.max(G, H) > inp.K, `${why}: the piece is shorter than it needs to be`);
+  }
+  assert.ok(cases > 150, `${cases} pieces`);
+});
+
+test("F19: the room can take the last turn that fits, and one session with no room is named and stays one session", () => {
+  const base = { W: 200000, K: 100000, C0: 90000, compacted: false, T: 20, F: 2000, O: 1000, B: 50000, R: 46000, H: 3000, S: 1000, M: 0, L: 0, ttl: "1h" };
+  assert.equal(piecesPlan({ ...base, formula: FORMULA_PIECES }, wSonnet, wSonnet).turnsMax, 1);
+  const p = piecesPlan({ ...base, formula: FORMULA_ROOM }, wSonnet, wSonnet);
+  assert.deepEqual([p.turnsMax, p.count, p.possible, p.maxR], [0, null, true, 100000 - 50000 - 3000 - 3000]);
+  // B + G fits below K, but not with the room: no R helps, so no split does.
+  assert.equal(piecesPlan({ ...base, B: 95000, R: 1000, formula: FORMULA_ROOM }, wSonnet, wSonnet).possible, false);
+  // T is exactly a: n_fresh is 0, so rule 4 does not start; the room is reported as short.
+  const a = at(FORMULA_ROOM, { T: 20 }), g = growth(a);
+  assert.deepEqual([g.nFresh, piecesPlan(a, wSonnet, wSonnet), g.freshRoom], [0, null, { room: 10500, left: 5587, short: true }]);
+  assert.equal(growth(at(FORMULA_ROOM, { T: 19 })).freshRoom.short, false);
+  assert.equal(growth(at(FORMULA_PIECES, { T: 20 })).freshRoom.short, false, "no room rule before 2026-12-24");
+  // A piece given by the plan is judged by its own R, B and growth.
+  const piece = (T) => pieceCost(a, wOpus, { T, F: 3000, O: 3000, R: 60000, B: 91037 }).freshRoom;
+  assert.deepEqual([piece(36).short, piece(36).left, piece(35).short], [true, 963, false]);
+});
+
+test("F20: cost_coord has Mo misses for each piece at the coordinator's average context, and none before 2026-12-24", () => {
+  const inp = at(FORMULA_ROOM, { K: 390000, C0: 100000, To: 8, Mo: 1 });
+  const none = coordCost({ ...inp, Mo: 0 }, wFable, 1, true), one = coordCost(inp, wFable, 1, true);
+  const avg = 100000 + 5000 + (8 * 6000) / 2, each = (wFable.cache_write_1h - wFable.cache_read) * 1e-6;
+  assert.ok(Math.abs(one.misses - avg * each) < 1e-9, `${one.misses}`);
+  assert.ok(Math.abs(one.total - none.total - one.misses) < 1e-9, "the miss is in the total, once");
+  // Three pieces: three misses over 24 turns. Two pieces that share one wait: Mo 0.5 is one miss.
+  assert.ok(Math.abs(coordCost(inp, wFable, 3, true).misses - 3 * (105000 + 72000) * each) < 1e-9);
+  assert.ok(Math.abs(coordCost({ ...inp, Mo: 0.5 }, wFable, 2, true).misses - (105000 + 48000) * each) < 1e-9);
+  // Another session starts from B + H; nobody coordinating has no miss.
+  assert.ok(Math.abs(coordCost(inp, wSonnet, 1, false).misses - (88413 + 5000 + 24000) * (wSonnet.cache_write_1h - wSonnet.cache_read) * 1e-6) < 1e-9);
+  assert.equal(coordCost({ ...inp, To: 0, Mo: undefined }, wFable, 2, true).total, 0);
+  // It reaches fresh, the split and the pieces, never continue, and no older formula.
+  const stage = (formula, Mo) => stepA(at(formula, { To: 8, Mo }), wFable, wOpus);
+  assert.equal(stage(FORMULA_ROOM, 1).cont.total, stage(FORMULA_ROOM, 0).cont.total);
+  assert.ok(stage(FORMULA_ROOM, 1).fresh.total > stage(FORMULA_ROOM, 0).fresh.total && stage(FORMULA_ROOM, 1).pieces.total > stage(FORMULA_ROOM, 0).pieces.total);
+  for (const f of FORMULAS.filter((x) => x !== FORMULA_ROOM)) assert.equal(stage(f, 3).fresh.total, stage(f, 0).fresh.total, f);
+  assert.equal(stage(FORMULA_ROOM, 0).fresh.total, stage(FORMULA_PIECES, undefined).fresh.total, "with no miss the total is that of 2026-12-22");
+});
+
+test("F20: Mo defaults to 1 at 5m and 0 at 1h, a stated value wins, and it cannot pass To", () => {
+  assert.deepEqual({ ...COORD_MISSES_DEFAULT }, { "5m": 1, "1h": 0 });
+  assert.equal(coordMisses(at(FORMULA_ROOM)), 0);
+  assert.equal(coordMisses(at(FORMULA_ROOM, { ttl: "5m" })), 1);
+  assert.equal(coordMisses(at(FORMULA_ROOM, { ttl: undefined })), 1, "an unknown lifetime is 5m");
+  assert.equal(coordMisses(at(FORMULA_ROOM, { ttl: "5m", Mo: 0 })), 0);
+  assert.equal(coordMisses(at(FORMULA_PIECES, { ttl: "5m", Mo: 2 })), 0);
+  assert.match(validateInputs(at(FORMULA_ROOM, { To: 2, Mo: 3 })).join("\n"), /Mo must be at or below To.*found Mo 3 and To 2/);
+  assert.match(validateInputs(at(FORMULA_ROOM, { Mo: -1 })).join("\n"), /Mo must be a non-negative number/);
+  assert.deepEqual(validateInputs(at(FORMULA_ROOM, { To: 2, Mo: 0.5 })), []);
+  assert.deepEqual(validateInputs(at(FORMULA_PIECES, { To: 2, Mo: 3 })), [], "ignored before 2026-12-24");
 });

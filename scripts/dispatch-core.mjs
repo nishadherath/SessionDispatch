@@ -13,7 +13,7 @@
 // midpoint, C_start + (t - 1/2) * G between compactions, which makes the
 // per-turn sum equal the closed form T * C_avg of step 1.3 whenever no tier
 // applies; the gate checks the examples on that identity.
-// Six formulas are kept, selected by name, each adding to the one before:
+// Seven formulas are kept, selected by name, each adding to the one before:
 // 2026-10-27 (as the records of that date applied it); 2026-10-29 (growth
 // F + O, the miss term, the handoff at the current model); 2026-11-10
 // (cost_coord, the session that coordinates a dispatched plan); 2026-11-11
@@ -22,10 +22,12 @@
 // (design change C10: every session compacts before a turn that would end
 // above K, goes back to B + S + R and grows again, and pays the compaction
 // penalty once for each compaction, the fresh side and the coordinator too);
-// 2026-12-22, in force (decision D30: the costs of 2026-12-12 to the cent, and
-// a verdict rule: where the rules give fresh and the fresh side compacts too,
-// the verdict is pieces that each end at or below K. It has its own date
-// because records of 2026-12-12 state "fresh" in that case).
+// 2026-12-22 (decision D30: the costs of 2026-12-12 to the cent, and a verdict
+// rule: where the rules give fresh and the fresh side compacts too, the verdict
+// is pieces that each end at or below K. It has its own date because records of
+// 2026-12-12 state "fresh" in that case); 2026-12-24, in force (findings F19 and
+// F20 of Stage U1: a piece keeps room below K for one more turn or its handoff,
+// and cost_coord has the coordinator's cache misses, Mo for each piece).
 // Before 2026-12-12 the context grows as C_start + T * G without a limit and
 // only the continue side and a coordinator pay one penalty when they pass K.
 
@@ -35,8 +37,9 @@ export const FORMULA_COORD = "2026-11-10";
 export const FORMULA_TTL = "2026-11-11";
 export const FORMULA_WINDOW = "2026-12-12";
 export const FORMULA_PIECES = "2026-12-22";
-export const FORMULA_IN_FORCE = FORMULA_PIECES;
-export const FORMULAS = Object.freeze([FORMULA_OLD, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES]);
+export const FORMULA_ROOM = "2026-12-24";
+export const FORMULA_IN_FORCE = FORMULA_ROOM;
+export const FORMULAS = Object.freeze([FORMULA_OLD, FORMULA_GROWTH, FORMULA_COORD, FORMULA_TTL, FORMULA_WINDOW, FORMULA_PIECES, FORMULA_ROOM]);
 // The sides a computed draft can give (step 2, the verdict rule), for the gate and the scorer.
 export const DRAFT_SIDES = Object.freeze(["continue", "fresh", "pieces"]);
 // SKILL.md step 1.2, S: the tokens a compaction keeps above the baseline B (its
@@ -52,6 +55,11 @@ export const formulaHas = (f, since) => FORMULAS.includes(f) && FORMULAS.indexOf
 // 6,446 written and 2,825 output per call) supports both. Fo and Oo override.
 export const COORD_F_DEFAULT = 3000;
 export const COORD_O_DEFAULT = 3000;
+// SKILL.md step 1.2, Mo: the coordinator's cache misses for each piece when the record
+// states none. Under 5m the note of a piece comes after its entry has expired (13 of 16
+// sub-agents of 10 or more calls ran longer than 5 minutes); under 1h no miss in 83 waits
+// of 5 to 60 minutes (docs/dispatch/calibration.md, Stage T2). Mo overrides.
+export const COORD_MISSES_DEFAULT = Object.freeze({ "5m": 1, "1h": 0 });
 // SKILL.md step 2 verdict rule; retuned only on evaluation data (Stage F2).
 export const BAND_PERCENT = 10;
 // SKILL.md guardrail 1: no handoff at the same class for work under this many turns.
@@ -66,9 +74,9 @@ export const TTLS = Object.freeze(["5m", "1h"]);
 export const TTL_DEFAULT = "5m";
 const WRITE_KEY = Object.freeze({ "5m": "cache_write", "1h": "cache_write_1h" });
 
-/** Integer inputs every formula needs, in record order. M, L and To default to 0, ttl to 5m, S to KEEP_DEFAULT. */
+/** Integer inputs every formula needs, in record order. M, L and To default to 0, ttl to 5m, S to KEEP_DEFAULT, Mo to COORD_MISSES_DEFAULT. */
 export const REQUIRED_SYMBOLS = Object.freeze(["W", "K", "C0", "T", "F", "O", "B", "R", "H"]);
-export const OPTIONAL_SYMBOLS = Object.freeze(["M", "L", "Ta", "Ra", "To", "Fo", "Oo", "S"]);
+export const OPTIONAL_SYMBOLS = Object.freeze(["M", "L", "Ta", "Ra", "To", "Fo", "Oo", "S", "Mo"]);
 
 /**
  * Validates stated inputs. Returns a list of messages, each naming the input,
@@ -84,6 +92,8 @@ export function validateInputs(inp) {
   if (typeof inp.compacted !== "boolean") errors.push(`compacted must be yes or no, found ${JSON.stringify(inp.compacted)}`);
   if (inp.ttl !== undefined && !TTLS.includes(inp.ttl)) errors.push(`ttl must be ${TTLS.join(" or ")} (the cache lifetime the harness writes) or left out for ${TTL_DEFAULT}, found ${JSON.stringify(inp.ttl)}`);
   if (!FORMULAS.includes(inp.formula)) errors.push(`formula must be one of ${FORMULAS.join(", ")}, found ${JSON.stringify(inp.formula)}`);
+  // Every coordinator miss is on one of the coordinator's turns; a larger Mo is a figure for the whole plan.
+  if (errors.length === 0 && formulaHas(inp.formula, FORMULA_ROOM) && inp.To > 0 && inp.Mo > inp.To) errors.push(`Mo must be at or below To: it counts, for each piece, the coordinating turns that find the cache expired, found Mo ${inp.Mo} and To ${inp.To}`);
   // Formula 2026-12-12 bounds the context by the window: K and C0 inside W, and after a
   // compaction one turn of growth must still fit in W on a side that compacts.
   if (errors.length === 0 && formulaHas(inp.formula, FORMULA_WINDOW)) {
@@ -239,6 +249,29 @@ export function freshSession(model, { B, R, T, G, O, M = 0, L = 0, ttl = TTL_DEF
   return { first, ...turns, penaltyCompaction, loss, cAvg, total: first + turns.reads + turns.writes + turns.output + turns.misses + penaltyCompaction + loss };
 }
 
+/**
+ * The room a piece keeps below K (formula 2026-12-24, step 2, rule 4): one more turn of
+ * growth G, or the handoff H where that is larger, because T does not count the handoff's
+ * turn. 0 before that formula, where a piece could end at K exactly.
+ */
+export function pieceRoom(inp, G) {
+  return formulaHas(inp.formula, FORMULA_ROOM) ? Math.max(G, inp.H) : 0;
+}
+
+/**
+ * The tokens left below K at the end of one session that does not compact, and whether that is
+ * less than pieceRoom (`short`: one turn more than planned, or its handoff, would compact it).
+ */
+function roomLeft(inp, { B, R, T, G }) {
+  const room = pieceRoom(inp, G), left = inp.K - (B + R + T * G);
+  return { room, left, short: left >= 0 && left < room };
+}
+
+/** The coordinator's cache misses for each piece: Mo, else the default for the lifetime; 0 before formula 2026-12-24. */
+export function coordMisses(inp) {
+  return formulaHas(inp.formula, FORMULA_ROOM) ? (inp.Mo ?? COORD_MISSES_DEFAULT[effectiveTtl(inp)]) : 0;
+}
+
 /** Growth per turn and the miss count under a formula. */
 function formulaTerms(inp) {
   const isNew = formulaHas(inp.formula, FORMULA_GROWTH);
@@ -250,10 +283,12 @@ function formulaTerms(inp) {
  * session that coordinates a plan after its briefs are written (start, note,
  * verify, merge, record). `continues` true: this session stays, so its turns
  * run from C0 + H on its own model (the continue side's arithmetic); false: a
- * fresh session of `model` that first reads B + H. Growth Fo + Oo, output Oo,
- * no misses; the continue side's compaction penalty when the coordinator would
- * cross K (before formula 2026-12-12 once, from it once for each compaction,
- * restarting at B + S + R). No turns, no session: 0.
+ * fresh session of `model` that first reads B + H. Growth Fo + Oo, output Oo;
+ * from formula 2026-12-24, coordMisses(inp) misses for each piece at the average
+ * context (it waits for a piece longer than its cache entry lives), none before;
+ * the continue side's compaction penalty when the coordinator would cross K
+ * (before formula 2026-12-12 once, from it once for each compaction, restarting
+ * at B + S + R). No turns, no session: 0.
  */
 export function coordCost(inp, model, pieces, continues) {
   if (!(Number.isInteger(pieces) && pieces >= 1)) throw new Error(`coordCost: pieces must be a whole number, 1 or more, found ${JSON.stringify(pieces)}`);
@@ -269,11 +304,11 @@ export function coordCost(inp, model, pieces, continues) {
   // record does not size a coordinator's working set apart, and the term is
   // small (0.975 of 62.24 USD in the one case worked, Tsunami at To 40).
   const window = windowOf(inp, inp.R);
-  const s = sessionTurns(model, { cStart, T: turns, G, O: Oo, M: 0, ttl, window });
+  const s = sessionTurns(model, { cStart, T: turns, G, O: Oo, M: coordMisses(inp) * pieces, ttl, window });
   const crosses = cStart + turns * G > inp.K;
   const cb = ratesAt(model, 0, ttl);
   const penaltyCompaction = window ? s.penalty : crosses ? inp.R * cb.cw + inp.H * cb.out : 0;
-  return { ...base, crosses, first, ...s, penaltyCompaction, total: first + s.reads + s.writes + s.output + penaltyCompaction };
+  return { ...base, crosses, first, ...s, penaltyCompaction, total: first + s.reads + s.writes + s.output + s.misses + penaltyCompaction };
 }
 
 /**
@@ -284,10 +319,13 @@ export function coordCost(inp, model, pieces, continues) {
  * as 0 before formula 2026-11-10, so the older formulas reproduce their records.
  */
 export function planCoord(inp, current, coordinator, pieces) {
-  const c = coordinator ?? current;
   const x = formulaHas(inp.formula, FORMULA_COORD) ? inp : { ...inp, To: 0 };
-  const continues = !coordinator || (!formulaHas(inp.formula, FORMULA_TTL) && c.id === current.id);
-  return coordCost(x, c, pieces, continues);
+  return coordCost(x, coordinator ?? current, pieces, coordContinues(inp, current, coordinator));
+}
+
+/** Whether the coordinator is this session (planCoord's rule); it needs no price. */
+export function coordContinues(inp, current, coordinator) {
+  return !coordinator || (!formulaHas(inp.formula, FORMULA_TTL) && coordinator.id === current.id);
 }
 
 /**
@@ -310,6 +348,7 @@ export function growth(inp) {
     ...base, S: inp.S ?? KEEP_DEFAULT, cRe: window.cRe, cCont: cont.average, cFresh: fresh.average,
     cEndFresh, crossesFresh: cEndFresh > inp.K, nCont: cont.compactions, nFresh: fresh.compactions,
     peakCont: cont.peak, peakFresh: fresh.peak, thrashes: cont.thrashes || fresh.thrashes,
+    freshRoom: roomLeft(inp, { B: inp.B, R: inp.R, T: inp.T, G }),
   };
 }
 
@@ -345,7 +384,8 @@ export function freshSide(inp, current, target, coordinator) {
 /**
  * The stage as pieces that each end at or below K (step 2, rule 4), or null where
  * the formula has no such rule or the fresh side never compacts. At the stage's R
- * a piece holds `turnsMax` = floor((K - B - R) / G) turns, so the stage needs
+ * a piece holds `turnsMax` = floor((K - B - R - E) / G) turns, where E is pieceRoom (0 before
+ * formula 2026-12-24, so a piece could end at K with no room, finding F19). The stage needs
  * `count` = ceil(T / turnsMax) of them, as equal as whole turns allow. Each is a
  * fresh session on the target: its own first read and one handoff H (the first
  * written by this session, each later one by the piece before it), its share of M,
@@ -357,10 +397,11 @@ export function piecesPlan(inp, current, target, coordinator) {
   if (!formulaHas(inp.formula, FORMULA_PIECES)) return null;
   const g = growth(inp);
   if (g.nFresh === 0) return null;
-  const maxR = inp.K - inp.B - g.G;
-  const room = inp.K - inp.B - inp.R;
+  const reserve = pieceRoom(inp, g.G);
+  const maxR = inp.K - inp.B - g.G - reserve;
+  const room = inp.K - inp.B - inp.R - reserve;
   const turnsMax = room >= g.G && g.G > 0 ? Math.floor(room / g.G) : 0;
-  const base = { turnsMax, maxR, possible: maxR >= 0 };
+  const base = { turnsMax, maxR, reserve, possible: maxR >= 0 };
   if (turnsMax === 0) return { ...base, count: null, turns: [], total: null };
   const count = Math.ceil(inp.T / turnsMax);
   const longer = inp.T % count;
@@ -427,7 +468,8 @@ export function splitCost(inp, current, runner, acceptor, coordinator) {
 export function pieceCost(inp, model, piece) {
   const { G, ttl } = formulaTerms({ ...inp, F: piece.F, O: piece.O });
   const B = piece.B ?? inp.B;
-  return freshSession(model, { B, R: piece.R, T: piece.T, G, O: piece.O, M: piece.M ?? 0, ttl, window: windowOf(inp, piece.R, B) });
+  const fs = freshSession(model, { B, R: piece.R, T: piece.T, G, O: piece.O, M: piece.M ?? 0, ttl, window: windowOf(inp, piece.R, B) });
+  return { ...fs, freshRoom: roomLeft(inp, { B, R: piece.R, T: piece.T, G }) };
 }
 
 /** Rules 1 to 3 of step 2: the class, the band, then the quality terms. */

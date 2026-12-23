@@ -7,6 +7,7 @@
     "crosses K",
     "guardrail 2",
     "defaults B",
+    "the room of a piece (finding F19, formula 2026-12-24)",
     "seed: examples/2026-10-27-fork-graft-stage-26.md"
   ],
   "brief": [
@@ -25,7 +26,7 @@
   ],
   "table": "pricing/2026-10-29.json",
   "today": "2026-10-30",
-  "formula": "2026-12-22",
+  "formula": "2026-12-24",
   "current": "claude-fable-5-1",
   "target": "claude-fable-5-1",
   "W": 200000,
@@ -64,9 +65,9 @@
         "fresh": 2
       },
       "pieces": {
-        "count": 2,
-        "turns": "30",
-        "cost": "11.34"
+        "count": 3,
+        "turns": "20",
+        "cost": "11.81"
       },
       "cost_coord": {
         "fresh": "0.00",
@@ -89,6 +90,46 @@
     },
     "guardrails": [
       2
+    ],
+    "alternatives": [
+      {
+        "why": "the same inputs under formula 2026-12-22, where a piece kept no room: 2 pieces of 30 turns that each ended at 190,000, exactly K (finding F19 of docs/acceptance-2026-12-22-stage-u1.md)",
+        "flags": {
+          "formula": "2026-12-22"
+        },
+        "calculator": {
+          "exit": 0,
+          "draft": {
+            "side": "pieces",
+            "by": "quality"
+          },
+          "percent": "5.6",
+          "cost_continue": "11.66",
+          "cost_fresh": "12.32",
+          "cost_split": "4.35",
+          "t_star": "72.2",
+          "crosses": true,
+          "compactions": {
+            "continue": 2,
+            "fresh": 2
+          },
+          "pieces": {
+            "count": 2,
+            "turns": "30",
+            "cost": "11.34"
+          },
+          "cost_coord": {
+            "fresh": "0.00",
+            "split": "0.00",
+            "step_b": "0.00"
+          },
+          "cost_coord_sonnet": {
+            "fresh": "0.00",
+            "split": "0.00",
+            "step_b": "0.00"
+          }
+        }
+      }
     ]
   },
   "notes": [
@@ -97,6 +138,7 @@
     "The split is computed (target fable) but is not an option: an assessment is design work.",
     "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
     "Stage N2f (2026-12-12): repinned from formula 2026-10-29 to 2026-12-12, the formula in force, because a calculator-arm subject computes under the formula in force and its figures move here. Under 2026-10-29: draft fresh by quality, 3.1 percent; continue 11.90, fresh 11.54, split 4.39. Under 2026-12-12: draft fresh by quality, 5.6 percent; continue 11.66, fresh 12.32, split 4.35; compactions 2 and 2. The cause: the context no longer grows past K; each side compacts, goes back to B + S + R and pays the compaction penalty once for each compaction, the fresh side too (design change C10).",
-    "Stage T1a (2026-12-22, decision D30): repinned to formula 2026-12-22. No cost moves. The fresh side compacts twice, so fresh becomes pieces, in the draft (by quality) and under guardrail 2: at this R a piece holds floor((190,000 - 55,000) / 4,500) = 30 turns, so 60 turns are 2 pieces, 11.34 USD against 12.32 for one fresh session. Each ends at 190,000, which is K and not above it. The brief gained one line that says the stage can be divided, so that rule 5 does not apply."
+    "Stage T1a (2026-12-22, decision D30): repinned to formula 2026-12-22. No cost moves. The fresh side compacts twice, so fresh becomes pieces, in the draft (by quality) and under guardrail 2: at this R a piece holds floor((190,000 - 55,000) / 4,500) = 30 turns, so 60 turns are 2 pieces, 11.34 USD against 12.32 for one fresh session. Each ends at 190,000, which is K and not above it. The brief gained one line that says the stage can be divided, so that rule 5 does not apply.",
+    "Stage T2 (2026-12-24, finding F19): repinned to formula 2026-12-24. No verdict moves. A piece keeps room for one more turn, E = 4,500 (G is above H), so it holds floor((190,000 - 55,000 - 4,500) / 4,500) = 29 turns and not 30: 60 turns are 3 pieces of 20 that each end at 145,000, 11.81 USD against 11.34 for the 2 pieces that ended exactly at K. The alternative block keeps those figures."
   ]
 }

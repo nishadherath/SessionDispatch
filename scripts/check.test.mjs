@@ -473,3 +473,22 @@ test("the N2f example under formula 2026-12-22 must say pieces, and a wrong cost
     assert.match(r.stdout, /Step A: cost_pieces is 1\.00 USD, the inputs give 31\.\d+ under formula 2026-12-22/);
   });
 });
+
+// Stage T2 (findings F19 and F20): the example of formula 2026-12-24 needs its Mo row, and its pieces and misses are recomputed.
+test("the T1-again example without its Mo row, with two pieces' cost, or with no miss in the coordination row exits 1", () => {
+  const ex = "2026-12-24-sessiondispatch-stage-t1-again.md";
+  withTree("gate-mo-row", (tree) => {
+    mutateExample(tree, ex, "| Coordinator misses per piece Mo | 1 |", "| Coordinator misses per piece | 1 |");
+    const r = runGate(tree);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /"Coordinator misses per piece Mo" must be stated under formula 2026-12-24/);
+  });
+  withTree("gate-mo", (tree) => {
+    mutateExample(tree, ex, "  = 37.51 USD", "  = 22.03 USD");
+    mutateExample(tree, ex, "To 8 x 3 pieces: 20.96 USD", "To 8 x 3 pieces: 8.03 USD");
+    const r = runGate(tree);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /Step A: cost_pieces is 22\.03 USD, the inputs give 37\.51\d* under formula 2026-12-24/);
+    assert.match(r.stdout, /Step B: the coordination row is 8\.03 USD, To 8 x 3 pieces gives 20\.9\d+/);
+  });
+});

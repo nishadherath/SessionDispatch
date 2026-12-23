@@ -7,7 +7,12 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-22, seventy-first update, by the dispatcher of Stage U1 (claude-opus-5-6, high).
+Last updated: 2026-12-24, seventy-second update, by the session of Stage T2 (claude-opus-5-6, high).
+Done since the last update: Stage T2, the formula stage. Formula 2026-12-24 corrects F19 and F20. A piece keeps room below K for one more turn or for its handoff. The new input Mo gives a price to the dispatcher's cache misses. The six older formulas stay available with `--formula`. New: one worked example and scenario 36. Two final verdicts moved: scenario 22 (split to fresh) and scenario 23 (fresh to continue).
+Also corrected: the stack trace for a table with no 1-hour price (a part of row 2).
+Gate exit 0 (206 files read, 0 findings). Full tests: 432 of 432. Cost: 6.700 USD at list price; the estimate was 8 to 12.
+Open: no model run has measured the changed text and the six changed scenarios (decision D36). The four installed copies do not have formula 2026-12-24. No tag was made, on the operator's instruction.
+The seventy-first update, of 2026-12-22, by the dispatcher of Stage U1 (claude-opus-5-6, high), follows.
 Done since the last update: Stage U1 (the operator's three standing orders in each run of `/session-dispatch`: the block in `SKILL.md`, the run guide, the plan checker, the Claude Code hook) and Stage T1 (decision D30: formula 2026-12-22, the verdict `pieces`). The acceptance refused the stage first (22 findings, two high); a second look found 8 more; all are corrected but F19 and F20, which need a formula stage (`docs/acceptance-2026-12-22-stage-u1.md`). Evaluation: 17 of 17 verdicts on Sonnet 5.6 at `medium`, and 4 of 4 again after decision D35 (`eval/results-2026-12-22.md`).
 Cost at list price: about 83 USD (sub-agents 38, this session about 15, evaluation 29, live tests of the hook about 1.5); the rough estimate was 55.
 Full tests on the merged tree: 423 of 423. Merged to `main` at `0c4943f`, pushed and installed. The operator chose the version `v1.4.0` on 2026-12-22 (a minor version, because the release adds functions). Open: the typed command is not tested in the desktop app.
@@ -136,6 +141,7 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | The removal of unreachable Git objects (D24) | 2026-12-12 | 1,282 unreachable objects removed from the local store; `git fsck` clean. |
 | Stage T1: the verdict `pieces` (D30) | 2026-12-22 | Formula 2026-12-22, `cost_pieces`, `examples/2026-12-22-sessiondispatch-stage-t1.md`, the text items R7, P1-2 and A3. 12.75 USD measured, 15.74 projected for the two pieces. |
 | Stage U1: the standing orders | 2026-12-22 | `SKILL.md`, `templates/dispatch-run.md`, `scripts/plan-check.mjs`, `scripts/dispatch-hook.mjs`, scenarios 32 to 35, the price table of 2026-12-22. Handoff: `docs/handoffs/2026-12-22-stage-u1-standing-orders.md`. |
+| Stage T2: the room of a piece and the dispatcher's misses (F19, F20) | 2026-12-24 | Formula 2026-12-24, input Mo, `examples/2026-12-24-sessiondispatch-stage-t1-again.md`, scenario 36. 432 of 432 tests. 6.700 USD measured, 8 to 12 estimated. Handoff: `docs/handoffs/2026-12-24-stage-t2-room-and-misses.md`. |
 
 ## In progress
 
@@ -160,14 +166,14 @@ From `docs/design-2026-12-12-capability.md` section 10 and from the reports of t
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | Formula stage: a piece of exactly `a` turns has no room below K (F19); the dispatcher's cache misses while it waits are not priced (F20) | opus, high | 8 to 12 USD (estimate) | none |
-| 2 | Price stage: the calculator applies the table rules on load (P4-1, P1-6, and the `max_age_days` defect), two pulls at one time (P4-2), `check-pricing.mjs --age` validates (P4-3), exit 3 for a table with no 1-hour price | sonnet, high | 2 to 4 USD (estimate) | none |
+| 1 | Done: Stage T2, 2026-12-24 (F19, F20). The numbers of the other rows stay | | | |
+| 2 | Price stage: the calculator applies the table rules on load (P4-1, P1-6, and the `max_age_days` defect), two pulls at one time (P4-2), `check-pricing.mjs --age` validates (P4-3). The exit 3 for a table with no 1-hour price is done (Stage T2) | sonnet, high | 2 to 4 USD (estimate) | none |
 | 3 | Runner stage: `cost_split` is recomputed for the stage where the skill prices one piece (scenarios 01 and 12, 2026-12-22); the retry of a harness-limited run (P2-2), a second `prepare` (P2-3), the withheld-name list (P2-4), the tests of the runner (P2-5), the long-context price in `usd_priced` (P2-6), a run with no record in n (P3-2), the scorer takes S from the record, an Antigravity adapter | sonnet, high | 4 to 8 USD (estimate) | none; the adapter needs an Antigravity login |
-| 4 | Gate and scenarios: a gate check of the Model and effort section of each adapter (P1-1); scenarios 02 and 09 get a table with effort data (R6); the two model notes follow the ledger (P1-3, P1-4) | sonnet, medium | 2 to 3 USD (estimate) | row 1 for the notes |
-| 5 | The cells that did not run: Haiku at `low`; the Codex Sonnet-class cell again after rows 1 and 4; the Antigravity cells | fable, high, as coordinator | 5 to 20 USD of runs (estimate) | rows 1, 3 and 4; the operator's yes for the runs |
+| 4 | Gate and scenarios: a gate check of the Model and effort section of each adapter (P1-1); scenarios 02 and 09 get a table with effort data (R6); the two model notes follow the ledger (P1-3, P1-4) | sonnet, medium | 2 to 3 USD (estimate) | none |
+| 5 | The cells that did not run: Haiku at `low`; the Codex Sonnet-class cell again after row 4; the Antigravity cells | fable, high, as coordinator | 5 to 20 USD of runs (estimate) | rows 3 and 4; the operator's yes for the runs |
 | 6 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
-| 7 | Stages Q1 to Q5 of `docs/optimisation-2026-12-19.md`: prune the baseline, the allowlist, four event scripts, the size of this file, four sub-agent files | sonnet, medium | 5.57 USD (projection); 20 to 45 min each | D31; Q4 waits for row 1 |
-| 8 | Stages Q6 to Q10 of the same file: the trigger measurement, the audit against the latest models, its proof, the security scan, the plugin design | sonnet and opus, high | 10.06 USD (projection) without runs; Q6 runs 6 to 24 USD and Q8 cells 14 to 40 USD (estimate) | D32; row 1; the operator's yes |
+| 7 | Stages Q1 to Q5 of `docs/optimisation-2026-12-19.md`: prune the baseline, the allowlist, four event scripts, the size of this file, four sub-agent files | sonnet, medium | 5.57 USD (projection); 20 to 45 min each | D31 |
+| 8 | Stages Q6 to Q10 of the same file: the trigger measurement, the audit against the latest models, its proof, the security scan, the plugin design | sonnet and opus, high | 10.06 USD (projection) without runs; Q6 runs 6 to 24 USD and Q8 cells 14 to 40 USD (estimate) | D32; the operator's yes |
 
 The history of the earlier chains is in `docs/status-archive.md`.
 
@@ -177,6 +183,11 @@ The history of the earlier chains is in `docs/status-archive.md`.
 Each is set out in the five-part shape in section 7 of the newest
 assessment; D8 and D9 are repeated below.
 
+- D36 The proof of formula 2026-12-24 by model runs (T2, 2026-12-24). It waits for the operator. The decision: does a Sonnet-class model apply the changed text correctly, and when do the four installed copies get it?
+  - Options. A: run scenarios 01, 22, 23, 26, 30 and 36 one time each on Sonnet 5.6 at `medium`, then install if 6 of 6 pass. B: install now, with no runs. C: no runs and no install; the change goes with the next evaluation (row 5).
+  - For and against. A finds a misread rule before it is in use; it costs about 8 USD (estimate: 6 runs at 1.36 to 1.39 USD, the mean of the 21 runs of 2026-12-22). B has no cost; a misread of Mo or of the room is then found only in real work. C has no cost; the copies keep F19 and F20.
+  - Blast radius: the installed skill in Claude Code, Codex, Z-Code and OpenCode on this computer. The installer can write the older version again from Git.
+  - Recommendation: A. Two final verdicts moved, so the text that moved them needs a proof. One run for each scenario shows a clear misread; it does not give a pass rate.
 - D31 Where the connector and plugin pruning is stored (A: `.claude/settings.local.json`, recommended; B: the shared file; C: none), D32 the spend for the trigger measurement (A: 2 iterations, cap 25 USD, recommended; B: none; C: 60 USD), D33 the always-loaded kit (A: keep, trim only this file, recommended; B: lazy load; C: B with a test). Set out in the five-part shape in `docs/optimisation-2026-12-19.md` section 7. All three wait for the operator.
 - D1 Autonomy: yes, recorded 2026-10-29 in `docs/operator-preferences.json`. Finishing sessions start the next stage themselves where the class allows; a higher class is started by the Fable coordinating session or by the operator.
 - D2 ASD-STE100 (key `ste100`): no, recorded 2026-10-30 (option A). Variant C is D8 below.

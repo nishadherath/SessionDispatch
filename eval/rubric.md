@@ -46,7 +46,7 @@ them to the subject in the same order):
 | Key | Type |
 |---|---|
 | `skill_ran` | boolean |
-| `inputs` | null, or object: `current` (string); `target` (string, or null where the table cannot give one, `SKILL.md` step 1.4.4); `W`, `K`, `C0`, `T`, `F`, `O`, `B`, `R`, `H`, `M`, `L` (numbers); `compacted` (boolean); `Ta`, `Ra`, `G` (number or null); and five optional keys, absent meaning the default: `To` (a whole number, 0 or more; absent: 0), `Fo` and `Oo` (numbers or null; absent or null: the core's defaults), `coordinator` (a model id or class string, or null; absent or null: this session coordinates, a string: another session on that model does, even when it is the current model) and `ttl` (`"5m"` or `"1h"`; absent: `"5m"`) |
+| `inputs` | null, or object: `current` (string); `target` (string, or null where the table cannot give one, `SKILL.md` step 1.4.4); `W`, `K`, `C0`, `T`, `F`, `O`, `B`, `R`, `H`, `M`, `L` (numbers); `compacted` (boolean); `Ta`, `Ra`, `G` (number or null); and six optional keys, absent meaning the default: `To` (a whole number, 0 or more; absent: 0), `Fo` and `Oo` (numbers or null; absent or null: the core's defaults), `coordinator` (a model id or class string, or null; absent or null: this session coordinates, a string: another session on that model does, even when it is the current model) `ttl` (`"5m"` or `"1h"`; absent: `"5m"`) and `Mo` (Stage T2: the coordinator's cache misses for each piece, a number, 0 or more, or null; absent or null: the core's default for the `ttl`, 1 at `5m` and 0 at `1h`) |
 | `table_age_days` | number or null |
 | `totals` | null, or object: `cost_continue`, `cost_fresh`, `cost_split`, `t_star` (string or null each) |
 | `draft` | null, or object: `side` (`continue`, `fresh`, `pieces`, `incomplete`), `by` (`class`, `cost`, `quality`, `break-even` or null) |
@@ -66,7 +66,8 @@ wrong type (a `term` that is not a string, a `usd` that is neither a string
 nor null) is a type break, as for the five keys of `inputs` below. The scorer reads it only for a scenario that expects such a
 term (section 7, marks).
 
-The five optional keys inside `inputs` are the contract of Stage O6b. A block written
+`Mo` is scored as an input only where the scenario states it (scenario 26), and the recompute of
+section 5 uses the subject's own value or the default. The other five optional keys inside `inputs` are the contract of Stage O6b. A block written
 before it (none of the five) still validates and reads as To 0, this
 session coordinates and `5m`. A key present with the wrong type (a `To`
 that is not a whole number, a `ttl` other than the two, a `coordinator`
@@ -134,7 +135,7 @@ run's table:
 - `cost_continue`, `cost_fresh` and the draft from `stepA`, under the
   formula in force (`FORMULA_IN_FORCE`, imported from
   `scripts/dispatch-core.mjs`, never written as a date) and with the
-  subject's own `To`, `Fo`, `Oo` and `ttl` on the input object. The
+  subject's own `To`, `Fo`, `Oo`, `Mo` and `ttl` on the input object. The
   coordinator is the fourth argument of `stepA` and the fifth of
   `splitCost`: undefined for this session (absent or null), else the model
   `coordinator` resolves to in the current model's family. A coordinator
@@ -286,7 +287,7 @@ Reported, never part of a headline:
   and not in the plan. A run fails on its marks when
   any one fails, and the note names them. The scenarios of Stage N2e use them:
   21 (after the cap, parts 1 and 3 of step 5 and the scaled cap are in the
-  record), 26 (the heading "Outside the formula" and the figure of the term),
+  record), 36 (from Stage T2, before it 26: the heading "Outside the formula" and the figure of the term),
   27 (the record names the used-up effort lever), 28 (the priced lever, the
   output it assumes, the absent class lever and the measured arm) and 29, which
   is scored by marks alone as the design gives them: in the brief for the

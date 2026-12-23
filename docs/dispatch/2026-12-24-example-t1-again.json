@@ -1,0 +1,27 @@
+{
+  "_note": "Worked example examples/2026-12-24-sessiondispatch-stage-t1-again.md: the inputs of docs/dispatch/2026-12-22-example-t1.json with two changes, T 72 (60 times 36/30, the overrun that the first piece measured) and Mo 1 (the record projected 1 to 2 hours for each piece, longer than the 1-hour lifetime). Run: node scripts/dispatch.mjs --json docs/dispatch/2026-12-24-example-t1-again.json --table pricing/2026-12-13.json --today 2026-12-13. With --formula 2026-12-22 it gives 2 pieces of 36 turns, which is exactly a, and no miss.",
+  "formula": "2026-12-24",
+  "ttl": "1h",
+  "current": "claude-fable-5-2",
+  "target": "opus",
+  "W": 400000,
+  "K": 368000,
+  "C0": 290000,
+  "compacted": true,
+  "T": 72,
+  "F": 3000,
+  "O": 3000,
+  "B": 91037,
+  "R": 60000,
+  "H": 2500,
+  "S": 30000,
+  "M": 1,
+  "L": 0,
+  "To": 8,
+  "Mo": 1,
+  "pieces": [
+    { "name": "rule and calculator", "model": "claude-opus-5-5", "effort": "high", "T": 24, "F": 3000, "O": 3000, "R": 60000, "B": 91037 },
+    { "name": "scenarios and gate", "model": "claude-opus-5-5", "effort": "high", "T": 24, "F": 3000, "O": 3000, "R": 60000, "B": 91037 },
+    { "name": "example and text", "model": "claude-opus-5-5", "effort": "high", "T": 24, "F": 3000, "O": 3000, "R": 60000, "B": 91037 }
+  ]
+}

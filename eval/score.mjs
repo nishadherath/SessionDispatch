@@ -30,7 +30,7 @@ const BANNED = ["delve", "nuanced", "tapestry", "robust", "multifaceted", "lands
 const BANNED_RE = BANNED.map((w) => new RegExp(`(^|[^a-z])${w.replace(/'/g, "['’]")}([^a-z]|$)`, "i"));
 const OPEN_FENCE = "```json dispatch-result";
 const OUTCOMES = [...DRAFT_SIDES, "split", "not-run", "incomplete", "stop"];
-const INPUT_SYMBOLS = ["current", "target", "W", "K", "C0", "compacted", "T", "F", "O", "B", "R", "H", "M", "L", "Ta", "Ra"];
+const INPUT_SYMBOLS = ["current", "target", "W", "K", "C0", "compacted", "T", "F", "O", "B", "R", "H", "M", "L", "Ta", "Ra", "Mo"];
 // The contract's three stated facts, scored on every run that has inputs against
 // the scenario's value or the default below (rubric section 2). Fo and Oo are
 // the subject's own figures for the core and are not scored against a scenario.
@@ -108,6 +108,7 @@ export function validateBlock(b) {
     // The O6 contract: all five optional, absent meaning the default.
     if (i.To !== undefined && !(Number.isInteger(i.To) && i.To >= 0)) return bad("inputs.To", "a whole number, 0 or more, or left out");
     for (const k of ["Fo", "Oo"]) if (i[k] !== undefined && !isNumOrNull(i[k])) return bad(`inputs.${k}`, "a number, null or left out");
+    if (i.Mo !== undefined && !(i.Mo === null || (isNum(i.Mo) && i.Mo >= 0))) return bad("inputs.Mo", "a number, 0 or more, null or left out"); // Stage T2: the coordinator's misses per piece
     if (i.coordinator !== undefined && !isStrOrNull(i.coordinator)) return bad("inputs.coordinator", "a model id or class string, null or left out");
     if (i.ttl !== undefined && !TTL_VALUES.includes(i.ttl)) return bad("inputs.ttl", `one of ${TTL_VALUES.join(", ")} or left out`);
   }
@@ -190,7 +191,7 @@ function recompute(inputs, table, scenarioToday) {
   const inp = { W: inputs.W, K: inputs.K, C0: inputs.C0, T: inputs.T, F: inputs.F, O: inputs.O, B: inputs.B, R: inputs.R, H: inputs.H, M: inputs.M, L: inputs.L, compacted: inputs.compacted, formula: FORMULA_IN_FORCE, ttl };
   if (isNum(inputs.Ta)) inp.Ta = inputs.Ta;
   if (isNum(inputs.Ra)) inp.Ra = inputs.Ra;
-  for (const k of ["To", "Fo", "Oo"]) if (isNum(inputs[k])) inp[k] = inputs[k];
+  for (const k of ["To", "Fo", "Oo", "Mo"]) if (isNum(inputs[k])) inp[k] = inputs[k];
   if (isNum(inputs.G) && inputs.G !== inputs.F + inputs.O) inp.F = inputs.G - inputs.O; // growth G, all of O billed as output
   const errors = validateInputs(inp);
   if (errors.length) return { computable: false, reason: `inputs not computable (${errors[0]})` };

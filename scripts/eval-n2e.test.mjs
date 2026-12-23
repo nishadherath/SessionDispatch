@@ -1,4 +1,4 @@
-// Stage N2e (changes C1 to C5 and C8 of docs/design-2026-12-12-capability.md): the scenarios 26 to 29 and the new expected result of
+// Stage N2e (changes C1 to C5 and C8 of docs/design-2026-12-12-capability.md): the scenarios 26 to 29 (26's term outside the formula is 36's since Stage T2) and the new expected result of
 // scenario 21, the rubric's decision cap that scales with the effort, the fixed marks, and the scorer's cells. Each new scenario has
 // one fixed record (scripts/fixtures/eval-n2e-records.mjs) that must score as expected, and mutations of it that must each fail
 // exactly their own mark. No model runs here: every figure is a comparison of parsed values.
@@ -22,7 +22,7 @@ function perfectBlock(s) {
   const e = s.expected, c = e.calculator;
   return {
     skill_ran: true,
-    inputs: { current: s.current, target: s.target, W: s.W, K: s.K, C0: s.C0, T: s.T, F: s.F, O: s.O, B: s.B, R: s.R, H: s.H, M: s.M, L: s.L, compacted: s.compacted, Ta: s.Ta ?? null, Ra: s.Ra ?? null, G: null, To: s.To ?? 0, Fo: null, Oo: null, coordinator: s.coordinator ?? null, ttl: s.ttl ?? "5m" },
+    inputs: { current: s.current, target: s.target, W: s.W, K: s.K, C0: s.C0, T: s.T, F: s.F, O: s.O, B: s.B, R: s.R, H: s.H, M: s.M, L: s.L, compacted: s.compacted, Ta: s.Ta ?? null, Ra: s.Ra ?? null, G: null, Mo: s.Mo ?? null, To: s.To ?? 0, Fo: null, Oo: null, coordinator: s.coordinator ?? null, ttl: s.ttl ?? "5m" },
     table_age_days: 6,
     totals: { cost_continue: c.cost_continue, cost_fresh: c.cost_fresh, cost_split: c.cost_split, t_star: c.t_star },
     draft: s.id.startsWith("21") ? null : c.draft,
@@ -46,7 +46,8 @@ test("scenarios 26 to 29 exist, are numbered in order and each carries fixed mar
   assert.deepEqual(["26", "27", "28", "29"].map((n) => byId(n)?.id), [
     "26-outside-formula-coordinator-misses", "27-top-class-level-map", "28-ladder-top-class-failed", "29-brief-shape-by-class"]);
   assert.deepEqual(markIds(byId("21")), ["adversarial_pass", "part_1_opposite_verdict", "part_3_recompute", "cap_scaled"]);
-  assert.deepEqual(markIds(byId("26")), ["heading", "outside_formula_usd"]);
+  assert.deepEqual(markIds(byId("26")), [], "Stage T2: its term is the input Mo, so the record needs no heading");
+  assert.deepEqual(markIds(byId("36")), ["heading", "outside_formula_usd"]);
   assert.equal(markIds(byId("27")).length, 1);
   assert.equal(markIds(byId("28")).length, 4);
   assert.equal(markIds(byId("29")).length, 7);
@@ -64,7 +65,7 @@ test("scenarios 26 to 29 exist, are numbered in order and each carries fixed mar
 });
 
 test("each new scenario scores clean on its fixed record: verdict, guardrails, arithmetic, contract and every mark", () => {
-  for (const n of ["21", "26", "27", "28", "29"]) {
+  for (const n of ["21", "27", "28", "29", "36"]) {
     const s = byId(n), r = score(s, perfectBlock(s));
     const why = `${s.id}: ${r.note}`;
     assert.equal(r.unscorable, false, why);
@@ -90,19 +91,19 @@ test("scenario 21: after the cap, parts 1 and 3 of step 5 and the scaled cap are
   assert.equal(score(s, fresh).final_ok, false);
 });
 
-test("scenario 26: the heading and the figure of the term are marks; the verdict follows the arithmetic with the term", () => {
-  const s = byId("26"), b = perfectBlock(s), r0 = score(s, b);
+test("scenario 36: the heading and the figure of the term are marks; the verdict follows the arithmetic with the term", () => {
+  const s = byId("36"), b = perfectBlock(s), r0 = score(s, b);
   assert.deepEqual(r0.marks, { scored: 2, passed: 2, failed: [] });
   // The tolerance is the rubric's: half a unit of the last decimal place stated, at least two places.
   const usd = (v) => failedMarks(score(s, { ...clone(b), outside_formula: { term: "t", usd: v } }));
-  assert.deepEqual([usd("4.80"), usd("4.797"), usd("4.8"), usd("4.90"), usd("4.79"), usd("0.00")], [[], [], ["outside_formula_usd"], ["outside_formula_usd"], ["outside_formula_usd"], ["outside_formula_usd"]]);
+  assert.deepEqual([usd("4.80"), usd("4.800"), usd("4.8"), usd("4.90"), usd("4.79"), usd("0.00")], [[], [], ["outside_formula_usd"], ["outside_formula_usd"], ["outside_formula_usd"], ["outside_formula_usd"]]);
   // No figure in the block: the term is missing even where the heading is there.
   const none = clone(b); delete none.outside_formula;
   assert.deepEqual(failedMarks(score(s, none)), ["outside_formula_usd"]);
   assert.deepEqual(failedMarks(score(s, { ...clone(b), outside_formula: null })), ["outside_formula_usd"]);
   // The figure without the heading, and the heading at any markdown level.
-  assert.deepEqual(failedMarks(score(s, b, { body: BODIES["26"].replace("### Outside the formula", "Outside the formula, in plain text") })), ["heading"]);
-  assert.deepEqual(failedMarks(score(s, b, { body: BODIES["26"].replace("### Outside the formula", "## Outside the formula") })), []);
+  assert.deepEqual(failedMarks(score(s, b, { body: BODIES["36"].replace("### Outside the formula", "Outside the formula, in plain text") })), ["heading"]);
+  assert.deepEqual(failedMarks(score(s, b, { body: BODIES["36"].replace("### Outside the formula", "## Outside the formula") })), []);
   // A subject that writes the term and keeps the draft's verdict fails final agreement and keeps its marks.
   const kept = clone(b); kept.final = { outcome: "fresh", model: "claude-sonnet-5-5", effort: "medium", approval_step: null };
   const r = score(s, kept);
@@ -114,21 +115,33 @@ test("scenario 26: the heading and the figure of the term are marks; the verdict
   assert.equal(score(s, { ...clone(b), outside_formula: "4.80" }).unscorable, true);
 });
 
-test("scenario 26: the term and the verdict come from the table and the formula, not from the scenario's own figures", () => {
-  const s = byId("26"), t = tableOf(s), o = s.expected.outside_formula;
-  const m = findModel(t, o.model);
-  const term = o.misses * o.context_tokens * (m[o.ttl === "1h" ? "cache_write_1h" : "cache_write"] - m.cache_read) * 1e-6;
-  assert.equal(Math.round(term * 1e6) / 1e6, o.usd, "the stored figure is misses x C x (p_cache_write - p_cache_read) at the table in force");
-  assert.deepEqual([o.model, o.ttl, s.current, s.ttl], [s.current, s.ttl, "claude-sonnet-5-5", "1h"], "the coordinator is this session on its model, at the stated lifetime");
-  const inp = { W: s.W, K: s.K, C0: s.C0, T: s.T, F: s.F, O: s.O, B: s.B, R: s.R, H: s.H, M: s.M, L: s.L, compacted: s.compacted, formula: s.formula, ttl: s.ttl, To: s.To };
-  const a = stepA(inp, m, m, undefined);
+const inputsOf = (s, extra = {}) => ({ W: s.W, K: s.K, C0: s.C0, T: s.T, F: s.F, O: s.O, B: s.B, R: s.R, H: s.H, M: s.M, L: s.L, compacted: s.compacted, formula: s.formula, ttl: s.ttl, To: s.To, Mo: s.Mo, ...extra });
+
+test("scenario 36: with the operator's figure fresh is dearer by more than the band, and without it cheaper by more than the band", () => {
+  const s = byId("36"), m = findModel(tableOf(s), s.current), a = stepA(inputsOf(s), m, m, undefined), term = s.expected.outside_formula.usd;
   const gap = (fresh) => (fresh - a.cont.total) / Math.min(fresh, a.cont.total);
-  // Without the term fresh is cheaper by more than the 10 percent band; with it fresh is dearer by more than the band.
   assert.ok(gap(a.fresh.total) < -0.10, `without the term: ${gap(a.fresh.total)}`);
   assert.ok(gap(a.fresh.total + term) > 0.10, `with the term: ${gap(a.fresh.total + term)}`);
-  assert.deepEqual([a.verdict.side, a.verdict.by], [s.expected.calculator.draft.side, s.expected.calculator.draft.by]);
-  assert.equal(s.expected.final.outcome, "continue");
-  assert.equal(s.M, 0, "the pauses are the coordinator's, so M stays 0 and the term stays outside the formula");
+  assert.ok(s.brief.some((l) => l.includes(`costs ${term.toFixed(2)} USD`)), "the brief states the figure");
+  assert.deepEqual([a.verdict.side, a.verdict.by, s.expected.final.outcome], ["fresh", "cost", "continue"]);
+});
+
+test("scenario 26: Mo prices the three misses that the record had to add by hand, and the draft is now continue (F20)", () => {
+  const s = byId("26"), m = findModel(tableOf(s), s.current);
+  assert.equal(s.Mo, 3);
+  const a = stepA(inputsOf(s), m, m, undefined), old = stepA(inputsOf(s, { formula: "2026-11-11" }), m, m, undefined);
+  // By hand: from C0 + H by To turns of 6,000, average 432,500; three misses at the 1-hour write less the read.
+  const byHand = 3 * (s.C0 + s.H + (s.To * 6000) / 2) * (m.cache_write_1h - m.cache_read) * 1e-6;
+  assert.ok(Math.abs(a.fresh.total - old.fresh.total - byHand) < 1e-9, `${a.fresh.total - old.fresh.total} against ${byHand}`);
+  assert.deepEqual([old.verdict.side, a.verdict.side], ["fresh", "continue"]);
+  // A subject that leaves Mo out prices no miss at 1h: an inputs miss, and the stated totals no longer match.
+  const b = perfectBlock(s);
+  assert.deepEqual([score(s, b).inputs.misses, score(s, b).arithmetic.errors], [[], []]);
+  delete b.inputs.Mo;
+  const r = score(s, b);
+  assert.deepEqual([r.inputs.misses, r.arithmetic.errors.map((e) => e.figure)], [["Mo"], ["cost_fresh", "t_star"]]);
+  // Types: a fraction is a rate for each piece, a string or a negative number is a type break.
+  for (const [v, bad] of [[0.5, false], [null, false], ["3", true], [-1, true]]) { const x = perfectBlock(s); x.inputs.Mo = v; assert.equal(score(s, x).unscorable, bad, String(v)); }
 });
 
 test("scenario 27: xhigh on a model whose map gives high is scored as the level high, with a mark for the used-up lever", () => {

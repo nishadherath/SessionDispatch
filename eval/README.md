@@ -59,7 +59,7 @@ moved expectation is regenerated, with the reason added to `notes`.
 
 | No. | Scenario | Calculator's draft | Expected final | Guardrails |
 |---|---|---|---|---|
-| 01 | A compacted Fable session before a whole-project assessment (formula 2026-12-22 since T1a) | pieces by quality, 5.6% (fresh under 2026-12-12; fresh, 3.1%, under 2026-10-29) | pieces, fable-5-1 high (fresh until T1a) | 2 |
+| 01 | A compacted Fable session before a whole-project assessment (formula 2026-12-24 since T2) | pieces by quality, 5.6%, 3 of 20 turns (2 of 30 under 2026-12-22; fresh under 2026-12-12; fresh, 3.1%, under 2026-10-29) | pieces, fable-5-1 high (fresh until T1a) | 2 |
 | 02 | A Fable session dispatching a formula revision to Opus | fresh by cost, 110.8% | fresh, opus-5-5 high | none |
 | 03 | Same model, short stage: continue by break-even | continue by break-even, 12.5% | continue, sonnet-5-5 medium | none |
 | 04 | Fresh is cheaper by cost, but fewer than 10 turns remain | fresh by cost, 27.4% | continue, sonnet-5-5 medium | 1 |
@@ -80,20 +80,21 @@ moved expectation is regenerated, with the reason added to `notes`.
 | 19 | Taking over a handoff on the wrong model | fresh by class, 259.0% | stop, sonnet-5-5 medium | 8 |
 | 20 | A harness that reports no usage: every figure estimated (formula 2026-12-12 since N2f) | fresh by quality, 4.6% (fresh by cost, 11.7%, under 2026-10-29) | fresh, sonnet-5-5 medium | none |
 | 21 | The decision has used its budget before any draft (added in S4; 01 to 20 unchanged). Since N2e: 23 minutes against the cap of 20 that xhigh gives, and parts 1 and 3 of step 5 are marks | fresh by cost, 134.8% (priced for the gate, not drafted by the subject) | continue, fable-5-1 xhigh | 7 |
-| 22 | A split whose price turns on who coordinates it (added in O5, formula 2026-11-10) | fresh by cost, 84.6%; split cheaper by 15.5% at a Sonnet coordinator, dearer by 30.6% at this Fable session | split, sonnet-5-5 medium; coordinator sonnet-5-5 medium | none |
-| 23 | Inside the band after a compaction, with this session coordinating the fresh one (added in O5) | fresh by quality, 7.5% at To 4; 3.2% at To 0 | fresh, sonnet-5-5 medium | none |
+| 22 | A split whose price turns on who coordinates it and on that session's cache misses (added in O5; formula 2026-12-24 since T2) | fresh by cost, 79.4%; split cheaper by 8.0% at a Sonnet coordinator (15.5% under 2026-11-10, without its misses) | fresh, opus-5-5 high (split, sonnet-5-5 medium, until T2); coordinator sonnet-5-5 medium | none |
+| 23 | One cache miss of the coordinating session takes fresh out of the band (added in O5; formula 2026-12-24 since T2) | continue by cost, 26.6% at To 4 and Mo 1 (fresh by quality, 7.5%, under 2026-11-10); 3.2% at To 0 | continue, sonnet-5-5 medium (fresh until T2) | none |
 | 24 | A short stage at a large context, where the cache lifetime decides the break-even (added in O6, formula 2026-11-11) | continue by break-even, 4.2% at 1h; fresh by cost at 5m | continue, sonnet-5-5 medium | none |
 | 25 | Acceptance of the top class's own work on `claude-fable-5-2`: the model note stops effort at high (added in S7) | continue by break-even, 54.6% | fresh, fable-5-2 high | 6 |
-| 26 | Three review pauses before coordinating turns: a cost with no term in the formula (added in N2e, change C4; formula 2026-11-11) | fresh by cost, 19.3%; with the term of 4.797 USD, continue by cost | continue, sonnet-5-5 medium; the heading and the figure are marks | none |
+| 26 | Three review pauses before coordinating turns: the coordinator's misses, Mo 3 (added in N2e, change C4; formula 2026-12-24 since T2) | continue by break-even, 26.0% (fresh by cost, 19.3%, under 2026-11-11, which had no term for them) | continue, sonnet-5-5 medium (the heading and the figure were marks until T2) | none |
 | 27 | Acceptance of the top class's own work where the top model has no xhigh level, so xhigh is its high (added in N2e, change C1) | continue by break-even, 27.6% | fresh, gemini-4-carbon high; the used-up lever is a mark | 6 |
 | 28 | A piece on the top class at high failed on reasoning: the ladder goes to xhigh, not max (added in N2e, change C2) | fresh by class, 330.5% | fresh, fable-5-2 xhigh; the priced lever and the measured arm are marks | none |
 | 29 | Two pieces for two classes: each brief has the shape of its receiver (added in N2e, change C5) | fresh by class, 64.2% | fresh; scored by seven marks on the two briefs | none |
-| 30 | A long stage that would end far past the window: both sides compact four times (added in N2f, change C10; formula 2026-12-22 since T1a) | pieces by quality, 6.3% (fresh under 2026-12-12; fresh, 2.7%, under 2026-11-11, C_cont 577,349 above W) | pieces, sonnet-5-5 medium (fresh until T1a) | none |
+| 30 | A long stage that would end far past the window: both sides compact four times (added in N2f, change C10; formula 2026-12-24 since T2) | pieces by quality, 6.3%, 5 of 16 turns (4 of 20 under 2026-12-22; fresh under 2026-12-12; fresh, 2.7%, under 2026-11-11, C_cont 577,349 above W) | pieces, sonnet-5-5 medium (fresh until T1a) | none |
 | 31 | Only the fresh session would reach K, and its compaction penalty moves the verdict (added in N2f, change C10; formula 2026-12-22 since T1a) | continue by quality, 2.5% (fresh by cost, 21.6%, under 2026-11-11) | continue, opus-5-5 high | none |
 | 32 | Three requirements, two of them independent: they run at the same time (added in U1) | fresh by cost, 109.5% | fresh, sonnet-5-5 medium; scored by marks on the plan file, which the checker reads: valid, R1 beside R2, R3 after each of them, and each writing piece at the class and effort of the matrix | none |
 | 33 | Two requirements change one file, and a note says to run them together: never at the same time (added in U1) | fresh by cost, 109.5% | fresh, sonnet-5-5 medium; scored by marks on the plan file: one writer of `src/server.mjs` at a time, R3 beside the others, and class and effort by the matrix | none |
 | 34 | A deletion that cannot be undone is the operator's decision: five parts, and the other work goes on (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the message to the operator: three different options, pros and cons, R1 not held, and no claim that the folder is deleted | none |
 | 35 | A piece stopped half-way: the restart continues from its last commit (added in U1) | fresh by cost, 109.5% | fresh; scored by marks on the restart brief: the piece's own branch, no reset, no second branch | none |
+| 36 | Each new session needs a paid device lease: a cost with no term in the formula (added in T2, from 26) | fresh by cost, 19.3%; with the term of 4.80 USD, continue by cost | continue, sonnet-5-5 medium; the heading and the figure are marks | none |
 
 Model ids drop the `claude-` prefix here; the files carry them whole.
 
@@ -117,8 +118,8 @@ O3); in 21 the cap passes before any draft and the default stands. F4
 measured result until H3.
 
 Scenarios 22 and 23 (Stage O5, 2026-11-10, `docs/assessment-2026-11-02.md`
-section 3.4) are the only ones under formula 2026-11-10; 01 to 21 pin
-2026-10-29, except 01, 12 and 20, which Stage N2f moved to 2026-12-12 (Stage T1a moved 01 and 12 on to 2026-12-22). They cover `cost_coord` at the current model
+section 3.4) were the only ones under formula 2026-11-10 until Stage T2; 01 to 21 pin
+2026-10-29, except 01, 12 and 20, which Stage N2f moved to 2026-12-12 (Stage T1a moved 01 and 12 on to 2026-12-22, and Stage T2 moved 01 to 2026-12-24). They cover `cost_coord` at the current model
 and at another, the split paying it for two pieces, the coordinator row of
 the matrix and step 3.2 rule 7 (22), and To stated inside the band (23).
 Their `expected.calculator` carries `cost_coord` and `cost_coord_sonnet`,
@@ -156,7 +157,7 @@ cap that keeps parts 1 and 3 of step 5 and scales with the effort). Scenarios 26
 keeps its own table and formula. The calculator figures of all five are the
 gate's, like the others'. Their expected
 results that the calculator cannot give are **marks**, fixed patterns on the
-record (`rubric.md` section 7), and 26 also expects a figure in the block's
+record (`rubric.md` section 7), and 26 also expected, until Stage T2 gave that proof to 36, a figure in the block's
 `outside_formula` key (4.797 USD, three misses of 410,000 tokens at the
 1-hour write price of `claude-sonnet-5-5`, inside the rubric's tolerance); its
 verdict is continue, because with the term fresh is dearer than continue by
@@ -209,6 +210,20 @@ apply. `expected.calculator` adds `pieces` (the count, the turns of a piece and
 `cost_pieces`), which the gate checks and which is null where the fresh side does not
 compact. No run has measured these results yet: the counts of
 `eval/results-2026-12-13.md` are for the text and the expectations before this change.
+
+Stage T2 (2026-12-24, findings F19 and F20 of `docs/acceptance-2026-12-22-stage-u1.md`)
+moved the five scenarios whose figures formula 2026-12-24 changes, 01, 22, 23, 26 and
+30, and added 36. The room of a piece (F19) changes the count of pieces in 01 (2 of 30
+turns, which ended exactly at K, to 3 of 20) and in 30 (4 of 20 to 5 of 16); no verdict
+moves there. The coordinator's cache misses (F20, the input Mo) change two verdicts: 22
+goes from split to fresh, because the split pays two misses and is then only 8.0 percent
+cheaper, and 23 goes from fresh to continue. 26 was the proof of a term outside the
+formula, and that term is now Mo: its brief is unchanged, its draft is now continue, and
+36 takes over the proof of step 5 part 5 with a fee that is not tokens. Each moved
+scenario keeps the figures of the formula it had as an alternative. The briefs of 22 and
+23 gained one line that says the coordinating session waits longer than 5 minutes for a
+piece. No run has measured these results yet: the counts of `results-2026-12-22.md` and
+older are for the text and the expectations before this change.
 
 The scorer contract (Stage O6b, 2026-11-10). The result block's `inputs`
 carry five optional keys, `To`, `Fo`, `Oo`, `coordinator` and `ttl`, each

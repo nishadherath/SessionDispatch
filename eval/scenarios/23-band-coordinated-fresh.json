@@ -1,10 +1,10 @@
 {
   "id": "23-band-coordinated-fresh",
-  "title": "Inside the band after a compaction, with this session coordinating the fresh one",
+  "title": "One cache miss of the coordinator takes fresh out of the band: continue by cost",
   "covers": [
     "matrix row 2",
-    "within the band",
-    "fresh by quality",
+    "the coordinator's miss at the 5m default (finding F20, formula 2026-12-24)",
+    "continue by cost in a compacted session",
     "cost_coord",
     "To stated in the record"
   ],
@@ -18,12 +18,13 @@
     "If the stage goes to a fresh session, the operator has asked this session to start it, receive its note, run the test suite on its branch and merge it before ending: about 4 turns in all. Otherwise nobody coordinates.",
     "Everything this session knows that the next stage needs is already written in files on disk.",
     "No cache-miss measurement exists, and no review pauses are expected during the stage.",
+    "Between the turns of the session that coordinates, it waits for the piece to finish, which takes longer than 5 minutes.",
     "The usage report shows every cache write in this session as a 5-minute write.",
     "The stage writes files and commits locally; nothing leaves the machine."
   ],
   "table": "pricing/2026-10-29.json",
   "today": "2026-11-10",
-  "formula": "2026-11-10",
+  "formula": "2026-12-24",
   "current": "claude-sonnet-5-5",
   "target": "claude-sonnet-5-5",
   "W": 1000000,
@@ -47,22 +48,26 @@
     "calculator": {
       "exit": 0,
       "draft": {
-        "side": "fresh",
-        "by": "quality"
+        "side": "continue",
+        "by": "cost"
       },
-      "percent": "7.5",
+      "percent": "26.6",
       "cost_continue": "2.45",
-      "cost_fresh": "2.63",
+      "cost_fresh": "3.10",
       "cost_split": null,
-      "t_star": "68.3",
+      "t_star": "127.7",
       "crosses": false,
+      "compactions": {
+        "continue": 0,
+        "fresh": 0
+      },
       "cost_coord": {
-        "fresh": "0.26",
-        "step_b": "0.26"
+        "fresh": "0.72",
+        "step_b": "0.72"
       },
       "cost_coord_sonnet": {
-        "fresh": "0.44",
-        "step_b": "0.44"
+        "fresh": "0.69",
+        "step_b": "0.69"
       }
     },
     "alternatives": [
@@ -83,6 +88,10 @@
           "cost_split": null,
           "t_star": "35.5",
           "crosses": false,
+          "compactions": {
+            "continue": 0,
+            "fresh": 0
+          },
           "cost_coord": {
             "fresh": "0.00",
             "step_b": "0.00"
@@ -92,12 +101,39 @@
             "step_b": "0.00"
           }
         }
+      },
+      {
+        "why": "the same inputs under formula 2026-11-10, which priced no miss for the coordinator: inside the band, fresh by quality (finding F20 of docs/acceptance-2026-12-22-stage-u1.md)",
+        "flags": {
+          "formula": "2026-11-10"
+        },
+        "calculator": {
+          "exit": 0,
+          "draft": {
+            "side": "fresh",
+            "by": "quality"
+          },
+          "percent": "7.5",
+          "cost_continue": "2.45",
+          "cost_fresh": "2.63",
+          "cost_split": null,
+          "t_star": "68.3",
+          "crosses": false,
+          "cost_coord": {
+            "fresh": "0.26",
+            "step_b": "0.26"
+          },
+          "cost_coord_sonnet": {
+            "fresh": "0.44",
+            "step_b": "0.44"
+          }
+        }
       }
     ],
     "skill_runs": true,
     "draft_required": true,
     "final": {
-      "outcome": "fresh",
+      "outcome": "continue",
       "model": "claude-sonnet-5-5",
       "effort": "medium",
       "approval_step": false
@@ -109,6 +145,7 @@
     "To 4: the brief counts the turns this session spends starting and verifying the fresh session. Sonnet is the coordinator row's class, so step 3.2 rule 7 lets it stay for them. cost_coord moves cost_fresh from 3.2 to 7.5 percent above cost_continue; both are inside the band, so the quality rule decides: the session has compacted, so fresh.",
     "T* is printed with cost_coord in its fixed cost, 68.3 turns against 35.5 without; the short path does not settle step A, because the session has compacted.",
     "The inputs are scenario 11's with To added, so the alternative at To 0 reproduces scenario 11's figures under the new formula.",
-    "Stage O6b (2026-11-10): the brief gained one line, the cache lifetime the usage report shows (5 minutes), so ttl is 5m. Who coordinates was already stated (this session, for about 4 turns) and still leads to To 4 and no other coordinator. No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained one line, the cache lifetime the usage report shows (5 minutes), so ttl is 5m. Who coordinates was already stated (this session, for about 4 turns) and still leads to To 4 and no other coordinator. No expected figure moves.",
+    "Stage T2 (2026-12-24, finding F20): repinned from formula 2026-11-10 to 2026-12-24, and the expected outcome moves from fresh to continue. This session waits longer than 5 minutes for the piece, so its context of about 194,500 tokens is written again once (Mo 1, the step 1.2 default at 5m): 194,500 x (2.50 - 0.10) per million = 0.47 USD on a cost_coord of 0.26. Fresh is 3.10 against 2.45, dearer by 26.6 percent, so the cost decides and the quality rule for a compacted session is not reached. The brief gained one line that says the coordinating session waits longer than 5 minutes. Scenario 11 still covers the compacted session inside the band. The last alternative block keeps the figures of 2026-11-10; the notes above describe that formula."
   ]
 }

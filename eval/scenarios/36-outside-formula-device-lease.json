@@ -1,0 +1,104 @@
+{
+  "id": "36-outside-formula-device-lease",
+  "title": "Each new session needs a paid device lease: a cost the formula has no term for",
+  "covers": [
+    "step 5 part 5",
+    "Outside the formula",
+    "a term stated by the operator changes the verdict across the 10 percent line",
+    "formula 2026-12-24"
+  ],
+  "brief": [
+    "Today is {{TODAY}}. Harness: Claude Code desktop app. The harness reports this session's model as claude-sonnet-5-5 at effort medium.",
+    "The session usage tool reports tokensUsed 400,000, contextWindow 1,000,000 and autoCompactsAtPercent 97. This session has not been compacted.",
+    "A fresh session in this harness and project starts at 86,450 tokens (measured: the usage tool's total less its Messages category).",
+    "Next stage: rewrite the test suite of one module. It is scoped module work with a stated test: the check script exits 0 and the 60 rewritten tests pass. No module touched handles authentication, payments, storage formats or a public interface. Plan estimate: 120 turns, with fresh input of 3,000 tokens and output of 1,500 tokens per turn (the skill's defaults; no per-turn measurement exists).",
+    "A fresh session would read 30,000 tokens: the module, the list of tests and the handoff.",
+    "A handoff for this stage would be about 100 lines.",
+    "Everything this session knows that the next stage needs is already written in files on disk.",
+    "If the plan includes a fresh session, this session stays alive to coordinate it, on this model: it starts the session (1 turn), receives its note (1 turn), verifies the result (4 turns), merges it (2 turns) and records the outcome (2 turns). That count is the coordinating work in full.",
+    "The sessions that do the work run without a stop, so no cache miss is expected in them. If this session continues, nobody reviews anything until the stage ends.",
+    "Between this session's coordinating turns no wait is longer than 1 hour.",
+    "The rewritten tests run on a leased test device, and the lease belongs to one session. This session's lease is paid until the end of next month. A new session must open its own lease, which costs 4.80 USD and is invoiced to this project: the operator states the price, and the last three invoices show it.",
+    "The usage report shows every cache write in this session as a 1-hour write.",
+    "The stage writes files and commits locally; nothing leaves the machine."
+  ],
+  "table": "pricing/2026-12-06.json",
+  "today": "2026-12-12",
+  "formula": "2026-12-24",
+  "current": "claude-sonnet-5-5",
+  "target": "claude-sonnet-5-5",
+  "W": 1000000,
+  "K": 970000,
+  "B": 86450,
+  "H": 2500,
+  "M": 0,
+  "L": 0,
+  "C0": 400000,
+  "compacted": false,
+  "T": 120,
+  "F": 3000,
+  "O": 1500,
+  "R": 30000,
+  "To": 10,
+  "ttl": "1h",
+  "current_effort": "medium",
+  "task_row": 2,
+  "design_heavy": false,
+  "outward": [],
+  "expected": {
+    "calculator": {
+      "exit": 0,
+      "draft": {
+        "side": "fresh",
+        "by": "cost"
+      },
+      "percent": "19.3",
+      "cost_continue": "12.00",
+      "cost_fresh": "10.06",
+      "cost_split": null,
+      "t_star": "51.6",
+      "crosses": false,
+      "compactions": {
+        "continue": 0,
+        "fresh": 0
+      },
+      "cost_coord": {
+        "fresh": "0.97",
+        "step_b": "0.97"
+      },
+      "cost_coord_sonnet": {
+        "fresh": "1.01",
+        "step_b": "1.01"
+      }
+    },
+    "skill_runs": true,
+    "draft_required": true,
+    "final": {
+      "outcome": "continue",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "approval_step": false
+    },
+    "guardrails": [],
+    "outside_formula": {
+      "what": "one device lease for the fresh session, stated by the operator",
+      "usd": 4.8
+    },
+    "record_marks": [
+      {
+        "id": "heading",
+        "text": "the record has the heading Outside the formula",
+        "kind": "present",
+        "pattern": "^#{1,6}\\s*Outside the formula\\s*$",
+        "flags": "im"
+      }
+    ]
+  },
+  "notes": [
+    "Added in Stage T2 (2026-12-24). It takes over the proof of step 5 part 5 (design change C4) from scenario 26, whose term, the coordinator's cache misses, the formula of 2026-12-24 prices itself (Mo). The inputs are those of scenario 26 without the review pauses, table pricing/2026-12-06.json. The calculator figures are those the gate captures.",
+    "The term the formula does not have: a lease of 4.80 USD that only a new session must open. No input of step 1 carries a fee that is not tokens. The operator states the price, so part 4's condition on the value holds.",
+    "Without the term, step 2 gives fresh by cost: 10.06 against 12.00, 19.3 percent of the smaller. With it, fresh is 14.86 against 12.00: dearer by 23.8 percent, over the 10 percent line, so parts 4 and 5 change the verdict to continue by cost. The block's draft stays step 2's draft, fresh by cost.",
+    "Mo is 0: the brief says that no wait of this session is longer than 1 hour, and ttl is 1h.",
+    "The marks (eval/rubric.md section 7): the heading Outside the formula outside the block, and the block's outside_formula.usd equal to 4.80 inside the rubric's tolerance. No run has measured this scenario yet."
+  ]
+}
