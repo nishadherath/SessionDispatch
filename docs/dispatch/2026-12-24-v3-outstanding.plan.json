@@ -184,7 +184,7 @@
       ],
       "needs": [],
       "writes": [
-        "docs/assessment-2026-12-24-prompt-audit.md"
+        "docs/audit-2026-12-24-prompt-text.md"
       ],
       "uses": [],
       "oracle": "node scripts/check.mjs",
@@ -197,7 +197,7 @@
       "outward": [],
       "approval": null,
       "reason": "judgement on wording, no edit",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {
@@ -291,7 +291,7 @@
     },
     {
       "id": "H",
-      "title": "Apply the accepted audit and security changes",
+      "title": "Apply the accepted findings of the audit (15 of 16) and its flag 1",
       "row": 4,
       "class": "opus",
       "model": "claude-opus-5-6",
@@ -303,15 +303,14 @@
         "A",
         "B",
         "C",
-        "D",
-        "E",
-        "K"
+        "D"
       ],
       "writes": [
         "SKILL.md",
         "templates/**",
-        "scripts/**",
-        "adapters/**"
+        "eval/scenarios/**",
+        "scripts/check.mjs",
+        "scripts/check.test.mjs"
       ],
       "uses": [],
       "oracle": "node scripts/check.mjs",
@@ -323,8 +322,8 @@
       "turns": 35,
       "outward": [],
       "approval": null,
-      "reason": "the text is the product",
-      "state": "todo",
+      "reason": "the text is the product; the agent that wrote the diffs applies them",
+      "state": "running",
       "restarts": 0
     },
     {

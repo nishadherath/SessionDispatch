@@ -3,7 +3,10 @@
 This file is in ASD-STE100. It is stage Q7 of `docs/optimisation-2026-12-19.md` (sections 4.1, 4.13
 and 4.14), piece D of `docs/dispatch/2026-12-24-v3-outstanding.plan.json`. It does not answer the
 analysis brief (protocol section 1.1), and it does not supersede `docs/assessment-2026-12-12.md`.
-The gate has no rule for the name `docs/assessment-*.md`, so the planned name stays.
+The name starts with `audit-`, because the newest `docs/assessment-*.md` is the analysis in force.
+
+Decision of the coordinating session, 2026-12-24: 15 findings accepted. V3D-11 waits for the operator, because it
+makes the scope of the standing orders smaller. Flag 1 of section 4 is accepted too.
 
 ## 0. Answer first
 
