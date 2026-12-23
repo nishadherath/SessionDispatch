@@ -1,0 +1,22 @@
+[
+  {"id": "t01", "kind": "long stage", "query": "ok the plan looks good. go ahead and do stage 3: the whole auth refactor, migrate all 40 endpoints and update their tests. it's going to be a long one", "should_trigger": true, "split": "train"},
+  {"id": "t02", "kind": "model change", "query": "i've just switched you to opus. before you carry on with the data migration (still most of it to go), work out if this is the right setup for it", "should_trigger": true, "split": "train"},
+  {"id": "t03", "kind": "after compaction", "query": "the conversation just got compacted. pick up where we left off on the billing rewrite, there's still loads to do", "should_trigger": true, "split": "test"},
+  {"id": "t04", "kind": "full context", "query": "we're at about 70% context now and there's still the whole test suite to port from jest to vitest. what do you want to do?", "should_trigger": true, "split": "test"},
+  {"id": "t05", "kind": "sub-agents", "query": "can you split the remaining work across a few sub-agents? we've still got the docs, the api client and the cli to finish", "should_trigger": true, "split": "train"},
+  {"id": "t06", "kind": "new session", "query": "should i keep going in this chat or start a new one for the next phase? the next phase is building the whole reporting dashboard", "should_trigger": true, "split": "train"},
+  {"id": "t07", "kind": "model and effort", "query": "which model and effort level should we use for the next chunk of work, porting the payment service to go?", "should_trigger": true, "split": "train"},
+  {"id": "t08", "kind": "effort change", "query": "i'm going to drop the effort to low to save money, we still have the whole parser to write. does that make sense?", "should_trigger": true, "split": "test"},
+  {"id": "t09", "kind": "planning sessions", "query": "plan out how to run this overnight: five independent features, each one in its own session", "should_trigger": true, "split": "test"},
+  {"id": "t10", "kind": "handoff", "query": "there's maybe 25 more turns of work left on the kubernetes migration. get it ready for a fresh session to take over", "should_trigger": true, "split": "train"},
+  {"id": "n01", "kind": "small edit", "query": "fix the typo in the README where it says 'recieve'", "should_trigger": false, "split": "train"},
+  {"id": "n02", "kind": "git sessions", "query": "i closed the terminal halfway through an interactive rebase session, how do i get back into it in git?", "should_trigger": false, "split": "train"},
+  {"id": "n03", "kind": "web session cookie", "query": "our express app logs users out after 5 minutes, the session cookie maxAge looks wrong. can you check it?", "should_trigger": false, "split": "test"},
+  {"id": "n04", "kind": "redux dispatch", "query": "in redux toolkit what's the difference between dispatching a thunk and dispatching a plain action?", "should_trigger": false, "split": "test"},
+  {"id": "n05", "kind": "scheduler", "query": "add a cron job that runs the cleanup script every night at 2am", "should_trigger": false, "split": "test"},
+  {"id": "n06", "kind": "price question", "query": "how much does sonnet cost per million output tokens?", "should_trigger": false, "split": "test"},
+  {"id": "n07", "kind": "small edit", "query": "rename the variable ctx to context in utils.ts", "should_trigger": false, "split": "train"},
+  {"id": "n08", "kind": "dispatcher code", "query": "write a function that picks which worker process should handle an incoming request, round robin is fine", "should_trigger": false, "split": "train"},
+  {"id": "n09", "kind": "context question", "query": "what's the difference between a model's context window and its max output tokens?", "should_trigger": false, "split": "train"},
+  {"id": "n10", "kind": "react context", "query": "our react context provider re-renders the whole tree every time the session state changes, how do i stop that?", "should_trigger": false, "split": "train"}
+]
