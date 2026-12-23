@@ -47,7 +47,7 @@ calendar. The other keys are ignored by the calculator:
 | `expected.final` | The verdict after the guardrails: outcome, model, effort, whether an approval step is required |
 | `expected.guardrails` | The guardrails that bind (change the verdict, model or effort, or require a line in the plan) |
 | `expected.skill_runs`, `expected.draft_required` | Whether the skill should run at all, and whether a draft verdict must be stated |
-| `expected.accept_inputs`, `expected.alternatives` | Scenario 13 only: a second reading of an input and the calculator's figures under it |
+| `expected.accept_inputs`, `expected.alternatives` | `alternatives`, scenario 13 only: a second reading of an input and the calculator's figures under it. `accept_inputs`: also in 03, 04, 11, 14, 18, 20 and 23, where the brief states no O and both sides run on Sonnet 5.5, so the O of its model note is correct too (677, or 752 before Stage V3) |
 | `notes` | The rule behind each hand-set expectation |
 
 The gate (`node scripts/check.mjs`, step `checkEval`) runs the calculator on

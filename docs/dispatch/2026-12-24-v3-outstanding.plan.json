@@ -323,7 +323,7 @@
       "outward": [],
       "approval": null,
       "reason": "the text is the product; the agent that wrote the diffs applies them",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {
