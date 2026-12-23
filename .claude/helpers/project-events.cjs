@@ -19,6 +19,9 @@ const GATE_MS = 100000; // below the 120 s hook timeout in settings.json
 // Words that may stand in front of a command without changing which command it is.
 const PREFIXES = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "time", "command", "exec", "nohup", "env", "winpty"]);
 
+// Project text goes into the model's context: no control or invisible characters, at most 200.
+const clean = (value) => [...String(value).replace(/\s+/g, " ").replace(/[\p{C}\p{Default_Ignorable_Code_Point}]/gu, "")].slice(0, 200).join("");
+
 // Text that is data, not commands: bash heredoc bodies and PowerShell here-strings.
 function dropData(text, ps) {
   if (ps) return text.replace(/@(['"])[ \t]*\r?\n[\s\S]*?\r?\n\1@/g, "''");
@@ -172,14 +175,16 @@ const tzAdvice = (ps) => ps
 // The gate of one tree: null when it passes, else { deny } or { note }.
 function gate(top) {
   const script = path.join(top, "scripts", "check.mjs");
-  if (!fs.existsSync(script)) return { note: `${top} has no scripts/check.mjs, so node scripts/check.mjs did not run before this commit.` };
+  const where = clean(top);
+  if (!fs.existsSync(script)) return { note: `${where} has no scripts/check.mjs, so node scripts/check.mjs did not run before this commit.` };
   const r = spawnSync(process.execPath, [script], { cwd: top, encoding: "utf8", timeout: GATE_MS, maxBuffer: 16 * 1024 * 1024 });
   if (r.status === 0 || r.status === 2) return null; // 2: only the price table is stale
   if (r.status === 1) {
-    const tail = `${r.stdout}${r.stderr}`.trim().split(/\r?\n/).slice(-30).join("\n").slice(-4000);
-    return { deny: `The gate failed in ${top} (node scripts/check.mjs exit 1). Fix the findings, run node scripts/check.mjs there until it exits 0 or 2, then commit again.\n${tail}` };
+    // Gate findings quote project files: each line is cleaned, cut and marked as quoted.
+    const tail = `${r.stdout}${r.stderr}`.trim().split(/\r?\n/).slice(-20).map((l) => `> ${clean(l)}`).join("\n");
+    return { deny: `The gate failed in ${where} (node scripts/check.mjs exit 1). Fix the findings, run node scripts/check.mjs there until it exits 0 or 2, then commit again.\n${tail}` };
   }
-  return { note: `node scripts/check.mjs in ${top} did not finish as a gate (${r.error?.message ?? r.signal ?? `exit ${r.status}`}). The commit goes ahead unchecked: run it by hand.` };
+  return { note: `node scripts/check.mjs in ${where} did not finish as a gate (${r.error?.code ?? r.signal ?? `exit ${r.status}`}). The commit goes ahead unchecked: run it by hand.` };
 }
 
 function preToolUse(input) {
@@ -220,7 +225,7 @@ function preCompact() {
   let newest = "";
   try {
     const names = fs.readdirSync(path.join(ROOT, "docs", "handoffs")).filter((n) => /^\d{4}-\d{2}-\d{2}-[\w.-]+\.md$/.test(n)).sort();
-    if (names.length) newest = ` (newest on file: docs/handoffs/${names[names.length - 1]})`;
+    if (names.length) newest = ` (newest on file: docs/handoffs/${clean(names[names.length - 1])})`;
   } catch { /* no handoff folder: the line stands without a path */ }
   return `In the summary, keep these exactly: the path of the active handoff${newest}; the name of the current stage; the open decisions, each with what it waits for; the last gate result (command, exit code, counts).`;
 }
@@ -254,7 +259,7 @@ try {
   const out = answer(input);
   if (out !== null) process.stdout.write(typeof out === "string" ? out : JSON.stringify(out));
 } catch (e) {
-  const note = `[project-events] The hook helper failed (${e.message}). The action goes ahead unchecked; if it is a git commit, run node scripts/check.mjs by hand.`;
+  const note = `[project-events] The hook helper failed (${clean(e.message)}). The action goes ahead unchecked; if it is a git commit, run node scripts/check.mjs by hand.`;
   const out = { systemMessage: note };
   if (input?.hook_event_name === "PreToolUse") out.hookSpecificOutput = { hookEventName: "PreToolUse", additionalContext: note };
   process.stdout.write(JSON.stringify(out));
