@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { clean } from "./price-table.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dir = path.join(ROOT, "pricing");
@@ -38,6 +39,6 @@ for (const [fam, f] of Object.entries(table.families ?? {})) {
     if (keys.length) missing.push(`${id} (${keys.join(", ")})`);
   }
   if (Object.keys(f.models ?? {}).length === 0) missing.push("no models listed");
-  if (missing.length) { nulls += missing.length; console.log(`  ${fam}: fill from ${f.source}: ${missing.join("; ")}`); }
+  if (missing.length) { nulls += missing.length; console.log(clean(`  ${fam}: fill from ${f.source}: ${missing.join("; ")}`)); }
 }
 console.log(`pricing-new: ${nulls} item(s) to fill; set each family's "fetched" to the day you read its page (and "effort_fetched" where you re-read its levels from effort_source), then run node scripts/check-pricing.mjs`);

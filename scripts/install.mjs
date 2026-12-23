@@ -29,7 +29,10 @@
 // any installed file is missing or differs from the repository; it also
 // states whether the hook is installed, which does not change the exit. --seed
 // refuses to overwrite a file that differs unless --force; with --force
-// AGENTS.md and .claude/settings.json are merged, never replaced.
+// AGENTS.md and .claude/settings.json are merged, never replaced, and each file
+// that changes is first copied beside itself (<name>.bak-<date>). --seed and
+// --project stop before the first write when a link in the target project
+// leads out of it.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -159,12 +162,18 @@ function payloadFiles() {
   return out;
 }
 
-// Temp file then rename, so an interrupted run never leaves half a file.
+// Temp file then rename, so an interrupted run never leaves half a file. "wx": a file or a link
+// that has the temporary name already is neither written through nor removed. The mode is given
+// when the file is made, so the text is at no time open to more users than the old file was;
+// chmod then puts back what the umask took.
 function writeAtomic(dest, data, mode) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.tmp-${process.pid}`;
+  try { fs.writeFileSync(tmp, data, { flag: "wx", mode: mode === undefined ? undefined : mode & 0o777 }); } catch (e) {
+    if (e.code !== "EEXIST") fs.rmSync(tmp, { force: true });
+    throw e;
+  }
   try {
-    fs.writeFileSync(tmp, data);
     if (mode !== undefined) fs.chmodSync(tmp, mode);
     fs.renameSync(tmp, dest);
   } finally {
@@ -313,14 +322,20 @@ function readSettings() {
     if (e.code !== "ENOENT") return { fault: `cannot be read (${e.message})` };
     return { text, settings: {} };
   }
+  const { settings, fault } = parseSettings(text, Object.keys(hookGroups()));
+  return fault ? { fault } : { text, settings };
+}
+
+// A settings text as an object whose entries of `events` can be added to, or why it cannot be.
+function parseSettings(text, events) {
   let settings;
   try { settings = JSON.parse(text.replace(/^\uFEFF/, "")); } catch (e) { return { fault: `is not valid JSON (${e.message})` }; }
   if (!isObject(settings)) return { fault: "does not hold a JSON object" };
   if (settings.hooks !== undefined && !isObject(settings.hooks)) return { fault: 'has a "hooks" value that is not an object' };
-  for (const event of Object.keys(hookGroups())) {
+  for (const event of events) {
     if (settings.hooks?.[event] !== undefined && !Array.isArray(settings.hooks[event])) return { fault: `has a "hooks.${event}" value that is not a list` };
   }
-  return { text, settings };
+  return { settings };
 }
 
 // This hook's handlers, each with its event and the group that holds it.
@@ -497,7 +512,7 @@ function seedItems(repo) {
     // Unchanged when the pointer paragraph and the section are already there.
     same: (text) => lf(text).includes(paragraph) && sectionOf(lf(text)) === section,
     merge: (existing) => {
-      let text = lf(existing);
+      let text = lf(existing).replace(/^\uFEFF/, "");
       const b = sectionBounds(text);
       text = b ? `${text.slice(0, b.start)}${section}\n${text.slice(b.end)}` : `${text.replace(/\s*$/, "")}\n\n${section}\n`;
       return text.includes(paragraph) ? text : `${paragraph}\n\n${text}`;
@@ -509,14 +524,14 @@ function seedItems(repo) {
   items.push({
     rel: ".claude/settings.json",
     want: Buffer.from(JSON.stringify({ hooks: { SessionStart: [entry] } }, null, 2) + "\n"),
-    same: (text) => { try { return JSON.stringify(JSON.parse(text).hooks?.SessionStart ?? []).includes("operator-protocol.cjs"); } catch { return false; } },
+    same: (text) => JSON.stringify(parseSettings(text, ["SessionStart"]).settings?.hooks?.SessionStart ?? []).includes("operator-protocol.cjs"),
     merge: (existing) => {
-      let s;
-      try { s = JSON.parse(existing); } catch (e) { die(`.claude/settings.json in ${repo} is not valid JSON (${e.message}); fix it by hand, then rerun, because merging would discard it`); }
+      const { settings: s, fault } = parseSettings(existing, ["SessionStart"]);
+      if (fault) die(`.claude/settings.json in ${repo} ${fault}; nothing written. Fix it by hand, then rerun, because merging would discard it`);
       s.hooks ??= {};
       s.hooks.SessionStart ??= [];
       s.hooks.SessionStart.push(entry);
-      return JSON.stringify(s, null, 2) + "\n";
+      return (existing.startsWith("\uFEFF") ? "\uFEFF" : "") + JSON.stringify(s, null, 2) + "\n";
     },
   });
   for (const c of PERSONA_CLASSES) {
@@ -527,6 +542,22 @@ function seedItems(repo) {
   items.push({ rel: "docs/status.md", want: Buffer.from(statusSkeleton()) });
   items.push({ rel: "docs/operator-preferences.json", want: Buffer.from(preferencesSkeleton()) });
   return items;
+}
+
+// A copy of a file beside it, named for the day, before --force changes it. No copy is written
+// over: a later run of the same day that changes other text takes the next number.
+function keepCopy(file) {
+  const data = fs.readFileSync(file);
+  for (let n = 1; ; n += 1) {
+    const copy = `${file}.bak-${dateIso()}${n === 1 ? "" : `.${n}`}`;
+    try {
+      fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL);
+      return copy;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    if (fs.lstatSync(copy).isFile() && fs.readFileSync(copy).equals(data)) return copy;
+  }
 }
 
 function runSeed() {
@@ -552,9 +583,14 @@ function runSeed() {
     console.error(`install: ${conflicts.length} file(s) in ${repo} already differ: ${conflicts.map((c) => c.rel).join(", ")}; nothing written. Review them, or rerun with --force (AGENTS.md and .claude/settings.json are merged, the rest replaced)`);
     process.exit(1);
   }
-  const writes = plan.filter((p) => p.state !== "unchanged");
+  // Each merged text is made before the first write, so a file that cannot be merged stops the
+  // run with nothing written.
+  const writes = plan.filter((p) => p.state !== "unchanged")
+    .map((p) => ({ ...p, data: p.state === "conflict" && p.merge ? p.merge(fs.readFileSync(p.dest, "utf8")) : p.want }));
   if (dryRun) { console.log(`install: dry run, ${writes.length} of ${plan.length} file(s) would be written to ${repo}`); return; }
-  for (const p of writes) writeAtomic(p.dest, p.state === "conflict" && p.merge ? p.merge(fs.readFileSync(p.dest, "utf8")) : p.want);
+  const replaced = writes.filter((p) => p.state === "conflict");
+  for (const p of replaced) console.log(`kept a copy      ${path.relative(repo, keepCopy(p.dest)).split(path.sep).join("/")}`);
+  for (const p of writes) writeAtomic(p.dest, p.data, p.state === "conflict" ? fs.statSync(p.dest).mode : undefined);
   console.log(`install: seeded ${repo}: ${writes.length} written, ${plan.length - writes.length} unchanged`);
   console.log("next: put the project's name and purpose into AGENTS.md, ask the operator the two questions in docs/operator-preferences.json, run node .claude/helpers/operator-protocol.cjs in the project to see the reminder lines, commit");
 }

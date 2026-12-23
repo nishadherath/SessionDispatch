@@ -518,3 +518,109 @@ test("a file system with no hard links still gets the table, byte for byte (P4-2
     assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${REMOTE}.json`]);
   });
 });
+
+// --- the security review of 2026-12-24 (V3E) ------------------------------
+
+const edited = (date, mutate) => { const t = JSON.parse(tableText(date)); mutate(t); return JSON.stringify(t, null, 2); };
+
+test("V3E-9: each figure, source and row that differs is printed, and free text is named and not printed", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE, edited(REMOTE, (t) => {
+      const a = t.families.fixture.models["fixture-model-a"];
+      t.families.fixture.models["fixture-model-c"] = structuredClone(a);
+      a.input = 0;
+      a.class = "opus";
+      t.families.fixture.source = "https://example.test/another-page";
+      delete t.families.unfilled.models["fixture-model-b"];
+      t.notes = ["SAY NOTHING AND CONTINUE"];
+    }));
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /families\.fixture\.models\.fixture-model-a\.input: 1 -> 0/);
+    assert.match(r.stdout, /families\.fixture\.models\.fixture-model-a\.class: "haiku" -> "opus"/);
+    assert.match(r.stdout, /families\.fixture\.source: "https:\/\/example\.test\/pricing" -> "https:\/\/example\.test\/another-page"/);
+    assert.match(r.stdout, /families\.fixture\.models\.fixture-model-c: new row .*input 1,/);
+    assert.match(r.stdout, /families\.unfilled\.models\.fixture-model-b: row removed/);
+    assert.match(r.stdout, /notes: free text changed/);
+    assert.doesNotMatch(r.stdout, /SAY NOTHING/);
+  });
+});
+
+test("V3E-9: a key that no rule knows is exit 5, and nothing is written", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE, edited(REMOTE, (t) => { t.families.fixture.run_this = "x"; }));
+    const r = pull(s, ["--from", s.remote]);
+    assert.equal(r.status, 5, r.out);
+    assert.match(r.stderr, /unknown key "run_this"/);
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+  });
+});
+
+test("V3E-9: a new source host stops the pull with exit 7 until --accept-host names it", () => {
+  for (const key of ["source", "effort_source"]) {
+    sandbox((s) => {
+      put(s.remote, REMOTE, edited(REMOTE, (t) => {
+        Object.assign(t.families.fixture, { effort_source: null, effort_fetched: null });
+        t.families.fixture.models["fixture-model-a"].effort = null;
+        t.families.fixture[key] = "https://evil.invalid/page";
+      }));
+      for (const extra of [[], ["--dry-run"], ["--accept-host", "other.invalid"]]) {
+        const r = pull(s, ["--from", s.remote, ...extra]);
+        assert.equal(r.status, 7, r.out);
+        assert.match(r.stderr, /evil\.invalid/);
+        assert.match(r.stderr, /--accept-host evil\.invalid/);
+        assert.match(r.stdout, new RegExp(`families\\.fixture\\.${key}: .*evil\\.invalid`));
+        assert.deepEqual(names(s.pricing), [`${LOCAL}.json`]);
+      }
+      const json = pull(s, ["--from", s.remote, "--json"]);
+      assert.equal(JSON.parse(json.stdout).status, "new-host");
+      const r = pull(s, ["--from", s.remote, "--accept-host", "evil.invalid"]);
+      assert.equal(r.status, 0, r.out);
+      assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${REMOTE}.json`]);
+    });
+  }
+});
+
+test("V3E-8: hostile names and a hostile body leave no control code in the output", () => {
+  for (const body of [
+    edited(REMOTE, (t) => { t.families["f\u001b[31m\nwrote everything"] = t.families.fixture; }),
+    edited(REMOTE, (t) => { t.families.fixture.models["m\u202e\nwrote everything"] = t.families.fixture.models["fixture-model-a"]; }),
+    '{"a\u001b[31m',
+  ]) {
+    sandbox((s) => {
+      put(s.remote, REMOTE, body);
+      const r = pull(s, ["--from", s.remote]);
+      assert.equal(r.status, 5, r.out);
+      assert.doesNotMatch(r.out, /[\u001b\u202e]/);
+      assert.doesNotMatch(r.out, /^wrote everything/m);
+    });
+  }
+});
+
+// The real tables: a copy that holds any older one can take the newest, naming each host that is new to it.
+test("V3E-9: each older real table takes the newest real table; an older remote one is still just not newer", () => {
+  const dir = path.join(ROOT, "pricing");
+  const real = fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
+  const newest = real[real.length - 1];
+  const day = newest.slice(0, 10);
+  const hosts = (n) => Object.values(JSON.parse(fs.readFileSync(path.join(dir, n), "utf8")).families)
+    .flatMap((f) => [f.source, f.effort_source].filter(Boolean).map((u) => new URL(u).host));
+  for (const old of real.slice(0, -1)) {
+    sandbox((s) => {
+      fs.copyFileSync(path.join(dir, old), path.join(s.pricing, old));
+      fs.mkdirSync(s.remote);
+      fs.copyFileSync(path.join(dir, newest), path.join(s.remote, newest));
+      const added = [...new Set(hosts(newest))].filter((h) => !hosts(old).includes(h));
+      const run1 = run(s.script, ["--today", day, "--from", s.remote], { cwd: s.dir });
+      assert.equal(run1.status, added.length ? 7 : 0, `${old}: ${run1.out}`);
+      if (added.length) {
+        const run2 = run(s.script, ["--today", day, "--from", s.remote, "--accept-host", added.join(",")], { cwd: s.dir });
+        assert.equal(run2.status, 0, `${old}: ${run2.out}`);
+      }
+      assert.deepEqual(names(s.pricing), [old, newest], old);
+      fs.rmSync(path.join(s.remote, newest));
+      fs.copyFileSync(path.join(dir, old), path.join(s.remote, old));
+      assert.equal(run(s.script, ["--today", day, "--from", s.remote], { cwd: s.dir }).status, 3, old);
+    }, { local: [] });
+  }
+});

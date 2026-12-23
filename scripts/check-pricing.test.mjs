@@ -96,3 +96,24 @@ test('--age prints the age in days of the oldest priced family first, and exits 
     assert.match(r.stdout, /Price table valid/);
   } finally { fs.rmSync(temp, { recursive:true, force:true }); }
 });
+
+test('V3E-8: the validator prints no control code and no added line from a table', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-price-clean-'));
+  try {
+    const file = path.join(temp, '2026-12-06.json');
+    const model = { class:'opus', input:2, output:10, cache_read:0.1, cache_write:2.5 };
+    const table = { table_date:'2026-12-06', max_age_days:14, currency:'USD', unit:'per million tokens', families:{
+      'x\u001b[2J\nPrice table valid: all':{ source:'https://example.com/a', fetched:'2026-12-06', models:{ ['m\u202e\nok']:{ ...model, input:null } } },
+    } };
+    fs.writeFileSync(file, JSON.stringify(table));
+    const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-pricing.mjs');
+    const r = spawnSync(process.execPath, [script, '--table', file, '--today', '2026-12-12'], { encoding:'utf8' });
+    assert.equal(r.status, 1);
+    assert.doesNotMatch(r.stdout + r.stderr, /[\u001b\u202e]/);
+    assert.doesNotMatch(r.stdout + r.stderr, /^Price table valid/m);
+    fs.writeFileSync(file, '{"a\u001b[31m');
+    const bad = spawnSync(process.execPath, [script, '--table', file], { encoding:'utf8' });
+    assert.equal(bad.status, 1);
+    assert.doesNotMatch(bad.stdout + bad.stderr, /\u001b/);
+  } finally { fs.rmSync(temp, { recursive:true, force:true }); }
+});

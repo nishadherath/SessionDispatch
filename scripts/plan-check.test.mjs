@@ -650,3 +650,39 @@ test("V3E-3: a git.exe in the project folder does not run in place of Git", { sk
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   assert.match(r.stdout, /P1 running: claude\/x-P1/);
 });
+
+const INVISIBLE = "\u00ad\u034f\u2060\u2064\u{e0001}\u{e0041}\u{e007f}\u{e0100}\ufe0f";
+test("V3E-7: characters that a person cannot see are removed from fault texts", () => {
+  const hidden = `x${INVISIBLE}y`;
+  const r = cli(plan([piece("P1", { model: hidden, needs: [hidden] })], { [`task${INVISIBLE}`]: 1 }));
+  assert.equal(r.status, 2, r.out);
+  assert.doesNotMatch(r.out, /[\u00ad\u034f\u2060-\u2064\ufe0f\u{e0000}-\u{e0fff}]/u);
+});
+
+test("V3E-7: a writes, uses, id or output text over 300 characters is a fault, found in a short time, and each fault is cut", () => {
+  const long = "a*".repeat(128_000);
+  const start = process.hrtime.bigint();
+  const r = cli(plan([piece("P1", { writes: [long], uses: [long] }), piece("P2", { writes: [long], uses: [long] })]));
+  const ms = Number(process.hrtime.bigint() - start) / 1e6;
+  assert.equal(r.status, 2, r.out.slice(0, 2000));
+  assert.ok(ms < 5000, `${ms} ms`);
+  assert.match(r.stdout, /piece P1: writes: .*300 characters/);
+  assert.match(r.stdout, /piece P2: uses: .*300 characters/);
+  assert.ok(Math.max(...r.stdout.split("\n").map((l) => l.length)) <= 1100);
+  rejects(plan([piece("A".repeat(301))]), /id: .*300 characters/);
+  rejects(plan([piece("P1", { output: long, writes: ["x/**"], branch: undefined })], { repository: false }), /output: .*300 characters/);
+  const many = cli(plan([piece("P1", { covers: Array.from({ length: 2000 }, (_, i) => `R${i}`).concat("R1") })]));
+  assert.ok(Math.max(...many.stdout.split("\n").map((l) => l.length)) <= 1100);
+  // 300 characters is still a name.
+  const atLimit = `src/${"a".repeat(296)}`;
+  assert.equal(atLimit.length, 300);
+  assert.deepEqual(check(plan([piece("P1", { writes: [atLimit] })])).errors, []);
+});
+
+test("V3E-7, V3E-15: the plans of docs/dispatch/ are still read with no fault of length or approval", () => {
+  const dir = path.join(ROOT, "docs", "dispatch");
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith(".json"))) {
+    const { errors } = checkPlan(readPlan(path.join(dir, name)), { table: newestTable(), today: TODAY });
+    assert.deepEqual(errors.filter((e) => /characters|approval/.test(e)), [], name);
+  }
+});

@@ -112,7 +112,8 @@ test("a stale table with no open issue opens one, with the token in the header a
 test("a stale table with an open issue comments on it, and a pull request of the same title does not count", async () => {
   const dir = tmpDir("alarm-comment");
   try {
-    const open = [{ number: 9, title: "Price table is stale", pull_request: {} }, { number: 7, title: "Price table is stale" }];
+    const user = { login: "github-actions[bot]" };
+    const open = [{ number: 9, title: "Price table is stale", pull_request: {}, user }, { number: 7, title: "Price table is stale", user }];
     await withApi({ open }, async ({ seen, env }) => {
       const r = await alarm(["--gate", stubGate(dir, 2, [STALE_LINE])], env);
       assert.equal(r.status, 0, r.out);
@@ -157,4 +158,29 @@ test("an unknown option exits 1 and the real gate on a far-future day gives the 
   assert.equal(r.status, 0, r.out);
   assert.match(r.stdout, /title: Price table is stale/);
   assert.match(r.stdout, /past max_age_days/);
+});
+
+test("V3E-10: an issue of another author with the same title is not used; the query asks for the workflow's own issues", async () => {
+  const dir = tmpDir("alarm-stranger");
+  try {
+    const open = [{ number: 3, title: "Price table is stale", user: { login: "a-stranger" } }, { number: 4, title: "Price table is stale" }];
+    await withApi({ open }, async ({ seen, env }) => {
+      const r = await alarm(["--gate", stubGate(dir, 2, [STALE_LINE])], env);
+      assert.equal(r.status, 0, r.out);
+      assert.match(r.stdout, /opened issue 42/);
+      assert.equal(new URL(seen[0].url, "http://x").searchParams.get("creator"), "github-actions[bot]");
+      assert.equal(seen[1].url, "/repos/owner/name/issues");
+    });
+  } finally { rm(dir); }
+});
+
+test("V3E-11: the gate is started without the token", async () => {
+  const dir = tmpDir("alarm-token");
+  try {
+    const gate = path.join(dir, "gate.mjs");
+    fs.writeFileSync(gate, 'console.log(`check: token in the gate: ${Object.keys(process.env).some((k) => k.toUpperCase() === "GITHUB_TOKEN")}`); process.exit(2);\n');
+    const r = await alarm(["--dry-run", "--gate", gate], { GITHUB_TOKEN: TOKEN });
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.stdout, /token in the gate: false/);
+  } finally { rm(dir); }
 });

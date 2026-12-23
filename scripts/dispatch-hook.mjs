@@ -6,6 +6,9 @@
 // session a start (Agent, Task, Workflow, start_session) passes only when it
 // names a piece of a plan that plan-check.mjs accepts, as that plan states it,
 // once. Every rule that reads a plan's validity belongs to plan-check.mjs.
+// A path from a prompt is not opened when it names another computer (a network share that the
+// session's own folder is not on). The state folder is used only when it is a folder, not a
+// link, and, on POSIX, this user's.
 // A fault inside the hook lets the call pass with a warning.
 // SESSION_DISPATCH_HOOK=off switches it off. Known limit: a start is recorded
 // before the tool runs, so a start that the harness then refuses needs
@@ -30,6 +33,7 @@ const MAX_LINE_CHARS = 1000;
 const OPERATOR_AT_FAILED_RESTARTS = 2;
 const OPERATOR_AT_RESTARTS = 3;
 const LINE_SHAPE = "Dispatch: <path of the plan> piece <id>";
+const UID = typeof process.getuid === "function" ? process.getuid() : null;
 const slashes = (p) => p.split("\\").join("/");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** The folder of the skill this hook belongs to: the parent of scripts/. */
@@ -120,16 +124,32 @@ const valuesOf = (text, label) => [...labelled(text, label)].map((l) => unquoted
 
 // --- the judgement ----------------------------------------------------------
 
+const TWO_SLASHES = /^[\\/]{2}/;
+
+// On Windows a path that starts with two slashes names another computer, and the first file call
+// on it can offer that computer the user's sign-in, before the harness has judged the call. Only
+// the share that the session's own folder is on is in use already. `file` is a resolved path.
+function foreignShare(file, cwd) {
+  if (!TWO_SLASHES.test(file)) return false;
+  const own = path.resolve(cwd);
+  const root = (p) => path.parse(p).root.toLowerCase();
+  // \\?\ and \\.\ are not a share: their root does not tell one computer from another.
+  return /^[\\/]{2}[?.]/.test(file) || !TWO_SLASHES.test(own) || root(file) !== root(own);
+}
+const NOT_OPENED = "is on a network path that this session does not work on, so it is not opened";
+
 // The text that must hold the line: the prompt, or a workflow's script.
 function startText(input, cwd) {
   const tool = input.tool_input ?? {};
   if (!isWorkflow(input.tool_name)) return { text: String(tool.prompt ?? "") };
   if (typeof tool.script === "string") return { text: tool.script };
   if (typeof tool.scriptPath !== "string") return { text: "" };
+  const script = path.resolve(cwd, tool.scriptPath);
+  if (foreignShare(script, cwd)) return { fault: `the workflow script ${slashes(script)} ${NOT_OPENED}. Give a script on this computer that holds this line: // ${LINE_SHAPE}` };
   try {
-    return { text: fs.readFileSync(path.resolve(cwd, tool.scriptPath), "utf8") };
+    return { text: fs.readFileSync(script, "utf8") };
   } catch (e) {
-    return { fault: `the workflow script ${slashes(path.resolve(cwd, tool.scriptPath))} cannot be read (${e.code ?? e.message}). Give a script that holds this line: // ${LINE_SHAPE}` };
+    return { fault: `the workflow script ${slashes(script)} cannot be read (${e.code ?? e.message}). Give a script that holds this line: // ${LINE_SHAPE}` };
   }
 }
 
@@ -165,7 +185,7 @@ function checkoutTop(start) {
 function namesWorktree(text, cwd) {
   const own = checkoutTop(cwd);
   return valuesOf(text, "Worktree").some((p) => {
-    if (!path.isAbsolute(p) || !fs.existsSync(p)) return false;
+    if (!path.isAbsolute(p) || foreignShare(path.resolve(p), cwd) || !fs.existsSync(p)) return false;
     const top = checkoutTop(p);
     return top !== null && (own === null || path.relative(own, top) !== "");
   });
@@ -214,6 +234,7 @@ function judgeLine(input, checker, cwd) {
   // Forward slashes resolve on Windows and elsewhere.
   const file = path.resolve(cwd, slashes(written));
   const shown = slashes(file);
+  if (foreignShare(file, cwd)) return { fault: `the plan ${shown} ${NOT_OPENED}. Write the plan in the project, then use this line: ${LINE_SHAPE}` };
   if (inSkillFolder(file)) return { fault: `the plan ${shown} is inside the skill's own folder, which holds examples. Write the plan of this task in the project (docs/dispatch/YYYY-MM-DD-<slug>.plan.json), then name it in the line` };
   let plan;
   try { plan = checker.readPlan(file); } catch (e) {
@@ -235,7 +256,7 @@ function judgeLine(input, checker, cwd) {
   if (open.length) return { fault: `piece ${id} cannot start: it needs ${open.map((n) => `${n} (state ${stateOf(n)})`).join(", ")}. Start it after each is done and merged and the plan says "done". Pieces that can start now: ${startable(checker, plan)}` };
   const failed = piece.state === "failed" || piece.state === "stopped";
   const spent = piece.restarts >= OPERATOR_AT_RESTARTS || (failed && piece.restarts >= OPERATOR_AT_FAILED_RESTARTS);
-  if (spent && !piece.approval?.trim()) return { fault: `piece ${id} has restarts ${piece.restarts} and state ${piece.state}: after the second failed restart the operator decides. Ask the operator, and write their answer in the piece's approval in the plan` };
+  if (spent && !checker.namesApproval(piece.approval)) return { fault: `piece ${id} has restarts ${piece.restarts} and state ${piece.state}: after the second failed restart the operator decides. Ask the operator, and write their answer in the piece's approval in the plan` };
   const faults = callFaults(input, piece, plan.repository === true, cwd);
   return faults.length ? { fault: faults.join(". ") } : { plan: file, id, restarts: piece.restarts };
 }
@@ -251,9 +272,19 @@ function noLine(input, checker, lastPlan) {
   if (lastPlan) {
     try { plan = checker.readPlan(lastPlan); } catch { /* the plan of the last start is gone: say how to make one */ }
   }
-  const where = plan
-    ? `The plan this session used last is ${slashes(lastPlan)}; pieces that can start now: ${startable(checker, plan)}`
-    : `Write the plan first (docs/dispatch/YYYY-MM-DD-<slug>.plan.json) and check it with: node "${CHECKER}" <plan>`;
+  // The file can have changed since the start that named it. Its ids go into what the model reads,
+  // so they are repeated only when the plan has no fault.
+  let ready = null;
+  if (plan) {
+    try {
+      if (!checker.checkPlan(plan, { table: checker.newestTable() }).errors.length) ready = startable(checker, plan);
+    } catch (e) {
+      if (isDefect(e)) throw e;
+    }
+  }
+  let where = `Write the plan first (docs/dispatch/YYYY-MM-DD-<slug>.plan.json) and check it with: node "${CHECKER}" <plan>`;
+  if (ready !== null) where = `The plan this session used last is ${slashes(lastPlan)}; pieces that can start now: ${ready}`;
+  else if (plan) where = `The plan this session used last is ${slashes(lastPlan)} and it has faults now. Correct it until node "${CHECKER}" "${slashes(lastPlan)}" exits 0`;
   return `${what}. ${where}. The shape of a plan: ${TEMPLATE}. ${EXIT}`;
 }
 
@@ -270,7 +301,7 @@ function allDone(checker, file) {
 
 async function loadedChecker(loadChecker) {
   const checker = await loadChecker();
-  const lacking = ["readPlan", "checkPlan", "readyPieces", "newestTable"].filter((n) => typeof checker?.[n] !== "function");
+  const lacking = ["readPlan", "checkPlan", "readyPieces", "newestTable", "namesApproval"].filter((n) => typeof checker?.[n] !== "function");
   if (lacking.length) throw new Error(`plan-check.mjs does not export ${lacking.join(", ")}`);
   return checker;
 }
@@ -335,6 +366,25 @@ function pieceKey(plan, id) {
 const TRANSIENT = new Set(["EPERM", "EACCES", "EBUSY"]);
 const READ_ATTEMPTS = 5;
 
+/** The hook's folder in the temp folder. Linux users share that folder, so each has a folder of its own. */
+export const stateDir = (tmp) => path.join(tmp, UID === null ? STATE_DIR : `${STATE_DIR}-${UID}`);
+
+// Whether the state folder is there. Another writer can make it first: as a link, to send a write
+// elsewhere, or as its own folder, to give orders to the hook. Such a folder is a fault.
+function isOwnFolder(dir) {
+  let stat;
+  try { stat = fs.lstatSync(dir); } catch (e) {
+    if (e.code === "ENOENT") return false;
+    throw e;
+  }
+  let fault = null;
+  if (!stat.isDirectory()) fault = "is a link or a file";
+  else if (UID !== null && stat.uid !== UID) fault = "belongs to another user";
+  if (fault) throw new Error(`the state folder ${slashes(dir)} ${fault}, so it is not used; remove it`);
+  if (UID !== null && (stat.mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
+  return true;
+}
+
 /**
  * The armed state of one session in the temp folder: <session>.json holds the
  * plan used last, or `off` after the operator ended the rules, and one empty marker <session>.<piece key>.<restarts>.started
@@ -342,7 +392,8 @@ const READ_ATTEMPTS = 5;
  * that run at the same time cannot overwrite each other's record.
  */
 export function fileStore(tmp, sessionId) {
-  const dir = path.join(tmp, STATE_DIR);
+  const dir = stateDir(tmp);
+  const makeFolder = () => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); isOwnFolder(dir); };
   const safe = typeof sessionId === "string" && SESSION_ID.test(sessionId);
   const file = safe ? path.join(dir, `${sessionId}.json`) : null;
   const write = (state) => {
@@ -356,7 +407,7 @@ export function fileStore(tmp, sessionId) {
   };
   /** The state file as written: null when there is none, {} when it is damaged. */
   const read = () => {
-    if (!file) return null;
+    if (!file || !isOwnFolder(dir)) return null;
     let text;
     for (let attempt = 1; text === undefined; attempt += 1) {
       try { text = fs.readFileSync(file, "utf8"); } catch (e) {
@@ -381,7 +432,7 @@ export function fileStore(tmp, sessionId) {
     }
   };
   const disarm = () => {
-    if (!file) return;
+    if (!file || !isOwnFolder(dir)) return;
     fs.rmSync(file, { force: true });
     let names = [];
     try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== "ENOENT") throw e; }
@@ -397,13 +448,13 @@ export function fileStore(tmp, sessionId) {
     switchOff() {
       if (!file) return;
       disarm();
-      fs.mkdirSync(dir, { recursive: true });
+      makeFolder();
       write({ off: true });
     },
     /** Arming again forgets the last plan and keeps the record of starts. */
     arm() {
       if (!file) throw new Error("the session id is missing or has a character other than letters, digits, - and _, so the session is not armed");
-      fs.mkdirSync(dir, { recursive: true });
+      makeFolder();
       removeOld();
       write({ plan: null });
     },

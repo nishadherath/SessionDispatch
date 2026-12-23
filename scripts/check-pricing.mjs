@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { localToday, newestTableFile, oldestPricedFamily, validDate, validateTable } from './price-table.mjs';
+import { clean, localToday, newestTableFile, oldestPricedFamily, validDate, validateTable } from './price-table.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -28,7 +28,9 @@ try {
   const file = option('--table') ?? newestTableFile(path.join(root, 'pricing'));
   if (!file) throw Error(`no pricing/YYYY-MM-DD.json in ${path.join(root, 'pricing')}; create one with node scripts/pricing-new.mjs`);
   const today = option('--today') ?? localToday();
-  const table = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+  let table;
+  // The parser's message quotes the file, line breaks and all.
+  try { table = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch (e) { throw Error(clean(e.message)); }
   const { errors, warnings, stale } = validateTable(table, { fileName: path.basename(file), today });
   if (args.includes('--age')) {
     if (!validDate(today)) throw Error(`--today must be YYYY-MM-DD, found "${today}"`);
@@ -40,9 +42,9 @@ try {
   } else {
     for (const warning of warnings) console.log(`warning: ${warning}`);
     for (const error of errors) console.error(`error: ${error}`);
-    for (const s of stale) console.error(`stale: families.${s.family} was fetched ${s.fetched}, ${s.ageDays} days before ${today}, past max_age_days ${table.max_age_days}; run node scripts/pricing-pull.mjs for the newest table from the public repository (exit 3 means it holds nothing newer), or refresh it from its source page with node scripts/pricing-new.mjs`);
+    for (const s of stale) console.error(`stale: families.${clean(s.family)} was fetched ${s.fetched}, ${s.ageDays} days before ${today}, past max_age_days ${table.max_age_days}; run node scripts/pricing-pull.mjs for the newest table from the public repository (exit 3 means it holds nothing newer), or refresh it from its source page with node scripts/pricing-new.mjs`);
     if (errors.length) process.exitCode = 1;
     else if (stale.length) process.exitCode = 2;
     else console.log(`Price table valid: ${file} (${warnings.length} incomplete entries).`);
   }
-} catch (error) { console.error(`price-check: ${error.message}`); process.exitCode = 1; }
+} catch (error) { console.error(`price-check: ${error.message.split('\n').map(clean).join('\n')}`); process.exitCode = 1; }

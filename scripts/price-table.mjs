@@ -5,7 +5,13 @@
 //
 // Not here: reading or printing anything, exit codes, the prices' arithmetic
 // (scripts/dispatch-core.mjs), or choosing a model. Every function is pure except
-// newestTableFile, which lists one folder.
+// newestTableFile, which lists one folder. clean(), for any text from a file, lives here
+// too: each script that prints such text imports this module already, and a copy of the
+// calculator holds no other that all of them share.
+//
+// A table is data from outside (scripts/pricing-pull.mjs copies it from a public
+// repository), so a key that no rule knows is a fault, and family names, model ids and level
+// names are held to NAME.
 //
 // Reasoning levels (Stage N2a, change C1 of docs/design-2026-12-12-capability.md): a model row may
 // carry `effort: { levels, default, map }` or null. validateTable checks its shape and its
@@ -45,6 +51,27 @@ export function validDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const ms = Date.parse(value);
   return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+
+// What a person cannot see, or what moves the cursor or starts a line: control and format
+// characters, line and paragraph separators, and the characters that Unicode marks as ignored
+// on screen (soft hyphen, tags, variation selectors). A model reads them all.
+const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]+/gu;
+/** A text from a file or a command, safe to print on one line. */
+export const clean = (value) => String(value).replace(UNPRINTABLE, " ");
+
+/** What a family name, a model id and a level name may be: one word, so it cannot add a line to what is printed. */
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
+const KEYS = {
+  table: ["table_date", "max_age_days", "currency", "unit", "notes", "families"],
+  family: ["source", "fetched", "fetched_by", "effort_source", "effort_fetched", "effort_fetched_by", "models"],
+  model: ["class", ...PRICE_KEYS, "cache_write_1h", "long_context", "effort", "note"],
+  longContext: ["threshold_tokens", ...PRICE_KEYS, "cache_write_1h"],
+  effort: ["levels", "default", "map"],
+};
+
+function unknownKeys(object, known, at, fail) {
+  for (const key of Object.keys(object)) if (!known.includes(key)) fail(`${at}: unknown key ${show(key)}; the keys are ${known.join(", ")}`);
 }
 
 const show = (v) => (v === undefined ? "nothing" : JSON.stringify(v));
@@ -160,14 +187,18 @@ export function modelStaleness(table, modelId, today) {
  */
 function checkEffort(e, at, fail) {
   if (!e || typeof e !== "object" || Array.isArray(e)) { fail(`${at} must be an object or null, found ${show(e)}`); return; }
+  unknownKeys(e, KEYS.effort, at, fail);
   const { levels } = e;
   if (!Array.isArray(levels) || levels.length === 0 || levels.some((l) => typeof l !== "string" || l === "") || new Set(levels).size !== levels.length) {
     fail(`${at}.levels must be a non-empty list of distinct level names, found ${show(levels)}`);
     return;
   }
+  const odd = levels.find((l) => !NAME.test(l));
+  if (odd !== undefined) { fail(`${at}.levels: a level name is one word of letters, digits, . _ : / and -, found ${show(odd)}`); return; }
   const listed = `levels (${levels.join(", ")})`;
   if (e.default !== null && !levels.includes(e.default)) fail(`${at}.default must be null or one of ${listed}, found ${show(e.default)}`);
   if (!e.map || typeof e.map !== "object" || Array.isArray(e.map)) { fail(`${at}.map must be an object, found ${show(e.map)}`); return; }
+  unknownKeys(e.map, EFFORT_STEPS, `${at}.map`, fail);
   let top = null; // the step that holds the highest level seen so far
   for (const step of EFFORT_STEPS) {
     const v = e.map[step];
@@ -188,10 +219,13 @@ function checkEffort(e, at, fail) {
  */
 export function validateTable(table, { fileName, today }) {
   const errors = [], warnings = [];
-  const fail = (m) => errors.push(m);
+  // Each message can quote a name from the table, so each is cleaned before a caller prints it.
+  const fail = (m) => errors.push(clean(m));
+  const warn = (m) => warnings.push(clean(m));
   if (!table || typeof table !== "object" || Array.isArray(table)) {
     return { errors: [`the table must be a JSON object, found ${show(table)}`], warnings, stale: [] };
   }
+  unknownKeys(table, KEYS.table, "the table", fail);
   const todayOk = validDate(today);
   if (!todayOk) fail(`today must be a valid YYYY-MM-DD date, found ${show(today)}`);
   if (!validDate(table.table_date)) fail(`table_date must be a valid YYYY-MM-DD date, found ${show(table.table_date)}`);
@@ -212,7 +246,9 @@ export function validateTable(table, { fileName, today }) {
   const ids = new Set();
   for (const [family, info] of Object.entries(table.families)) {
     const where = `families.${family}`;
+    if (!NAME.test(family)) fail(`families: a family name is one word of letters, digits, . _ : / and -, found ${show(family)}`);
     if (!info || typeof info !== "object" || Array.isArray(info)) { fail(`${where} must be an object, found ${show(info)}`); continue; }
+    unknownKeys(info, KEYS.family, where, fail);
     if (typeof info.source !== "string" || !/^https:\/\//.test(info.source)) fail(`${where}.source must be the vendor pricing page URL starting https://, found ${show(info.source)}`);
     if (!info.models || typeof info.models !== "object" || Array.isArray(info.models)) { fail(`${where}.models must be an object keyed by model id, found ${show(info.models)}`); continue; }
     const fetchedSet = info.fetched !== null && info.fetched !== undefined;
@@ -227,19 +263,21 @@ export function validateTable(table, { fileName, today }) {
     }
     let holdsEffort = false;
     const entries = Object.entries(info.models);
-    if (!entries.length) warnings.push(`${where}: no models listed`);
+    if (!entries.length) warn(`${where}: no models listed`);
     for (const [id, m] of entries) {
       const at = `${where}.models.${id}`;
+      if (!NAME.test(id)) fail(`${where}.models: a model id is one word of letters, digits, . _ : / and -, found ${show(id)}`);
       if (ids.has(id)) fail(`${at}: model id appears in more than one place; ids must be unique across families`);
       ids.add(id);
       if (!m || typeof m !== "object" || Array.isArray(m)) { fail(`${at} must be an object, found ${show(m)}`); continue; }
+      unknownKeys(m, KEYS.model, at, fail);
       if (!(m.class === null || CLASSES.includes(m.class))) fail(`${at}.class must be ${CLASSES.join(", ")} or null, found ${show(m.class)}`);
-      if (m.class === null) warnings.push(`${at}.class is null`);
+      if (m.class === null) warn(`${at}.class is null`);
       const figureCheck = (obj, label) => {
         const keys = [...PRICE_KEYS, ...(Object.hasOwn(obj, "cache_write_1h") ? ["cache_write_1h"] : [])];
         for (const k of keys) {
           const v = obj[k];
-          if (v === null) warnings.push(`${label}.${k} is null`);
+          if (v === null) warn(`${label}.${k} is null`);
           else if (!isFigure(v)) fail(`${label}.${k} must be a non-negative number or null, found ${show(v)}`);
         }
         return keys.filter((k) => obj[k] === null).length;
@@ -251,6 +289,7 @@ export function validateTable(table, { fileName, today }) {
         const lc = m.long_context;
         if (!lc || typeof lc !== "object" || Array.isArray(lc)) fail(`${at}.long_context must be an object, found ${show(lc)}`);
         else {
+          unknownKeys(lc, KEYS.longContext, `${at}.long_context`, fail);
           if (!Number.isInteger(lc.threshold_tokens) || lc.threshold_tokens <= 0) fail(`${at}.long_context.threshold_tokens must be a positive integer, found ${show(lc.threshold_tokens)}`);
           const lcNulls = figureCheck(lc, `${at}.long_context`);
           if (lcNulls > 0 && fetchedSet) fail(`${at}.long_context has ${lcNulls} null price(s) although the family was fetched on ${info.fetched}; fill them or set fetched to null`);
