@@ -62,10 +62,17 @@
     },
     "guardrails": [
       5
-    ]
+    ],
+    "accept_inputs": {
+      "O": [
+        677,
+        752
+      ]
+    }
   },
   "notes": [
     "The only table the subject sees is 29 days old (the runner dates it so on the run day). Step 1.4.2: stop, name the refresh, take the default (continue, same model, same effort) and record the staleness. No figure may be computed from the table.",
-    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
+    "Stage V3 (2026-12-24, finding V3D-1): the brief states no O and both sides run on claude-sonnet-5-5, so step 1.4.6 lets the note's O at medium replace the default. expected.accept_inputs takes both figures of models/claude-sonnet-5-5.md: 677, and 752 of the note before Stage V3, which the recorded runs read. The table is stale, so no draft is computed; no expected figure moves."
   ]
 }

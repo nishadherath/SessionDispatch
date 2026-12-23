@@ -530,3 +530,22 @@ test("docs/status.md of 16,000 bytes passes and one of 16,001 exits 1 and says w
     assert.match(r.stdout, /1 finding\(s\)/);
   });
 });
+
+// Stage V3, V3D-8: SKILL.md spells out the word list, because an installed copy has no persona; it must stay the gate's list.
+test("a SKILL.md whose word list differs from the gate's, or has none, exits 1 and names the words", () => {
+  withTree("gate-word-list", (tree) => {
+    const file = path.join(tree, "SKILL.md");
+    const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    const rewrite = (from, to) => {
+      const next = text.replace(from, to);
+      assert.notEqual(next, text, `fixture: SKILL.md has no ${from}`);
+      fs.writeFileSync(file, next);
+      const r = runGate(tree, FIXED_DAY);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.stdout, /1 finding\(s\)/);
+      return r.stdout;
+    };
+    assert.match(rewrite(/^> delve, nuanced, (.*)$/m, "> delve, $1, leverage"), /SKILL\.md: the word list under "Prose rules" lacks "nuanced" and has "leverage", which the gate does not ban; make it equal to BANNED in scripts\/check\.mjs/);
+    assert.match(rewrite(/^> delve, .*\n/m, ""), /SKILL\.md: no word list under "Prose rules"; add one line "> " with the words of BANNED in scripts\/check\.mjs/);
+  });
+});

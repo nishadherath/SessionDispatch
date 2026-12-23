@@ -23,7 +23,7 @@ Price table: `pricing/<date>.json` (age N days).
 | Re-read set R | list with sizes, total | |
 | Handoff size H | | |
 | Kept after a compaction S | 30,000 unless measured | The harness's compaction record (its size after compacting, less B); else the step 1.2 default, said so |
-| Cache misses M | 0 unless measured | Review pauses longer than ttl expected; a model switch is one miss of the whole context |
+| Cache misses M | 0 unless measured | Default 0. A model switch is one miss of the whole context. A review pause longer than ttl that you expect is not counted here: step 5 tests it |
 | Rediscovery turns L | 0 when the unrecorded list is empty | |
 | Acceptance turns Ta | split only | |
 | Acceptance re-read Ra | split only | |

@@ -1,6 +1,6 @@
 ---
 stage: "<short stage name>"
-model: claude-sonnet-5-5        # exact model id the stage should run on
+model: <model id>               # exact id from the price table in force, never from memory
 effort: medium                  # low | medium | high | xhigh | max
 status: ready                   # ready | in-progress | done | blocked
 created: YYYY-MM-DD
