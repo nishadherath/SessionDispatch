@@ -15,13 +15,17 @@ const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 const docs = path.join(root, "docs");
 const dir = path.join(docs, "handoffs");
 const FIELDS = ["stage", "model", "effort", "status"];
+const QUESTIONS = ["ste100", "autonomy"];
+
+// Project text goes into the model's context: no control or invisible characters, at most 200.
+const clean = (value) => [...String(value).replace(/\s+/g, " ").replace(/[\p{C}\p{Default_Ignorable_Code_Point}]/gu, "")].slice(0, 200).join("");
 
 // The newest handoff by filename (names start with an ISO date, so a
 // plain string sort is a date sort). README.md is the template.
 function newestHandoff() {
   let names;
   try {
-    names = fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(n));
+    names = fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+\.md$/.test(n));
   } catch {
     return null;
   }
@@ -44,7 +48,7 @@ function frontMatter(file) {
   if (!m) return out;
   for (const line of m[1].split(/\r?\n/)) {
     const kv = line.match(/^([a-z_]+):\s*"?([^"#]*?)"?\s*(#.*)?$/i);
-    if (kv && FIELDS.includes(kv[1])) out[kv[1]] = kv[2].trim();
+    if (kv && FIELDS.includes(kv[1])) out[kv[1]] = clean(kv[2].trim());
   }
   return out;
 }
@@ -55,8 +59,8 @@ function unanswered() {
   try {
     const prefs = JSON.parse(fs.readFileSync(path.join(docs, "operator-preferences.json"), "utf8"));
     return Object.entries(prefs.questions || {})
-      .filter(([, q]) => q && q.answer === null)
-      .map(([key, q]) => `${key}: ${q.question}`);
+      .filter(([key, q]) => QUESTIONS.includes(key) && q && q.answer === null)
+      .map(([key, q]) => `${key}: ${clean(q.question)}`);
   } catch {
     return [];
   }
@@ -69,7 +73,7 @@ const name = newestHandoff();
 if (name) {
   const fm = frontMatter(path.join(dir, name));
   const summary = FIELDS.filter((k) => fm[k]).map((k) => `${k}=${fm[k]}`).join(", ");
-  lines.push(`[operator-protocol] Active handoff: docs/handoffs/${name}${summary ? ` (${summary})` : ""}. If you are the session taking it over, read it first and check your own model/effort against its front matter before doing anything else.`);
+  lines.push(`[operator-protocol] Active handoff: docs/handoffs/${clean(name)}${summary ? ` (${summary})` : ""}. If you are the session taking it over, read it first and check your own model/effort against its front matter before doing anything else.`);
 } else {
   lines.push("[operator-protocol] No handoff on file yet (docs/handoffs/ holds only the template).");
 }
