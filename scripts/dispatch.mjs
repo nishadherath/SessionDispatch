@@ -8,7 +8,8 @@
 // Not here: the guardrails, the task type, the adversarial pass. Those are
 // the record's; the calculator only multiplies.
 //
-// Exit codes: 0 computed; 1 an input or table error, named with its fix;
+// Exit codes: 0 computed; 1 an input error, or a table that breaks a rule of
+// scripts/price-table.mjs (nothing computed), named with its fix;
 // 2 a model it needs is in a family past max_age_days from its fetched date,
 // nothing computed (step 1.4.2; the rule is scripts/price-table.mjs's); 3 a price
 // is null, verdict incomplete (step 1.4.4). The date is the local calendar
@@ -22,7 +23,7 @@ import {
   COORD_F_DEFAULT, COORD_O_DEFAULT, COORD_MISSES_DEFAULT, coordContinues, coordMisses, formulaHas, validateInputs, findModel, resolveModel, modelForClass, missingPrices,
   growth, continueSide, freshSide, piecesPlan, draftVerdict, breakEven, splitCost, pieceCost, coordCost, planCoord, roundTo, parseTokens,
 } from "./dispatch-core.mjs";
-import { effortLevel, localToday, familyAgeDays, modelStaleness } from "./price-table.mjs";
+import { EFFORT_STEPS, effortLevel, localToday, familyAgeDays, modelStaleness, validateTable } from "./price-table.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SYMBOLS = [...REQUIRED_SYMBOLS, ...OPTIONAL_SYMBOLS];
@@ -83,6 +84,7 @@ function readInputs() {
   return inp;
 }
 
+/** The table the run prices from. It must meet every rule of scripts/price-table.mjs, as at the gate; a null price is not a fault here (exit 3 later). */
 function loadTable(inp) {
   const dir = path.join(ROOT, "pricing");
   let file = inp.table;
@@ -94,9 +96,8 @@ function loadTable(inp) {
   let table;
   try { table = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { die(1, `cannot read ${file} as JSON (${e.message})`); }
   const today = inp.today ?? localToday();
-  const age = Math.round((Date.parse(today) - Date.parse(table.table_date)) / 86400000);
-  if (!Number.isFinite(age)) die(1, `cannot date the table: table_date ${table.table_date}, today ${today}; both must be YYYY-MM-DD`);
-  if (age < 0) die(1, `${file}: table_date ${table.table_date} is after today ${today}; fix the table or --today`);
+  const { errors } = validateTable(table, { fileName: file, today });
+  if (errors.length) die(1, [`${shown(file)} breaks ${errors.length} rule(s) of a price table, so nothing is computed:`, ...errors, "Correct the table (node scripts/check-pricing.mjs --table <file> lists the same faults), or --today."]);
   return { table, file, today };
 }
 
@@ -313,6 +314,7 @@ function main() {
     for (const k of ["T", "F", "O", "R", "B", "M"]) if (p[k] !== undefined) p[k] = parseTokens(p[k]);
     const bad = ["T", "F", "O", "R"].filter((k) => !(Number.isFinite(p[k]) && p[k] >= 0));
     if (bad.length || !(Number.isInteger(p.T) && p.T >= 1)) die(1, `piece "${p.name}": ${bad.concat(Number.isInteger(p.T) ? [] : ["T"]).join(", ")} must be non-negative numbers (T whole, 1 or more)`);
+    if (![undefined, null, "", ...EFFORT_STEPS].includes(p.effort)) die(1, `piece "${p.name}": effort must be one of ${EFFORT_STEPS.join(", ")}, or left out, found ${JSON.stringify(p.effort)}`);
     const m = resolveModel(table, String(p.model), current.family);
     if (!m) die(1, `piece "${p.name}": model ${p.model} not in the table; models listed: ${listModels(table)}`);
     if (missingPrices(m, ttl).length) die(3, `piece "${p.name}": price of ${m.id} unknown (${missingPrices(m, ttl).join(", ")}); step 1.4.4`);

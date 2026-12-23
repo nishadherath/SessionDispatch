@@ -4,10 +4,11 @@
 // test touches the network. Exit codes under test: 0 written (or would be, with --dry-run),
 // 1 usage, 3 nothing to write now, 4 source unreadable, 5 invalid table, 6 cannot write.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { FIXTURES, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 
@@ -480,4 +481,40 @@ test("a body with no content-length stops at the cap: the bytes read are counted
       assert.deepEqual(names(path.join(root, "pricing")), [`${LOCAL}.json`]);
     });
   } finally { rm(dir); }
+});
+
+// Stage V2 (finding P4-2): two pulls at one time. A preload module stands in for the other pull:
+// it writes the table at the moment this run has closed its temporary file, after every look at
+// the folder, so the test does not depend on timing.
+const preload = (dir, body) => { const f = path.join(dir, "preload.mjs"); fs.writeFileSync(f, `import fs from "node:fs";\n${body}\n`); return pathToFileURL(f).href; };
+const pullWith = (s, hookUrl, args) => {
+  const r = spawnSync(process.execPath, ["--import", hookUrl, s.script, "--today", TODAY, ...args], { cwd: s.dir, encoding: "utf8" });
+  return { ...r, out: `${r.stdout}${r.stderr}` };
+};
+const NO_LINKS = 'fs.linkSync = () => { throw Object.assign(new Error("no links here"), { code: "ENOTSUP" }); };';
+
+test("a table that another pull wrote in the meantime stays: exit 3, its bytes kept, no temporary file (P4-2)", () => {
+  for (const links of [true, false]) {
+    sandbox((s) => {
+      put(s.remote, REMOTE);
+      const dest = path.join(s.pricing, `${REMOTE}.json`), other = tableText(REMOTE).replace('"input": 1,', '"input": 7,');
+      const url = preload(s.dir, `const { openSync, closeSync } = fs; let mine; fs.openSync = (p, ...a) => { const fd = openSync(p, ...a); if (String(p).includes(".json.tmp-")) mine = fd; return fd; };\nfs.closeSync = (fd) => { closeSync(fd); if (fd === mine) { mine = undefined; fs.writeFileSync(${JSON.stringify(dest)}, ${JSON.stringify(other)}); } };\n${links ? "" : NO_LINKS}`);
+      const r = pullWith(s, url, ["--from", s.remote]);
+      assert.equal(r.status, 3, r.out);
+      assert.match(r.stderr, /2026-12-12\.json already exists \(another pull wrote it/);
+      assert.doesNotMatch(r.stdout, /wrote/);
+      assert.equal(fs.readFileSync(dest, "utf8"), other);
+      assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${REMOTE}.json`]);
+    });
+  }
+});
+
+test("a file system with no hard links still gets the table, byte for byte (P4-2)", () => {
+  sandbox((s) => {
+    put(s.remote, REMOTE);
+    const r = pullWith(s, preload(s.dir, NO_LINKS), ["--from", s.remote]);
+    assert.equal(r.status, 0, r.out);
+    assert.equal(fs.readFileSync(path.join(s.pricing, `${REMOTE}.json`), "utf8"), tableText(REMOTE));
+    assert.deepEqual(names(s.pricing), [`${LOCAL}.json`, `${REMOTE}.json`]);
+  });
 });

@@ -83,18 +83,20 @@ function isPriced(model) {
 
 const familyIsPriced = (info) => Object.values(info?.models ?? {}).some(isPriced);
 
+// The days a table's figures may age. A value that validateTable refuses (above the limit, not a
+// whole number, missing) counts as the limit: a fault in the field never turns the stale check off.
 function maxAge(table) {
-  return Number.isInteger(table?.max_age_days) && table.max_age_days >= 1 ? table.max_age_days : null;
+  const days = table?.max_age_days;
+  return Number.isInteger(days) && days >= 1 && days <= MAX_AGE_DAYS_LIMIT ? days : MAX_AGE_DAYS_LIMIT;
 }
 
 /**
  * The families that hold a numeric figure and were fetched more than `max_age_days` before
- * `today`: [{ family, fetched, ageDays }]. Empty when max_age_days is not a positive integer
- * (validateTable reports that) or when `today` is not a date.
+ * `today`: [{ family, fetched, ageDays }]. Empty when `today` is not a date. A max_age_days that
+ * validateTable refuses counts as MAX_AGE_DAYS_LIMIT.
  */
 export function staleFamilies(table, today) {
   const limit = maxAge(table);
-  if (limit === null) return [];
   const out = [];
   for (const [family, info] of Object.entries(table?.families ?? {})) {
     if (!familyIsPriced(info)) continue;
@@ -144,9 +146,8 @@ export function effortLevel(model, step) {
 export function modelStaleness(table, modelId, today) {
   for (const [family, info] of Object.entries(table?.families ?? {})) {
     if (!Object.hasOwn(info?.models ?? {}, modelId)) continue;
-    const limit = maxAge(table);
     const ageDays = familyAgeDays(table, family, today);
-    const stale = isPriced(info.models[modelId]) && limit !== null && ageDays !== null && ageDays > limit;
+    const stale = isPriced(info.models[modelId]) && ageDays !== null && ageDays > maxAge(table);
     return { stale, family, fetched: info.fetched ?? null, ageDays };
   }
   return null;

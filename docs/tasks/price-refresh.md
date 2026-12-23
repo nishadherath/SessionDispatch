@@ -48,7 +48,8 @@ while the main checkout holds `main`.
    than 7, there is nothing to do: report "no refresh needed", with the
    number and the table date, and end the run. If the number is 7 or
    more, or the line starts with `none`, go to step 3. If the command
-   fails, stop and report. (The pull in step 1 already brings in a table
+   fails, stop and report: exit 1 means that a rule refuses the table, and
+   each fault is named. (The pull in step 1 already brings in a table
    that another machine pushed; `node scripts/pricing-pull.mjs` is for a
    copy of the skill outside this repository.)
 3. **Make the new table.** Run `node scripts/pricing-new.mjs`. It copies the

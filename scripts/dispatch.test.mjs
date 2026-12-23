@@ -261,3 +261,56 @@ test("a session or a planned piece with less than its room is named; Mo keeps it
   assert.equal(gap.status, 3, gap.stderr);
   assert.match(gap.stdout, /^Draft verdict: incomplete: price of claude-sonnet-5-5 \(cache_write_1h\) unknown\.$/m);
 });
+
+// Stage V2 (findings P4-1 and P1-6): the calculator applies the table rules when it loads a table.
+test("a table that breaks a rule is refused with the fault named: exit 1 and no figure (P4-1, P1-6)", () => {
+  const dir = tmpDir("table-rules");
+  try {
+    const good = JSON.parse(fs.readFileSync(path.join(ROOT, "pricing", "2026-12-13.json"), "utf8"));
+    const file = path.join(dir, "2026-12-13.json");
+    const go = (mutate, day = "2026-12-13") => {
+      const t = structuredClone(good);
+      mutate(t);
+      fs.writeFileSync(file, JSON.stringify(t));
+      const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), "--json", "docs/dispatch/2026-12-24-example-t1-again.json", "--table", file, "--today", day], { cwd: ROOT, encoding: "utf8" });
+      return { status: r.status, stdout: r.stdout, out: `${r.stdout}${r.stderr}` };
+    };
+    assert.equal(go(() => {}).status, 0, "the unchanged table is accepted, or this test proves nothing");
+    const effort = (t) => t.families.anthropic.models["claude-opus-5-5"].effort;
+    for (const [mutate, fault] of [
+      [(t) => { t.max_age_days = 30; }, /max_age_days must be at most 14 .*found 30/],
+      [(t) => { t.max_age_days = "14"; }, /max_age_days must be a positive integer, found "14"/],
+      [(t) => { t.max_age_days = null; }, /max_age_days must be a positive integer, found null/],
+      [(t) => { t.max_age_days = 14.5; }, /max_age_days must be a positive integer, found 14\.5/],
+      [(t) => { delete t.max_age_days; }, /max_age_days must be a positive integer, found nothing/],
+      [(t) => { effort(t).map.xhigh = "ultra"; }, /claude-opus-5-5\.effort\.map\.xhigh must be one of levels .*found "ultra"/],
+      [(t) => { effort(t).map.max = "low"; }, /claude-opus-5-5\.effort\.map goes down: max is "low"/],
+    ]) {
+      // 2027-01-01 is 26 days after the figures were read: the age that a raised limit used to hide.
+      const r = go(mutate, "2027-01-01");
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.out, fault);
+      assert.equal(r.stdout, "");
+    }
+    assert.equal(go(() => {}, "2027-01-01").status, 2, "a valid table with old figures is stale, not faulty");
+  } finally { rm(dir); }
+});
+
+test("a piece's effort is one of the five steps or left out; another word exits 1 and names them (P1-6)", () => {
+  const dir = tmpDir("piece-effort");
+  try {
+    const inp = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "dispatch", "2026-12-24-example-t1-again.json"), "utf8"));
+    const go = (effort) => {
+      const file = path.join(dir, "inputs.json");
+      const pieces = inp.pieces.map((p, i) => (i === 0 ? { ...p, effort } : p));
+      fs.writeFileSync(file, JSON.stringify({ ...inp, pieces }));
+      return spawnSync(process.execPath, [path.join(ROOT, "scripts", "dispatch.mjs"), "--json", file, "--table", "pricing/2026-12-13.json", "--today", "2026-12-13"], { cwd: ROOT, encoding: "utf8" });
+    };
+    for (const effort of ["ultra", "High", 3]) {
+      const r = go(effort);
+      assert.equal(r.status, 1, String(effort));
+      assert.match(r.stderr, new RegExp(`piece "rule and calculator": effort must be one of low, medium, high, xhigh, max, or left out, found ${JSON.stringify(effort)}`));
+    }
+    for (const effort of ["max", "", undefined]) assert.equal(go(effort).status, 0, String(effort));
+  } finally { rm(dir); }
+});

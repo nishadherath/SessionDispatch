@@ -2,6 +2,13 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Stage V2, the price rules (findings P4-1, P1-6, P4-2 and P4-3). The calculator refuses a
+  price table that breaks a rule of the table (exit 1, each fault named); before, a `max_age_days` above
+  14, or one that is not a whole number, turned the stale check off. It also refuses a piece whose
+  effort is not one of the five steps. Two `pricing-pull.mjs` runs at one time no longer replace each
+  other's table: the second gives exit 3. `check-pricing.mjs --age` gives exit 1 and the faults, not
+  an age, for a table that is not valid.
+
 - 2026-12-24: `session-cost.mjs`, `value-report.mjs`, `price-alarm.mjs` and `eval/run.mjs` now run
   when they are started through a symlink or a junction. Before, they exited 0 and did nothing.
   Run `node scripts/install.mjs` to update an installed copy.
