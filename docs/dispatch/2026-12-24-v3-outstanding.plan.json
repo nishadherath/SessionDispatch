@@ -98,7 +98,7 @@
       "outward": [],
       "approval": null,
       "reason": "a wrong scorer spoils paid runs",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {
