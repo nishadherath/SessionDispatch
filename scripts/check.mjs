@@ -49,7 +49,8 @@ const INSTALLED_FOLDER_ITEMS = ["pricing/", "templates/", "examples/", "models/"
 const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Model and effort", "## Numbers"];
 
 // Prose rules from the persona's section 14.1. The list is spelt out here
-// so the check names the word it found; this file is not itself linted.
+// so the check names the word it found, and checkWordList holds SKILL.md's
+// copy to it; this file is not itself linted.
 const EM_DASH = "—";
 const BANNED = [
   "delve", "nuanced", "tapestry", "robust", "multifaceted", "landscape",
@@ -420,6 +421,22 @@ function checkSkill() {
     if (!text.split(/\r?\n/).some((l) => l.startsWith(section))) fail(file, `missing section starting "${section}"`);
   }
   if (!text.includes("max_age_days")) fail(file, "step 1.4 must name max_age_days");
+  checkWordList(file, text);
+}
+
+// SKILL.md spells out the banned words, because the persona is not in an installed copy (Stage V3, V3D-8). The list is
+// the first quoted line after "Prose rules"; its words are separated by commas, a phrase stands in double quotes.
+function checkWordList(file, text) {
+  const lines = text.split(/\r?\n/);
+  const from = lines.findIndex((l) => l.startsWith("Prose rules "));
+  const end = lines.findIndex((l, i) => i > from && l.startsWith("## "));
+  const line = from < 0 ? undefined : lines.slice(from, end).find((l) => l.startsWith("> "));
+  if (line === undefined) return fail(file, 'no word list under "Prose rules"; add one line "> " with the words of BANNED in scripts/check.mjs');
+  const words = line.slice(2).split(",").map((w) => w.trim().replace(/^"(.*)"$/, "$1"));
+  const quoted = (list) => list.map((w) => `"${w}"`).join(", ");
+  const lacks = BANNED.filter((w) => !words.includes(w)), extra = words.filter((w) => !BANNED.includes(w));
+  const faults = [...(lacks.length ? [`lacks ${quoted(lacks)}`] : []), ...(extra.length ? [`has ${quoted(extra)}, which the gate does not ban`] : [])];
+  if (faults.length) fail(file, `the word list under "Prose rules" ${faults.join(" and ")}; make it equal to BANNED in scripts/check.mjs`);
 }
 
 // The model notes (models/<model id>.md, SKILL.md step 1.4.6). A note holds vendor facts that
