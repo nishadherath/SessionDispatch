@@ -333,3 +333,14 @@ test("oldestPricedFamily names the family with the greatest age; unpriced famili
   for (const info of Object.values(t.families)) info.models = {};
   assert.equal(oldestPricedFamily(t, "2026-11-10"), null);
 });
+
+test("a max_age_days that the rules refuse counts as the limit of 14, so it never turns the stale check off (P4-1)", () => {
+  const model = { class: "opus", input: 2, output: 10, cache_read: 0.1, cache_write: 2.5 };
+  for (const days of [30, "14", null, 14.5, 0, -1, undefined, 14]) {
+    const t = { max_age_days: days, families: { a: { fetched: "2026-12-01", models: { m: model } } } };
+    assert.deepEqual([staleFamilies(t, "2026-12-15").length, staleFamilies(t, "2026-12-16").length], [0, 1], String(days));
+    assert.deepEqual([modelStaleness(t, "m", "2026-12-15").stale, modelStaleness(t, "m", "2026-12-16").stale], [false, true], String(days));
+  }
+  const strict = { max_age_days: 7, families: { a: { fetched: "2026-12-01", models: { m: model } } } };
+  assert.equal(modelStaleness(strict, "m", "2026-12-09").stale, true, "a smaller limit still holds");
+});

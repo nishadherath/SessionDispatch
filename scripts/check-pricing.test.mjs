@@ -39,7 +39,7 @@ test('portable checker validates tables and rejects invalid, future and stale fi
 
 // A9 (acceptance 2026-12-12): step 2 of docs/tasks/price-refresh.md asked a model to count days.
 // `--age` prints the number, so the task compares two numbers.
-test('--age prints the age in days of the oldest priced family first, and exits 0 whatever the table says', () => {
+test('--age prints the age in days of the oldest priced family first, and exits 0 for a valid table, stale or not', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-price-age-'));
   try {
     const scripts = path.join(temp, 'scripts'), pricing = path.join(temp, 'pricing');
@@ -65,8 +65,23 @@ test('--age prints the age in days of the oldest priced family first, and exits 
     assert.match(age('2026-12-13').stdout, /^11 days: /);
     // A table past its limit is still reported with its age (the gate and the validator judge it, not --age).
     assert.equal(age('2027-01-30').status, 0);
+    // P4-3: a table that the gate refuses gives no age line. Each of these gave one, with exit 0:
+    // a fetched date in the future ("-7 days"), a priced family with no fetched date (not counted), a raised limit.
+    const good = structuredClone(table.families);
+    for (const [mutate, fault] of [
+      [(t) => { t.families.older.fetched = '2026-12-19'; t.families.newer.fetched = '2026-12-19'; }, /families\.older\.fetched 2026-12-19 is in the future/],
+      [(t) => { t.families.older.fetched = null; }, /families\.older: b holds a numeric figure but fetched is null/],
+      [(t) => { t.max_age_days = 30; }, /max_age_days must be at most 14/],
+    ]) {
+      mutate(table);
+      r = age('2026-12-12');
+      assert.equal(r.status, 1, r.stdout);
+      assert.equal(r.stdout, '');
+      assert.match(r.stderr, fault);
+      table.families = structuredClone(good); table.max_age_days = 14;
+    }
     // No family holds a figure: no age, and the task goes on to step 3.
-    for (const f of Object.values(table.families)) f.models = { x:nulls };
+    for (const [name, f] of Object.entries(table.families)) f.models = { [`x-${name}`]:nulls };
     r = age('2026-12-12');
     assert.equal(r.status, 0);
     assert.match(r.stdout, /^none: no family holds a figure/);

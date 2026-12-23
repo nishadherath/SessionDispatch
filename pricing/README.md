@@ -32,7 +32,7 @@ in it is stale; the command prints that on stderr.
 |---|---|
 | 0 | Written (with `--dry-run`: would be written) |
 | 1 | Usage fault: a flag or a value |
-| 3 | Nothing to write now: nothing newer there, or the newer table is dated after the local day (run again tomorrow) |
+| 3 | Nothing to write now: nothing newer there, or the newer table is dated after the local day (run again tomorrow), or another pull wrote the same table while this one ran |
 | 4 | The source could not be read (network, HTTP status, folder) |
 | 5 | The newest table there is invalid; nothing written |
 | 6 | The new table could not be written into this copy's `pricing/` folder |

@@ -203,9 +203,13 @@ function openSource({ repo, from }) {
   };
 }
 
-/** Temp file, then rename: an interrupted run never leaves half a table. Never overwrites. */
+/**
+ * Temp file, then a hard link at the table's name: an interrupted run never leaves half a table,
+ * and the link fails when the name is taken, so a table that another pull wrote in the meantime
+ * stays (a rename would replace it). On a file system with no hard links, an exclusive copy: it
+ * refuses a taken name too, but an interruption can leave a part of a table.
+ */
 function writeNew(dest, data) {
-  if (fs.existsSync(dest)) throw new Stop(3, "current", `${dest} already exists; it is never overwritten`);
   const tmp = `${dest}.tmp-${process.pid}`;
   let made = false; // true only once this run has created tmp: a file of that name that it did not make is never removed
   try {
@@ -213,11 +217,14 @@ function writeNew(dest, data) {
     const fd = fs.openSync(tmp, "wx"); // fails if the name is taken, so a stranger's file is never opened
     made = true;
     try { fs.writeFileSync(fd, data); } finally { fs.closeSync(fd); }
-    fs.renameSync(tmp, dest);
-    made = false; // renamed: tmp no longer exists
+    try { fs.linkSync(tmp, dest); } catch (e) {
+      if (e.code === "EEXIST") throw e;
+      fs.copyFileSync(tmp, dest, fs.constants.COPYFILE_EXCL);
+    }
   } catch (e) {
+    if (made && e.code === "EEXIST") throw new Stop(3, "current", `${dest} already exists (another pull wrote it after this one started); it is never overwritten`);
     throw new Stop(6, "write-error", `cannot write ${dest}: ${describeError(e)}; make ${path.dirname(dest)} a writable folder, then run this command again`);
-  } finally { if (made) fs.rmSync(tmp, { force: true }); }
+  } finally { if (made) fs.rmSync(tmp, { force: true, maxRetries: 3, retryDelay: 100 }); }
 }
 
 async function pull({ flags, values }) {

@@ -70,6 +70,7 @@ with: a session on a model the newest table no longer lists needs the older one.
 | SessionDispatch T2 2026-12-24 | formula 2026-12-24: the room of a piece, the coordinator's misses; example, scenarios, tests | opus | high | n/a | 36 | 12,390 (11,584 after the first call) | 2,405 | 8 to 12 (estimate) | 6.700 | transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22, priced before the last commit; largest context 362,879, one compaction |
 | SessionDispatch T2 proof 2026-12-24 | 6 evaluation subjects, decision D36 (`claude -p`, calculator arm) | sonnet | medium | n/a | n/a | n/a | n/a | 8 (estimate) | 8.86 | each run's `usage.json` under `eval/runs/2026-12-24/`, table 2026-12-22 |
 | SessionDispatch V1 2026-12-24 | the red CI: a main-module check, one test, the tree copy, the annotation step | sonnet | high | n/a | 63 | n/a | n/a | n/a | 2.506 | transcript 27531666-e8ba-44b6-85b2-76024457a620, table 2026-12-22, priced before the last commit |
+| SessionDispatch V2 2026-12-24 | the price rules: four findings, their tests, nine seeded faults; also the D36 runs' reading and the merge of V1 | opus | high | n/a | n/a | n/a | n/a | 2 to 4 (estimate, for sonnet) | about 3.34 | transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, its total of 10.177 less 6.838 at the end of T2, table 2026-12-22, before the last commit |
 
 ## Notes on the rows
 

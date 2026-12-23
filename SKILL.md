@@ -264,7 +264,9 @@ unmeasured, use 25,000 and say so.
    scripts/pricing-new.mjs`), and take the default (continue, same
    model, same effort) with the staleness
    recorded. The reason: a verdict from a stale price is a guess
-   dressed as arithmetic.
+   dressed as arithmetic. The calculator also refuses a table that
+   breaks a rule of the table (exit 1, each fault named), such as a
+   `max_age_days` above 14: correct the field, never the rule.
 3. Find the rows for the model you are on and the models you are
    considering. Each row carries `input`, `output`, `cache_read`,
    `cache_write` (the 5-minute write) and, where the vendor sells one,
