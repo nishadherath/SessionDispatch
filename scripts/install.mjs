@@ -180,6 +180,34 @@ function copyPayload(target) {
   for (const rel of files) writeAtomic(abs(target, rel), fs.readFileSync(abs(ROOT, rel)));
 }
 
+// A cloned project can hold a link (Git stores one), so a write "into the project" can land
+// outside it, in the user's own settings for example. Before the first write, each existing part
+// of each destination is examined: a link must end inside the project, and a part that must hold
+// a file must be a folder. A link in the user's own home folder is the user's choice: not checked.
+function refuseOutside(root, destinations) {
+  if (!fs.existsSync(root)) return;
+  const realRoot = fs.realpathSync.native(root);
+  for (const dest of destinations) {
+    const parts = path.relative(root, dest).split(path.sep);
+    let at = root;
+    for (const [i, part] of parts.entries()) {
+      at = path.join(at, part);
+      let stat;
+      try { stat = fs.lstatSync(at); } catch (e) {
+        if (e.code === "ENOENT") break;
+        die(`cannot examine ${at} (${e.message}); nothing written`);
+      }
+      if (stat.isSymbolicLink()) {
+        let real;
+        try { real = fs.realpathSync.native(at); } catch (e) { die(`${at} is a link that leads nowhere (${e.code}); nothing written, remove or correct it and rerun`); }
+        const rel = path.relative(realRoot, real);
+        if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) die(`${at} is a link to ${real}, outside ${root}; nothing written. Remove the link, or run the command on the folder that it names if you mean to write there`);
+      }
+      if (i < parts.length - 1 && !fs.statSync(at).isDirectory()) die(`${at} is not a folder and ${dest} would go below it; nothing written, move it and rerun`);
+    }
+  }
+}
+
 // --- --check -------------------------------------------------------------
 
 const fingerprint = (file) => {
@@ -450,6 +478,8 @@ function statusSkeleton() {
 function preferencesSkeleton() {
   const prefs = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "operator-preferences.json"), "utf8"));
   for (const q of Object.values(prefs.questions ?? {})) { q.answer = null; q.asked = null; q.recorded = null; q.note = null; }
+  // A standing approval is the operator's yes for one project. A new project has none.
+  prefs.approvals = {};
   return JSON.stringify(prefs, null, 2) + "\n";
 }
 
@@ -503,7 +533,9 @@ function runSeed() {
   const repo = path.resolve(seedRepo);
   if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) die(`${repo} is not a directory; create the project folder (and git init it) first`);
   if (repo.toLowerCase() === ROOT.toLowerCase()) die("the seed target is this repository; give the new project's folder");
-  const plan = seedItems(repo).map((it) => {
+  const items = seedItems(repo);
+  refuseOutside(repo, items.map((it) => abs(repo, it.rel)));
+  const plan = items.map((it) => {
     const dest = abs(repo, it.rel);
     if (!fs.existsSync(dest)) return { ...it, dest, state: "create" };
     const existing = fs.readFileSync(dest);
@@ -538,7 +570,12 @@ function runInstall() {
   if (harnesses.length === 0 && !project) harnesses = ["claude"];
   const unknown = harnesses.filter((h) => !HARNESSES[h]);
   if (unknown.length) die(`unknown harness ${unknown.join(", ")}; known: ${Object.keys(HARNESSES).join(", ")}, all`);
-  payloadFiles();
+  const files = payloadFiles();
+  // Judged before the first write of any copy, so a refused project leaves nothing half done.
+  if (project) {
+    const root = path.resolve(project);
+    refuseOutside(root, files.map((rel) => abs(path.join(root, ".claude", "skills", NAME), rel)));
+  }
 
   // The user copy is the path every pointer block refers to when a harness
   // has no skill folder of its own.

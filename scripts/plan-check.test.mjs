@@ -4,7 +4,7 @@
 // model ids are written into a temp folder, so a price refresh cannot change these results; only the
 // shipped template is judged against the tree's newest table.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test, { after } from "node:test";
@@ -570,7 +570,7 @@ test("an installed copy finds pricing/ beside scripts/, and importing it prints 
 
 // A repository with one branch for each save-point case; commit dates are set so ages are known.
 function repository() {
-  const dir = path.join(work, "repo");
+  const dir = fs.mkdtempSync(path.join(work, "repo-"));
   fs.mkdirSync(path.join(dir, "docs", "dispatch"), { recursive: true });
   const empty = path.join(work, "gitconfig");
   fs.writeFileSync(empty, "");
@@ -633,4 +633,20 @@ test("--progress outside a repository: the plan states with repository false, ex
   const none = run(SCRIPT, [write(plan()), "--table", TABLE_FILE, "--today", TODAY, "--progress"], { cwd: work, env: { GIT_CEILING_DIRECTORIES: path.dirname(work) } });
   assert.equal(none.status, 3, none.out);
   assert.match(none.stderr, /[Gg]it/);
+});
+
+// --- the security review of 2026-12-24 (V3E) ------------------------------
+
+// A harmless system program under the name git.exe: were it run in place of Git, it would refuse
+// Git's arguments and the check would exit 3.
+test("V3E-3: a git.exe in the project folder does not run in place of Git", { skip: process.platform === "win32" ? false : "only Windows searches the working folder for a program" }, () => {
+  const { dir, save } = repository();
+  save("claude/x-P1", "work", 1);
+  fs.copyFileSync(path.join(process.env.SystemRoot, "System32", "where.exe"), path.join(dir, "git.exe"));
+  const file = write(plan([piece("P1", { state: "running" })]), path.join(dir, "docs", "dispatch"));
+  // The Claude Code shell sets this variable, which hides the fault; a usual terminal does not.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "nodefaultcurrentdirectoryinexepath"));
+  const r = spawnSync(process.execPath, [SCRIPT, file, "--table", TABLE_FILE, "--today", TODAY, "--progress"], { cwd: dir, env, encoding: "utf8" });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.match(r.stdout, /P1 running: claude\/x-P1/);
 });

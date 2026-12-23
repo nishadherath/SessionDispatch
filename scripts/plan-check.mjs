@@ -557,7 +557,21 @@ export function newestTable() {
   return readTable(file);
 }
 
-const git = (cwd, args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+// On Windows a bare program name is looked for in the working folder before PATH, so a git.exe in a
+// cloned project would run in place of Git. Git is started by its full path, from PATH alone; an
+// entry that is not absolute names a place relative to the working folder and is left out.
+function gitProgram() {
+  if (process.platform !== "win32") return "git";
+  for (const entry of (process.env.PATH ?? "").split(path.delimiter)) {
+    const dir = entry.replaceAll('"', "");
+    if (!path.isAbsolute(dir)) continue;
+    const file = ["git.exe", "git.com"].map((name) => path.join(dir, name)).find((f) => fs.existsSync(f));
+    if (file) return file;
+  }
+  throw new Error("git.exe is in no folder of PATH; install Git or add its folder to PATH");
+}
+
+const git = (cwd, args) => execFileSync(gitProgram(), ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024, windowsHide: true });
 
 function repositoryOf(planFile) {
   const tried = [path.dirname(path.resolve(planFile)), process.cwd()];

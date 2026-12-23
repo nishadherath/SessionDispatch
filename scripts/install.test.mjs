@@ -543,3 +543,84 @@ test("the installed hook runs: arm, then refuse a start with no line", () => {
     else assert.match(out.systemMessage, /session-dispatch hook/);
   });
 });
+
+// --- the security review of 2026-12-24 (V3E) ------------------------------
+
+test("V3E-2: a seeded project has no standing approval, and the copied protocol claims none", () => {
+  withDirs("seed-approvals", (home, repo) => {
+    assert.equal(install(home, ["--seed", repo]).status, 0);
+    assert.deepEqual(readJson(path.join(repo, "docs", "operator-preferences.json")).approvals, {});
+    assert.doesNotMatch(fs.readFileSync(path.join(repo, "docs", "operator-protocol.md"), "utf8"), /push_origin/);
+  });
+});
+
+// A folder link: a junction on Windows, which needs no right that a symbolic link needs.
+function linkDir(t, target, at) {
+  try {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at, "junction");
+    return true;
+  } catch (e) {
+    if (e.code !== "EPERM" && e.code !== "EACCES") throw e;
+    t.skip(`links are refused here (${e.code})`);
+    return false;
+  }
+}
+const treeOf = (dir) => listAll(dir).map((f) => f.split(path.sep).join("/")).sort();
+
+for (const [label, link] of [["the .claude folder", ".claude"], ["the skill folder", ".claude/skills/session-dispatch"], ["a folder below the skill folder", ".claude/skills/session-dispatch/scripts"]]) {
+  test(`V3E-4: --project stops before the first write when ${label} is a link out of the project`, (t) => {
+    withDirs("project-link", (home, repo) => {
+      const outside = path.join(home, "outside");
+      fs.mkdirSync(outside);
+      fs.writeFileSync(path.join(outside, "SKILL.md"), "not ours\n");
+      if (!linkDir(t, outside, path.join(repo, ...link.split("/")))) return;
+      for (const extra of [[], ["--dry-run"], ["--harness", "all"]]) {
+        const r = install(home, ["--project", repo, ...extra]);
+        assert.equal(r.status, 1, r.out);
+        assert.match(r.stderr, /is a link to .*outside.*nothing written/s);
+        assert.ok(r.stderr.includes(path.join(repo, ...link.split("/"))), `the link is named: ${r.stderr}`);
+        assert.deepEqual(treeOf(outside), ["SKILL.md"]);
+        assert.equal(fs.readFileSync(path.join(outside, "SKILL.md"), "utf8"), "not ours\n");
+        assert.deepEqual(fs.readdirSync(home), ["outside"], "no user copy either");
+      }
+    });
+  });
+}
+
+test("V3E-4: --seed does not write through .claude into the user's settings", (t) => {
+  withDirs("seed-link", (home, repo) => {
+    const userClaude = path.join(home, ".claude");
+    fs.mkdirSync(userClaude);
+    const settings = JSON.stringify({ env: { TOKEN: "test-only" } });
+    fs.writeFileSync(path.join(userClaude, "settings.json"), settings);
+    if (!linkDir(t, userClaude, path.join(repo, ".claude"))) return;
+    for (const extra of [[], ["--force"], ["--force", "--dry-run"]]) {
+      const r = install(home, ["--seed", repo, ...extra]);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.stderr, /is a link to .*nothing written/s);
+      assert.equal(fs.readFileSync(path.join(userClaude, "settings.json"), "utf8"), settings);
+      assert.deepEqual(treeOf(userClaude), ["settings.json"]);
+      assert.deepEqual(treeOf(repo).filter((f) => f !== ".claude" && !f.startsWith(".claude/")), [], "nothing else was written");
+    }
+  });
+});
+
+test("V3E-4: a link that leads nowhere is refused, and a link that stays inside the project is used", (t) => {
+  withDirs("seed-link-ok", (home, repo) => {
+    const inside = path.join(repo, "tools", "claude");
+    fs.mkdirSync(inside, { recursive: true });
+    if (!linkDir(t, inside, path.join(repo, ".claude"))) return;
+    let r = install(home, ["--seed", repo]);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(fs.existsSync(path.join(inside, "settings.json")));
+    r = install(home, ["--project", repo]);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(fs.existsSync(path.join(inside, "skills", "session-dispatch", "SKILL.md")));
+
+    fs.rmSync(inside, { recursive: true });
+    r = install(home, ["--project", repo]);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stderr, /is a link that leads nowhere.*nothing written/s);
+  });
+});
