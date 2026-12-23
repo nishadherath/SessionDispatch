@@ -492,3 +492,24 @@ test("the T1-again example without its Mo row, with two pieces' cost, or with no
     assert.match(r.stdout, /Step B: the coordination row is 8\.03 USD, To 8 x 3 pieces gives 20\.9\d+/);
   });
 });
+
+// Stage V3, P1-1: each adapter has a "Model and effort" section that is not empty.
+test("an adapter with no Model and effort section, or with an empty one, exits 1 and names the file", () => {
+  withTree("gate-adapter-effort", (tree) => {
+    const dir = path.join(tree, "adapters");
+    const rewrite = (name, fn) => {
+      const file = path.join(dir, name);
+      const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+      const next = fn(text);
+      assert.notEqual(next, text, `fixture: ${name} has no section to change`);
+      fs.writeFileSync(file, next);
+    };
+    rewrite("generic.md", (t) => t.replace(/^## Model and effort\n[\s\S]*?(?=^## )/m, ""));
+    rewrite("zcode.md", (t) => t.replace(/^(## Model and effort\n)[\s\S]*?(?=^## )/m, "$1\n"));
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /generic\.md: missing adapter heading "## Model and effort"/);
+    assert.match(r.stdout, /zcode\.md: the "## Model and effort" section is empty/);
+    assert.match(r.stdout, /2 finding\(s\)/);
+  });
+});

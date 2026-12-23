@@ -46,7 +46,7 @@ const INPUT_ROWS = [
   "Kept after a compaction S",
 ];
 const INSTALLED_FOLDER_ITEMS = ["pricing/", "templates/", "examples/", "models/", "scripts/"];
-const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Numbers"];
+const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Model and effort", "## Numbers"];
 
 // Prose rules from the persona's section 14.1. The list is spelt out here
 // so the check names the word it found; this file is not itself linted.
@@ -474,7 +474,9 @@ function checkAdapters() {
   if (names.length < 2) fail(dir, "expected at least a Claude Code adapter and a generic adapter");
   for (const n of names) {
     const file = path.join(dir, n);
-    checkHeadings(file, ADAPTER_HEADINGS, "adapter");
+    // P1-1: the effort section says how to set a model and level, or that it is not verified; an empty one says neither.
+    const headed = checkHeadings(file, ADAPTER_HEADINGS, "adapter");
+    if (hasLine(headed, "## Model and effort") && !section(headed, "## Model and effort").trim()) fail(file, 'the "## Model and effort" section is empty; say how this harness sets the model and level, or that it is not verified');
     // F10-7: an adapter that lists the installed folder lists all of it (scripts/install.mjs PAYLOAD_ITEMS).
     const text = fs.readFileSync(file, "utf8");
     if (text.includes("`templates/`")) {
