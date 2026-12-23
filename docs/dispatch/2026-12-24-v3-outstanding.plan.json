@@ -286,7 +286,7 @@
       "outward": [],
       "approval": null,
       "reason": "paid runs need care",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {
