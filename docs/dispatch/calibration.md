@@ -69,6 +69,7 @@ with: a session on a model the newest table no longer lists needs the older one.
 | SessionDispatch U1c 2026-12-22 | the text of the standing orders and the dispatcher of 10 sub-agents (this session, to the merge) | opus | high | 60 | 124 | 5,861 | 1,348 | 8 (rough) | 15.513 | transcript 852cab10-d849-4418-bc04-6d86cb18be61, table 2026-12-22 |
 | SessionDispatch T2 2026-12-24 | formula 2026-12-24: the room of a piece, the coordinator's misses; example, scenarios, tests | opus | high | n/a | 36 | 12,390 (11,584 after the first call) | 2,405 | 8 to 12 (estimate) | 6.700 | transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22, priced before the last commit; largest context 362,879, one compaction |
 | SessionDispatch T2 proof 2026-12-24 | 6 evaluation subjects, decision D36 (`claude -p`, calculator arm) | sonnet | medium | n/a | n/a | n/a | n/a | 8 (estimate) | 8.86 | each run's `usage.json` under `eval/runs/2026-12-24/`, table 2026-12-22 |
+| SessionDispatch V1 2026-12-24 | the red CI: a main-module check, one test, the tree copy, the annotation step | sonnet | high | n/a | 63 | n/a | n/a | n/a | 2.506 | transcript 27531666-e8ba-44b6-85b2-76024457a620, table 2026-12-22, priced before the last commit |
 
 ## Notes on the rows
 

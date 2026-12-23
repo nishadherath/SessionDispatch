@@ -7,7 +7,12 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-24, seventy-third update, by the session of Stage T2 (claude-opus-5-6, high).
+Last updated: 2026-12-24, seventy-fourth update, by the session of Stage V1 (claude-sonnet-5-6, high).
+Done since the last update: Stage V1, the red CI. The `Tests` step is green on Windows, Linux and macOS at `83e2eff`, on the branch `claude/suspicious-solomon-9f80fa`. It is not merged into `main`.
+Cause 1: four scripts did nothing when a link was in their path (macOS temp folder). `scripts/main-module.mjs` corrects it. Cause 2: a test expected a path without quotes (Windows short names).
+The gate tests now copy 250 files, not 2,369. Full tests: 434 of 434. Gate exit 0 (207 files, 0 findings).
+Open: one Ubuntu run failed once, and the next one passed. The test name is not known. CI now names each failing test.
+The seventy-third update, of 2026-12-24, by the session of Stage T2, follows.
 Done since the last update: decision D36. The six scenarios of Stage T2 gave 6 of 6 verdicts on Sonnet 5.6 at `medium` (8.86 USD at list price; `eval/results-2026-12-24.md`). Scenario 22 passed with a small margin and can differ in later runs. The four installed copies and the Cline rule file have formula 2026-12-24: `--check` reports 0 files behind. Next: row 2 of "To do".
 The seventy-second update, of 2026-12-24, by the same session, follows.
 Done since the last update: Stage T2, the formula stage. Formula 2026-12-24 corrects F19 and F20. A piece keeps room below K for one more turn or for its handoff. The new input Mo gives a price to the dispatcher's cache misses. The six older formulas stay available with `--formula`. New: one worked example and scenario 36. Two final verdicts moved: scenario 22 (split to fresh) and scenario 23 (fresh to continue).
@@ -144,6 +149,7 @@ Stage M2 is done (2026-12-12, claude-sonnet-5-5, medium). Updates 55 and older, 
 | Stage T1: the verdict `pieces` (D30) | 2026-12-22 | Formula 2026-12-22, `cost_pieces`, `examples/2026-12-22-sessiondispatch-stage-t1.md`, the text items R7, P1-2 and A3. 12.75 USD measured, 15.74 projected for the two pieces. |
 | Stage U1: the standing orders | 2026-12-22 | `SKILL.md`, `templates/dispatch-run.md`, `scripts/plan-check.mjs`, `scripts/dispatch-hook.mjs`, scenarios 32 to 35, the price table of 2026-12-22. Handoff: `docs/handoffs/2026-12-22-stage-u1-standing-orders.md`. |
 | Stage T2: the room of a piece and the dispatcher's misses (F19, F20) | 2026-12-24 | Formula 2026-12-24, input Mo, `examples/2026-12-24-sessiondispatch-stage-t1-again.md`, scenario 36. 432 of 432 tests. 6.700 USD measured, 8 to 12 estimated. Handoff: `docs/handoffs/2026-12-24-stage-t2-room-and-misses.md`. |
+| Stage V1: CI green | 2026-12-24 | A shared main-module check, one test corrected, a smaller tree copy, failing tests named in CI. 434 of 434 tests. 2.506 USD measured. Handoff: `docs/handoffs/2026-12-24-stage-v1-ci-green.md`. |
 
 ## In progress
 
@@ -175,6 +181,7 @@ From `docs/design-2026-12-12-capability.md` section 10 and from the reports of t
 | 5 | The cells that did not run: Haiku at `low`; the Codex Sonnet-class cell again after row 4; the Antigravity cells | fable, high, as coordinator | 5 to 20 USD of runs (estimate) | rows 3 and 4; the operator's yes for the runs |
 | 6 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
 | 7 | Stages Q1 to Q5 of `docs/optimisation-2026-12-19.md`: prune the baseline, the allowlist, four event scripts, the size of this file, four sub-agent files | sonnet, medium | 5.57 USD (projection); 20 to 45 min each | D31 |
+| 8 | The one Ubuntu failure of 2026-12-24 (run 51443741909, `Tests`, 204 s): find the test from the job log, or from the annotation of a later failure | sonnet, medium | under 1 USD (estimate) | the operator's copy of the log, or a new failure |
 | 8 | Stages Q6 to Q10 of the same file: the trigger measurement, the audit against the latest models, its proof, the security scan, the plugin design | sonnet and opus, high | 10.06 USD (projection) without runs; Q6 runs 6 to 24 USD and Q8 cells 14 to 40 USD (estimate) | D32; the operator's yes |
 
 The history of the earlier chains is in `docs/status-archive.md`.
