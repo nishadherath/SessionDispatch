@@ -35,7 +35,8 @@ Findings F19 and F20 of `docs/acceptance-2026-12-22-stage-u1.md` are corrected i
 - Also corrected: a table with no 1-hour price gives exit 3, not a stack trace, when a coordinator is priced.
 
 ## Unresolved questions
-- D36 (operator): prove the changed text with six model runs, then install. `docs/status.md` has the five parts.
+- D36 is closed: the operator said "Run, then install" on 2026-12-24. 6 of 6 on Sonnet 5.6 at `medium`, 8.86 USD (`eval/results-2026-12-24.md`); the four copies are current.
+- Scenario 22 is close to the 10 percent line (8.0 percent). A later run can give split; read its record before the text is changed.
 - The `5m` default of Mo is not measured; it comes from the length of the pieces. A later formula stage can move it when the ledger has a dispatcher that writes 5-minute entries.
 
 ## Exact next action

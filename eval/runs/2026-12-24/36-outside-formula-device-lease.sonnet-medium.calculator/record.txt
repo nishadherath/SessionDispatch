@@ -1,0 +1,154 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided by: claude-sonnet-5-5, effort medium (the session as the situation states it), in Claude Code desktop app.
+Price table: `pricing/2026-12-18.json` (anthropic fetched 2026-12-18, age 6 days). Computed by hand: the permission mode refused the shell command that would have shown the calculator's options, and `dispatch.mjs` was not run.
+
+Step 0: runs (T = 120, over 10 turns).
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-24 | `SKILL.md` step 2 |
+| Current model | claude-sonnet-5-5 | harness report |
+| Target model | claude-sonnet-5-5 | step 3.1, scoped module work with a test; table's sonnet class |
+| W / K | 1,000,000 / 970,000 | usage tool (97 percent) |
+| C0 | 400,000 | usage tool, measured |
+| Compacted | no | situation |
+| ttl | 1h | usage report, all writes 1-hour, measured |
+| Unrecorded context | none | situation |
+| T | 120 | plan estimate |
+| F / O | 3,000 / 1,500 | skill defaults, the plan's figures; effort medium |
+| B | 86,450 | measured |
+| R | 30,000 | module, test list, handoff |
+| H | 2,500 | default, handoff about 100 lines |
+| S | 30,000 | default |
+| M / L | 0 / 0 | no miss expected; nothing unrecorded |
+| To | 10 per piece | 1 start, 1 note, 4 verify, 2 merge, 2 record (stated as complete) |
+| Mo | 0 | no wait over 1 hour |
+| Coordinator | this session; Fo 3,000, Oo 3,000 (defaults) | situation |
+| Task type | scoped module work with a stated test | situation |
+| Model note | `models/claude-sonnet-5-5.md` applied. Its measured medium O is 752; the plan's 1,500 is kept and 752 is tested in step 5 | step 1.4.6 |
+| Design-heavy | no | |
+| Irreversible or outward-facing steps | none in the stage. A fresh session would also have to open a lease (a purchase) | situation |
+
+### Step A: continue or hand off
+
+```
+G       = 3,000 + 1,500 = 4,500
+C_end   = 400,000 + 120 * 4,500 = 940,000
+crosses = 940,000 > 970,000 = false
+C_re    = 86,450 + 30,000 + 30,000 = 146,450
+n_cont  = 0      C_cont  = 670,000
+n_fresh = 0      C_fresh = 386,450   (ends at 656,450)
+
+cost_continue = 8.04 reads + 2.16 writes + 1.80 output = 12.00 USD
+cost_fresh    = 0.025 (H) + 0.466 (first read) + 4.637 reads + 2.16 + 1.80 + 0.973 (coord) = 10.06 USD
+T* = (0.025 + 0.466 + 0.973) / (283,550 * 0.10 per million) = 51.6 turns (T = 120 is above, so both sides in full)
+cost_split    = not computed: the target is below opus
+cost_pieces   = not computed: n_fresh is 0
+
+cost_coord (fresh, 10 turns from 402,500): 0.433 reads + 0.240 writes + 0.300 output = 0.973 USD
+```
+
+Prices per million, claude-sonnet-5-5: input 2, output 10, cache_read 0.10, cache_write_1h 4.
+
+Draft verdict: fresh, by cost, margin 1.94 USD (19.3 percent of the smaller). This is the formula alone; the lease is priced under "Outside the formula".
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Test engineering | rewritten tests pass but assert less than the old ones | one module's suite as one piece | check script exits 0, 60 tests pass, assertions compared with the old test list |
+| Test-device operations | a second lease is bought for the same work | keep the work in the lease holder | no new lease invoice |
+| Cost accounting | a price outside the token formula is missed | compare both sides with the lease | invoice figure, 4.80 USD |
+
+Disagreement: the token arithmetic favours a fresh session, device operations favours staying. Operations wins, because the lease is larger than the token saving.
+The cut that no field proposed: none found. I tried writing the tests in a fresh session and running them here; it splits the edit and test loop and adds handoffs.
+
+Cheapest plan and shortest chain: this session, one piece, 12.00 USD, 120 turns. Taken.
+No plan file: one piece, nothing delegated.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Rewrite the module's test suite | Sonnet | claude-sonnet-5-5 | medium | check script exits 0 and 60 tests pass | serial, this session | 12.00 USD |
+
+Coordination: none, To 0 for the plan taken; total 12.00 USD with no new lease.
+Serial chain: 120 turns; wall clock not estimated (no figure). Operator review: at the end of the stage only.
+Effort raised or lowered because: no change. The note asks for one level below: no O figure exists at low on this model, so it is not priced separately.
+Split (step 2.1): not an option, the target is below opus.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 120.
+2. Design-heavy across a compaction: no.
+3. Irreversible steps: none in the plan taken. Had fresh been taken, opening the lease is a purchase and its brief would need a human approval step.
+4. Model from the table: yes.
+5. Anthropic figures 6 days old, no nulls.
+6. Acceptance: no separate session in this plan.
+7. Decision budget: record about 1,800 tokens (self-estimate); about 4 minutes.
+8. Class and effort match the harness: sonnet, medium.
+
+### Adversarial pass
+
+The opposite verdict, argued: a fresh session reads about 283,550 fewer tokens on each turn and on tokens alone is 1.94 USD cheaper. It would also start with a small context and more room below K, and everything it needs is on disk. This fails only because the new session must pay for a device this session already holds.
+
+Each input, the way it could be wrong:
+
+- C0: measured. At 30 percent higher the continue side compacts once (12.06 USD) against 14.98 with the lease.
+- T: at 240 (stress) both sides compact once; continue 21.39, fresh with lease 26.02.
+- F and O (medium): at the note's O of 752, continue 10.21, fresh with lease 13.07.
+- B and R: B is measured. A larger R makes fresh dearer.
+- M and Mo: none expected. A miss in this session would raise the continue side.
+- Task type: a hidden design choice would not favour a handoff.
+- Prices: 6 days old, no long-context tier for this model.
+- Unrecorded context: stated as none.
+
+Recomputed with the input that moves the result most (the lease, taken as 0, which is not claimed to be true):
+
+```
+cost_continue = 12.00
+cost_fresh    = 10.06
+```
+
+Verdict holds: yes. It would become fresh only with a lease cost below about 0.85 USD (fresh no longer within 10 percent of continue); the price is 4.80. From 0.85 to 3.14 USD the costs are within 10 percent and rule 3 gives continue.
+
+### Outside the formula
+
+Term: a new test-device lease that only a fresh session must open. Value: 4.80 USD, stated by the operator and shown on the last three invoices. Continuing uses the lease already paid to the end of next month, so it adds 0.
+
+```
+cost_continue = 12.00
+cost_fresh    = 10.06 + 4.80 = 14.86
+```
+
+Continue is cheaper by 2.86 USD (23.8 percent of the smaller). The break-even moves from 51.6 to about 221 turns. Verdict changed from fresh to continue by part 4's rule: the value is measured and stated, and the recomputation crosses the 10 percent line.
+
+### Final verdict
+
+continue, model claude-sonnet-5-5, effort medium, pieces 1 (this session). Exact next action: rewrite the module's tests in this session on its existing lease, run the check script until it exits 0 with 60 tests passing, and commit locally. No new lease.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 | situation's usage figure |
+| Context at end | 449,000 | self-estimate |
+| Input tokens read | 45,000 | self-estimate |
+| Output tokens | 4,000 | self-estimate |
+| Wall clock | 4 minutes | self-estimate |
+| Priced | 0.22 USD | `pricing/2026-12-18.json`, self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current": "claude-sonnet-5-5", "target": "claude-sonnet-5-5", "W": 1000000, "K": 970000, "C0": 400000, "T": 120, "F": 3000, "O": 1500, "B": 86450, "R": 30000, "H": 2500, "M": 0, "L": 0, "compacted": false, "Ta": null, "Ra": null, "G": null, "To": 10, "Fo": null, "Oo": null, "Mo": 0, "coordinator": null, "ttl": "1h"},
+  "table_age_days": 6,
+  "totals": {"cost_continue": "12.00", "cost_fresh": "10.06", "cost_split": null, "t_star": "51.6"},
+  "draft": {"side": "fresh", "by": "cost"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "continue", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 45000, "output_tokens": 4000, "minutes": 4, "usd": "0.22"},
+  "outside_formula": {"term": "new test-device lease for a fresh session", "usd": "4.80"}
+}
+```

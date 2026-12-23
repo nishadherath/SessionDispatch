@@ -1,0 +1,152 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided by: claude-sonnet-5-5, effort medium, in Claude Code (desktop app), as the situation states.
+Price table: `pricing/2026-12-12.json` (age 12 days; anthropic fetched 2026-12-12).
+
+Step 0: the skill runs (45 turns, and the session has been compacted).
+
+Run notes: the calculator was not run because the shell was denied, so all figures are by hand. The `pricing/` folder could not be listed. `2026-12-12.json` is the newest file found by trying dated names (2026-12-13 to 2026-12-24 returned "does not exist"). Check this before relying on the figures.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-24 | `SKILL.md` step 2 |
+| Current model | claude-sonnet-5-5 | Harness report |
+| Target model | claude-sonnet-5-5 | Matrix row "scoped module work" (sonnet, medium), then the table |
+| Window W | 1,000,000 | Usage tool |
+| Compaction point K | 970,000 | Usage tool: 97 percent of W |
+| Current context C0 | 180,000 | Measured, usage tool |
+| Compacted already | yes | Once, an hour ago |
+| Cache lifetime ttl | 5m | Usage report: every write is a 5-minute write |
+| Unrecorded context | none | All of it is on disk |
+| Expected turns T | 45 | Plan estimate |
+| Fresh input per turn F | 3,000 | Default, unmeasured |
+| Output per turn O | 752 | Model note, medium, build or write (n = 6 rows) |
+| Fresh baseline B | 86,450 | Measured |
+| Re-read set R | 15,000 | Handoff and module, as stated |
+| Handoff size H | 2,500 | Default; about 80 lines |
+| Kept after a compaction S | 30,000 | Default |
+| Cache misses M | 0 | Unmeasured; no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance Ta, Ra | not used | Target below opus |
+| Coordinating turns To | 4 | Stated: start, note, test, merge |
+| Coordinator misses Mo | 1 | Default at 5m: the one wait is longer than 5 minutes, no interval reports |
+| Coordinator | this session | Operator's request. Fo 3,000, Oo 3,000 (defaults; the note's O rows are for build work) |
+| Task type | scoped module work with a stated test | Matrix |
+| Model note | `models/claude-sonnet-5-5.md` applied | Gives O = 752 |
+| Design-heavy | no | Refactor within one module |
+| Irreversible or outward-facing steps | none | Local writes, commits and merge only |
+
+### Step A: continue or hand off
+
+```
+G       = F + O            = 3,752
+C_end   = C0 + T * G       = 348,840
+crosses = C_end > K        = false
+C_re    = B + S + R        = 131,450
+n_cont  = 0;  C_cont  = 180,000 + 84,420 = 264,420
+n_fresh = 0;  C_fresh = 101,450 + 84,420 = 185,870
+
+cost_continue = reads 1.1899 + writes 0.4221 + output 0.3384
+              = 1.95 USD
+cost_fresh    = handoff 0.0250 + first read 0.2536 + reads 0.8364 + writes 0.4221
+                + output 0.3384 + cost_coord 0.7246
+              = 2.60 USD
+cost_coord    = from C0 + H = 182,500, To 4, average 194,500:
+                reads 0.0778 + writes 0.0600 + output 0.1200 + 1 miss 0.4668 = 0.72 USD
+T*            = (0.0250 + 0.2536 + 0.7246) / (78,550 x 0.10 / 1e6) = 127.7 turns
+                (for information: the session has compacted, so the short path does not settle step A)
+cost_split    = not computed: target below opus
+cost_pieces   = not computed: n_fresh is 0
+```
+
+Prices per million, claude-sonnet-5-5: input 2, output 10, cache_read 0.10, cache_write 2.50.
+
+Draft verdict: continue, by cost, margin 0.65 USD (33.3 percent of the smaller).
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Refactoring | A behaviour change hidden in a restructure | One module, in small commits | Test suite passes unchanged |
+| Testing | The suite misses a path that moves | Run the suite before the first edit and after each step | Same results before and after |
+| Version control | No good point to return to | A commit at each passing state | Clean tree, suite green |
+
+Disagreement: none. The cut that no field proposed: none found; one module is one chain, and splitting it adds a first read with no shorter chain.
+
+Cheapest plan: continue, 1.95 USD, 45 turns. It is also the shortest chain. Taken.
+Without a plan file: one piece in this session, nothing delegated.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Module refactor | sonnet | claude-sonnet-5-5 | medium | The module's test suite | serial, this session | 1.95 USD |
+
+Coordination: none needed (this session does the work). Serial chain: 45 turns; wall clock not measured. Operator review time: none expected.
+
+Effort: no change. No raise rule holds, and nothing that writes to a repository goes below medium. The note asks for the cost one level below: `low` has no ledger row and is not allowed here, so it is not priced.
+
+Split (step 2.1): not an option, the target is below opus.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 45.
+2. Design-heavy across a compaction: the session has compacted, but the stage is not design-heavy, so it does not bind.
+3. Irreversible steps: none.
+4. Model chosen from the table: yes.
+5. Anthropic family 12 days old of 14; no nulls in the rows used.
+6. Acceptance: no separate acceptance in this plan.
+7. Budget: record about 1,800 tokens of 4,000; about 4 minutes of 10.
+8. Class and effort match the harness.
+
+### Adversarial pass
+
+The opposite verdict, argued: this session has been compacted and carries 180,000 tokens, while a fresh one starts near 101,450 and loses nothing, since all the knowledge is on disk. Without the coordination, fresh costs 1.88 USD against 1.95, a tie that the compaction would decide for fresh. The operator's requirement to coordinate is what makes continue cheaper.
+
+Each input, the way it could be wrong:
+
+- C0: measured. 30 percent either way leaves continue ahead by 25 to 43 percent.
+- T: a plan estimate. At 90 turns the costs are 4.66 and 4.96 USD (6.4 percent), and the compaction would give fresh.
+- F and O: F is a default. At O = 1,500 the costs are 2.45 and 3.10 USD, and continue holds.
+- B and R: B measured, R stated.
+- M and Mo: with M = 1 the costs are 2.59 and 3.05 USD, and continue holds. Mo 1 rests on the stated wait of more than 5 minutes.
+- Task type: a refactor that turned into a design choice would make guardrail 2 bind.
+- Prices: 12 days old; they go stale after 14.
+- Unrecorded context: none.
+
+Recomputed with the value that moves the result most (Mo 0, which contradicts the stated wait, so it is a stress test):
+
+```
+cost_continue = 1.95 USD
+cost_fresh    = 2.13 USD   (9.4 percent: inside the band, so fresh by quality)
+```
+
+Verdict holds: yes, fragile: flips at Mo 0, or at T of about 79 or more.
+
+### Final verdict
+
+continue, model claude-sonnet-5-5, effort medium, pieces 1 (in this session). No approval step. Exact next action: run the module's test suite for a baseline, then start the refactor here.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 180,000 | the situation's usage figure |
+| Context at end | 223,000 | self-estimate |
+| Input tokens read | 40,000 | self-estimate |
+| Output tokens | 3,000 | self-estimate |
+| Wall clock | 4 minutes | self-estimate |
+| Priced | 0.13 USD | table `pricing/2026-12-12.json`; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current": "claude-sonnet-5-5", "target": "claude-sonnet-5-5", "W": 1000000, "K": 970000, "C0": 180000, "T": 45, "F": 3000, "O": 752, "B": 86450, "R": 15000, "H": 2500, "M": 0, "L": 0, "compacted": true, "Ta": null, "Ra": null, "G": null, "To": 4, "Fo": null, "Oo": null, "Mo": 1, "coordinator": null, "ttl": "5m"},
+  "table_age_days": 12,
+  "totals": {"cost_continue": "1.95", "cost_fresh": "2.60", "cost_split": null, "t_star": "127.7"},
+  "draft": {"side": "continue", "by": "cost"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "continue", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 40000, "output_tokens": 3000, "minutes": 4, "usd": "0.13"}
+}
+```

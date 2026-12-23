@@ -7,11 +7,13 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-24, seventy-second update, by the session of Stage T2 (claude-opus-5-6, high).
+Last updated: 2026-12-24, seventy-third update, by the session of Stage T2 (claude-opus-5-6, high).
+Done since the last update: decision D36. The six scenarios of Stage T2 gave 6 of 6 verdicts on Sonnet 5.6 at `medium` (8.86 USD at list price; `eval/results-2026-12-24.md`). Scenario 22 passed with a small margin and can differ in later runs. The four installed copies and the Cline rule file have formula 2026-12-24: `--check` reports 0 files behind. Next: row 2 of "To do".
+The seventy-second update, of 2026-12-24, by the same session, follows.
 Done since the last update: Stage T2, the formula stage. Formula 2026-12-24 corrects F19 and F20. A piece keeps room below K for one more turn or for its handoff. The new input Mo gives a price to the dispatcher's cache misses. The six older formulas stay available with `--formula`. New: one worked example and scenario 36. Two final verdicts moved: scenario 22 (split to fresh) and scenario 23 (fresh to continue).
 Also corrected: the stack trace for a table with no 1-hour price (a part of row 2).
 Gate exit 0 (206 files read, 0 findings). Full tests: 432 of 432. Cost: 6.700 USD at list price; the estimate was 8 to 12.
-Open: no model run has measured the changed text and the six changed scenarios (decision D36). The four installed copies do not have formula 2026-12-24. No tag was made, on the operator's instruction.
+No tag was made, on the operator's instruction.
 The seventy-first update, of 2026-12-22, by the dispatcher of Stage U1 (claude-opus-5-6, high), follows.
 Done since the last update: Stage U1 (the operator's three standing orders in each run of `/session-dispatch`: the block in `SKILL.md`, the run guide, the plan checker, the Claude Code hook) and Stage T1 (decision D30: formula 2026-12-22, the verdict `pieces`). The acceptance refused the stage first (22 findings, two high); a second look found 8 more; all are corrected but F19 and F20, which need a formula stage (`docs/acceptance-2026-12-22-stage-u1.md`). Evaluation: 17 of 17 verdicts on Sonnet 5.6 at `medium`, and 4 of 4 again after decision D35 (`eval/results-2026-12-22.md`).
 Cost at list price: about 83 USD (sub-agents 38, this session about 15, evaluation 29, live tests of the hook about 1.5); the rough estimate was 55.
@@ -183,11 +185,7 @@ The history of the earlier chains is in `docs/status-archive.md`.
 Each is set out in the five-part shape in section 7 of the newest
 assessment; D8 and D9 are repeated below.
 
-- D36 The proof of formula 2026-12-24 by model runs (T2, 2026-12-24). It waits for the operator. The decision: does a Sonnet-class model apply the changed text correctly, and when do the four installed copies get it?
-  - Options. A: run scenarios 01, 22, 23, 26, 30 and 36 one time each on Sonnet 5.6 at `medium`, then install if 6 of 6 pass. B: install now, with no runs. C: no runs and no install; the change goes with the next evaluation (row 5).
-  - For and against. A finds a misread rule before it is in use; it costs about 8 USD (estimate: 6 runs at 1.36 to 1.39 USD, the mean of the 21 runs of 2026-12-22). B has no cost; a misread of Mo or of the room is then found only in real work. C has no cost; the copies keep F19 and F20.
-  - Blast radius: the installed skill in Claude Code, Codex, Z-Code and OpenCode on this computer. The installer can write the older version again from Git.
-  - Recommendation: A. Two final verdicts moved, so the text that moved them needs a proof. One run for each scenario shows a clear misread; it does not give a pass rate.
+- D36 The proof of formula 2026-12-24 by model runs (T2, 2026-12-24): decided 2026-12-24, A ("Run, then install"): six runs on Sonnet 5.6 at `medium`, 6 of 6, 8.86 USD; then the installer ran for the four copies. Done. `eval/results-2026-12-24.md`.
 - D31 Where the connector and plugin pruning is stored (A: `.claude/settings.local.json`, recommended; B: the shared file; C: none), D32 the spend for the trigger measurement (A: 2 iterations, cap 25 USD, recommended; B: none; C: 60 USD), D33 the always-loaded kit (A: keep, trim only this file, recommended; B: lazy load; C: B with a test). Set out in the five-part shape in `docs/optimisation-2026-12-19.md` section 7. All three wait for the operator.
 - D1 Autonomy: yes, recorded 2026-10-29 in `docs/operator-preferences.json`. Finishing sessions start the next stage themselves where the class allows; a higher class is started by the Fable coordinating session or by the operator.
 - D2 ASD-STE100 (key `ste100`): no, recorded 2026-10-30 (option A). Variant C is D8 below.

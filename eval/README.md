@@ -222,8 +222,9 @@ formula, and that term is now Mo: its brief is unchanged, its draft is now conti
 36 takes over the proof of step 5 part 5 with a fee that is not tokens. Each moved
 scenario keeps the figures of the formula it had as an alternative. The briefs of 22 and
 23 gained one line that says the coordinating session waits longer than 5 minutes for a
-piece. No run has measured these results yet: the counts of `results-2026-12-22.md` and
-older are for the text and the expectations before this change.
+piece. The six scenarios ran one time each on Sonnet 5.6 at `medium`: 6 of 6
+(`results-2026-12-24.md`). The counts of `results-2026-12-22.md` and older are for the text
+and the expectations before this change.
 
 The scorer contract (Stage O6b, 2026-11-10). The result block's `inputs`
 carry five optional keys, `To`, `Fo`, `Oo`, `coordinator` and `ttl`, each
