@@ -174,10 +174,9 @@ remote, the branches, the conditions), `answer` is true or false,
 `recorded` is the date and `note` quotes the operator's words. A
 session acts on a recorded approval without asking and names the step
 in its stage report; nothing outside the scope is covered, and a false
-answer withdraws it from that date. The gate checks the shape. On
-record: `push_origin`, the operator's yes of 2026-10-30 to pushes of
-`main` and the stage branches to `origin` after a green gate and a
-clean commit.
+answer withdraws it from that date. The gate checks the shape. The
+file is the only list of what is on record; a seeded project starts
+with none.
 
 ### 1.4 The maintainer role and the analysis brief of 2026-12-06, verbatim
 

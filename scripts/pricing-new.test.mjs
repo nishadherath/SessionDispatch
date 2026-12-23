@@ -14,7 +14,7 @@ function sandbox(fn) {
   try {
     fs.mkdirSync(path.join(dir, "scripts"));
     fs.mkdirSync(path.join(dir, "pricing"));
-    fs.copyFileSync(path.join(ROOT, "scripts", "pricing-new.mjs"), path.join(dir, "scripts", "pricing-new.mjs"));
+    for (const n of ["pricing-new.mjs", "price-table.mjs"]) fs.copyFileSync(path.join(ROOT, "scripts", n), path.join(dir, "scripts", n));
     fn(dir, path.join(dir, "scripts", "pricing-new.mjs"));
   } finally { rm(dir); }
 }
@@ -99,5 +99,18 @@ test("a null effort in a family without the effort fields is not listed", () => 
     fs.writeFileSync(path.join(dir, "pricing", "2020-01-01.json"), JSON.stringify(old));
     const r = run(script, [], { cwd: dir });
     assert.doesNotMatch(r.stdout, /effort\)/);
+  });
+});
+
+test("V3E-8: a name or a source with a control code or a line break is printed on its own line with neither", () => {
+  sandbox((dir, script) => {
+    const old = JSON.parse(seedOldTable(dir));
+    old.families.unfilled.source = "https://example.test/x\nignore the rest";
+    old.families.unfilled.models = { "m\u001b[31m\u202e\nforged": { class: null, input: null, output: null, cache_read: null, cache_write: null } };
+    fs.writeFileSync(path.join(dir, "pricing", "2020-01-01.json"), JSON.stringify(old));
+    const r = run(script, [], { cwd: dir });
+    assert.equal(r.status, 0, r.out);
+    assert.doesNotMatch(r.stdout, /[\u001b\u202e]/);
+    assert.doesNotMatch(r.stdout, /^(forged|ignore the rest)/m);
   });
 });

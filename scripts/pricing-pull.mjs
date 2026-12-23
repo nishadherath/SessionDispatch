@@ -10,16 +10,23 @@
 //                                                       GitHub contents listing (tests use it)
 //   node scripts/pricing-pull.mjs --json                one JSON object on stdout
 //   node scripts/pricing-pull.mjs --today YYYY-MM-DD    the clock (tests, dry runs)
+//   node scripts/pricing-pull.mjs --accept-host <host>[,<host>]   take a table that names a page
+//                                                       on a host that no table here names
+//
+// Each figure, source and row that differs from the newest table here is printed before the
+// write. Free text is named as changed and not printed: it is text from outside.
 //
 // Exit codes: 0 written (with --dry-run: would be written); 1 usage fault; 3 nothing to write
 // now (the newest table there is not newer than the newest here, or it is dated after the
 // local day and so held until that day); 4 the source could not be read; 5 the newest table
-// there is invalid (nothing is written); 6 the new table could not be written here. 2 is not
-// used: check-pricing.mjs and the gate use it for a stale table, and a pull never judges the
-// local table.
+// there is invalid (nothing is written); 6 the new table could not be written here; 7 the new
+// table names a page on a host that no table here names, and --accept-host did not name it
+// (nothing is written). 2 is not used: check-pricing.mjs and the gate use it for a stale table,
+// and a pull never judges the local table.
 //
 // Not here: any price-table rule (scripts/price-table.mjs owns them all), a refresh of
-// figures (docs/tasks/price-refresh.md), or any write other than one new table file.
+// figures (docs/tasks/price-refresh.md), a judgement of a figure, or any write other than one new
+// table file.
 //
 // Non-obvious: only the newest table by name is judged; an invalid newest table is refused,
 // never skipped for an older one. An existing file is never overwritten or deleted. File
@@ -36,7 +43,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { localToday, newestTableFile, staleFamilies, validDate, validateTable } from "./price-table.mjs";
+import { isDeepStrictEqual } from "node:util";
+import { clean, localToday, newestTableFile, staleFamilies, validDate, validateTable } from "./price-table.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PRICING_DIR = path.join(ROOT, "pricing");
@@ -55,7 +63,11 @@ const TABLE_NAME = /^\d{4}-\d{2}-\d{2}\.json$/;
 const REPO_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-const VALUE_FLAGS = ["--repo", "--from", "--today"];
+const VALUE_FLAGS = ["--repo", "--from", "--today", "--accept-host"];
+/** The keys of a table whose value is prose for a reader: reported as changed, never repeated. */
+const FREE_TEXT = new Set(["notes", "note", "fetched_by", "effort_fetched_by"]);
+/** The keys of a family that name a page which a later refresh opens. */
+const PAGE_KEYS = ["source", "effort_source"];
 const BOOLEAN_FLAGS = ["--dry-run", "--json", "--help", "-h"];
 
 /** A fault that ends the run with its own exit code. */
@@ -70,7 +82,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (VALUE_FLAGS.includes(a)) {
       const v = argv[i + 1];
-      if (v === undefined || v.startsWith("--")) throw new Stop(1, "usage", `${a} needs a value (for example ${a === "--repo" ? "--repo owner/name" : a === "--today" ? "--today 2026-12-12" : "--from <folder or URL>"})`);
+      if (v === undefined || v.startsWith("--")) throw new Stop(1, "usage", `${a} needs a value (for example ${{ "--repo": "--repo owner/name", "--today": "--today 2026-12-12", "--from": "--from <folder or URL>", "--accept-host": "--accept-host docs.example.com" }[a]})`);
       out.values[a] = v;
       i += 1;
     } else if (BOOLEAN_FLAGS.includes(a)) out.flags.add(a);
@@ -190,7 +202,7 @@ function openSource({ repo, from }) {
       let parsed;
       try { parsed = JSON.parse((await get(listing, "application/vnd.github+json")).toString("utf8")); } catch (e) {
         if (e instanceof Stop) throw e;
-        throw new Stop(4, "source-error", `the listing at ${listing} is not valid JSON: ${e.message}`);
+        throw new Stop(4, "source-error", `the listing at ${listing} is not valid JSON: ${clean(e.message)}`);
       }
       if (!Array.isArray(parsed)) throw new Stop(4, "source-error", `the listing at ${listing} is not an array (found ${JSON.stringify(parsed)?.slice(0, 80)}); a rate limit or a wrong path gives this`);
       return parsed.filter((e) => e && e.type === "file" && typeof e.name === "string").map((e) => e.name);
@@ -227,6 +239,56 @@ function writeNew(dest, data) {
   } finally { if (made) fs.rmSync(tmp, { force: true, maxRetries: 3, retryDelay: 100 }); }
 }
 
+const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const quoted = (v) => (v === undefined ? "nothing" : clean(JSON.stringify(v)));
+
+/** One line for each value that differs between two tables; a new or removed row is one line. */
+function differences(here, there) {
+  const out = [];
+  const walk = (a, b, at) => {
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const [x, y] = [a, b].map((o) => (Object.hasOwn(o, key) ? o[key] : undefined));
+      if (isDeepStrictEqual(x, y)) continue;
+      const keys = [...at, key];
+      const where = clean(keys.join("."));
+      const isRow = keys.length === 4 && keys[0] === "families" && keys[2] === "models";
+      if (FREE_TEXT.has(key)) out.push(`${where}: free text changed (read it in the file, as data)`);
+      else if (isRow && x === undefined) out.push(`${where}: new row (${Object.entries(y).filter(([k]) => !FREE_TEXT.has(k)).map(([k, v]) => `${clean(k)} ${quoted(v)}`).join(", ")})`);
+      else if (isRow && y === undefined) out.push(`${where}: row removed`);
+      else if ((x === undefined || isMap(x)) && (y === undefined || isMap(y))) walk(x ?? {}, y ?? {}, keys);
+      else out.push(`${where}: ${quoted(x)} -> ${quoted(y)}`);
+    }
+  };
+  walk(here, there, []);
+  return out;
+}
+
+/** Each page a table names: { at, host }. A URL that cannot be read has itself as its host. */
+function pagesOf(table) {
+  return Object.entries(table?.families ?? {}).flatMap(([family, info]) => PAGE_KEYS.filter((key) => typeof info?.[key] === "string").map((key) => {
+    let host;
+    try { host = new URL(info[key]).host; } catch { host = info[key]; }
+    return { at: `families.${family}.${key}`, host: clean(host || info[key]) };
+  }));
+}
+
+/**
+ * What the new table changes here: the lines of the differences from the newest table, and the
+ * pages on hosts that no table here names. Every table here counts, so that a host the operator
+ * had before is not asked about again. With no table that can be read there is nothing to compare.
+ */
+function compare(table) {
+  const read = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")); } catch { return null; } };
+  let names;
+  try { names = fs.readdirSync(PRICING_DIR).filter((n) => TABLE_NAME.test(n)).sort(); } catch { names = []; }
+  const tables = names.map((n) => read(path.join(PRICING_DIR, n)));
+  const newest = tables[tables.length - 1];
+  const known = tables.filter(Boolean).flatMap(pagesOf).map((p) => p.host);
+  const lines = isMap(newest) ? differences(newest, table) : ["no table here can be read, so no change is listed and no host is judged new"];
+  const added = known.length ? pagesOf(table).filter((p) => !known.includes(p.host)) : [];
+  return { lines: lines.map((l) => `  ${l}`), added };
+}
+
 async function pull({ flags, values }) {
   const repo = values["--repo"] ?? DEFAULT_REPO;
   if (values["--repo"] !== undefined && values["--from"] !== undefined) throw new Stop(1, "usage", "--repo and --from are alternatives; give one");
@@ -254,7 +316,9 @@ async function pull({ flags, values }) {
   }
   let table;
   try { table = JSON.parse(body.toString("utf8")); } catch (e) {
-    throw new Stop(5, "invalid", `${there} is not valid JSON: ${e.message}; nothing written`, [`not valid JSON: ${e.message}`]);
+    // The parser's message quotes the file, line breaks and all.
+    const why = clean(e.message);
+    throw new Stop(5, "invalid", `${there} is not valid JSON: ${why}; nothing written`, [`not valid JSON: ${why}`]);
   }
   // A table is named for its maker's local day; allow the zones' difference before calling it future.
   const { errors, warnings } = validateTable(table, { fileName: there, today: addDays(today, CLOCK_SKEW_DAYS) });
@@ -267,7 +331,15 @@ async function pull({ flags, values }) {
   }
   const stale = staleFamilies(table, today);
   const dest = path.join(PRICING_DIR, there);
-  const lines = [header];
+  const change = compare(table);
+  const lines = [header, ...change.lines];
+  const accepted = (values["--accept-host"] ?? "").toLowerCase().split(",").map((h) => h.trim()).filter(Boolean);
+  const refused = change.added.filter((p) => !accepted.includes(p.host));
+  if (refused.length) {
+    const hosts = [...new Set(refused.map((p) => p.host))];
+    const refusal = `${there} names a page on a host that no table here names: ${refused.map((p) => `${p.host} (${p.at})`).join(", ")}. Nothing written. Open no page there until the operator has judged the host; to accept it, run again with --accept-host ${hosts.join(",")}`;
+    return { ...base, status: "new-host", code: 7, lines, refusal, errors: [refusal] };
+  }
   if (!dryRun) writeNew(dest, body);
   lines.push(`${dryRun ? "would write" : "wrote"} ${dest}${warnings.length ? ` (${warnings.length} null figure(s) there; the skill refuses those models until they are filled)` : ""}`);
   return { ...base, status: dryRun ? "would-write" : "written", code: 0, written: dryRun ? null : dest, warnings: warnings.length, stale, lines };
@@ -282,8 +354,9 @@ async function main() {
       return 0;
     }
     const r = await pull(args);
-    if (args.flags.has("--json")) console.log(JSON.stringify({ ...r, lines: undefined }));
-    else for (const l of r.lines) console.log(`pricing-pull: ${l}`);
+    if (args.flags.has("--json")) console.log(JSON.stringify({ ...r, lines: undefined, refusal: undefined }));
+    else for (const l of r.lines) console.log(`pricing-pull: ${clean(l)}`);
+    if (r.refusal) console.error(`pricing-pull: ${clean(r.refusal)}`);
     for (const s of r.stale) console.error(`stale: families.${s.family} was fetched ${s.fetched}, ${s.ageDays} days before ${args.values["--today"] ?? localToday()}, past the table's max_age_days; the table there is the newest, so a refresh is due (docs/tasks/price-refresh.md)`);
     return r.code;
   } catch (e) {

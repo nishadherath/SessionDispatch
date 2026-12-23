@@ -29,7 +29,10 @@
 // any installed file is missing or differs from the repository; it also
 // states whether the hook is installed, which does not change the exit. --seed
 // refuses to overwrite a file that differs unless --force; with --force
-// AGENTS.md and .claude/settings.json are merged, never replaced.
+// AGENTS.md and .claude/settings.json are merged, never replaced, and each file
+// that changes is first copied beside itself (<name>.bak-<date>). --seed and
+// --project stop before the first write when a link in the target project
+// leads out of it.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -159,12 +162,18 @@ function payloadFiles() {
   return out;
 }
 
-// Temp file then rename, so an interrupted run never leaves half a file.
+// Temp file then rename, so an interrupted run never leaves half a file. "wx": a file or a link
+// that has the temporary name already is neither written through nor removed. The mode is given
+// when the file is made, so the text is at no time open to more users than the old file was;
+// chmod then puts back what the umask took.
 function writeAtomic(dest, data, mode) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.tmp-${process.pid}`;
+  try { fs.writeFileSync(tmp, data, { flag: "wx", mode: mode === undefined ? undefined : mode & 0o777 }); } catch (e) {
+    if (e.code !== "EEXIST") fs.rmSync(tmp, { force: true });
+    throw e;
+  }
   try {
-    fs.writeFileSync(tmp, data);
     if (mode !== undefined) fs.chmodSync(tmp, mode);
     fs.renameSync(tmp, dest);
   } finally {
@@ -178,6 +187,34 @@ function copyPayload(target) {
   console.log(`${dryRun ? "would copy" : "copy"} ${files.length} file(s) (SKILL.md, pricing/, templates/, examples/, models/, scripts/) -> ${target}`);
   if (dryRun) return;
   for (const rel of files) writeAtomic(abs(target, rel), fs.readFileSync(abs(ROOT, rel)));
+}
+
+// A cloned project can hold a link (Git stores one), so a write "into the project" can land
+// outside it, in the user's own settings for example. Before the first write, each existing part
+// of each destination is examined: a link must end inside the project, and a part that must hold
+// a file must be a folder. A link in the user's own home folder is the user's choice: not checked.
+function refuseOutside(root, destinations) {
+  if (!fs.existsSync(root)) return;
+  const realRoot = fs.realpathSync.native(root);
+  for (const dest of destinations) {
+    const parts = path.relative(root, dest).split(path.sep);
+    let at = root;
+    for (const [i, part] of parts.entries()) {
+      at = path.join(at, part);
+      let stat;
+      try { stat = fs.lstatSync(at); } catch (e) {
+        if (e.code === "ENOENT") break;
+        die(`cannot examine ${at} (${e.message}); nothing written`);
+      }
+      if (stat.isSymbolicLink()) {
+        let real;
+        try { real = fs.realpathSync.native(at); } catch (e) { die(`${at} is a link that leads nowhere (${e.code}); nothing written, remove or correct it and rerun`); }
+        const rel = path.relative(realRoot, real);
+        if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) die(`${at} is a link to ${real}, outside ${root}; nothing written. Remove the link, or run the command on the folder that it names if you mean to write there`);
+      }
+      if (i < parts.length - 1 && !fs.statSync(at).isDirectory()) die(`${at} is not a folder and ${dest} would go below it; nothing written, move it and rerun`);
+    }
+  }
 }
 
 // --- --check -------------------------------------------------------------
@@ -285,14 +322,20 @@ function readSettings() {
     if (e.code !== "ENOENT") return { fault: `cannot be read (${e.message})` };
     return { text, settings: {} };
   }
+  const { settings, fault } = parseSettings(text, Object.keys(hookGroups()));
+  return fault ? { fault } : { text, settings };
+}
+
+// A settings text as an object whose entries of `events` can be added to, or why it cannot be.
+function parseSettings(text, events) {
   let settings;
   try { settings = JSON.parse(text.replace(/^\uFEFF/, "")); } catch (e) { return { fault: `is not valid JSON (${e.message})` }; }
   if (!isObject(settings)) return { fault: "does not hold a JSON object" };
   if (settings.hooks !== undefined && !isObject(settings.hooks)) return { fault: 'has a "hooks" value that is not an object' };
-  for (const event of Object.keys(hookGroups())) {
+  for (const event of events) {
     if (settings.hooks?.[event] !== undefined && !Array.isArray(settings.hooks[event])) return { fault: `has a "hooks.${event}" value that is not a list` };
   }
-  return { text, settings };
+  return { settings };
 }
 
 // This hook's handlers, each with its event and the group that holds it.
@@ -450,6 +493,8 @@ function statusSkeleton() {
 function preferencesSkeleton() {
   const prefs = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "operator-preferences.json"), "utf8"));
   for (const q of Object.values(prefs.questions ?? {})) { q.answer = null; q.asked = null; q.recorded = null; q.note = null; }
+  // A standing approval is the operator's yes for one project. A new project has none.
+  prefs.approvals = {};
   return JSON.stringify(prefs, null, 2) + "\n";
 }
 
@@ -467,7 +512,7 @@ function seedItems(repo) {
     // Unchanged when the pointer paragraph and the section are already there.
     same: (text) => lf(text).includes(paragraph) && sectionOf(lf(text)) === section,
     merge: (existing) => {
-      let text = lf(existing);
+      let text = lf(existing).replace(/^\uFEFF/, "");
       const b = sectionBounds(text);
       text = b ? `${text.slice(0, b.start)}${section}\n${text.slice(b.end)}` : `${text.replace(/\s*$/, "")}\n\n${section}\n`;
       return text.includes(paragraph) ? text : `${paragraph}\n\n${text}`;
@@ -479,14 +524,14 @@ function seedItems(repo) {
   items.push({
     rel: ".claude/settings.json",
     want: Buffer.from(JSON.stringify({ hooks: { SessionStart: [entry] } }, null, 2) + "\n"),
-    same: (text) => { try { return JSON.stringify(JSON.parse(text).hooks?.SessionStart ?? []).includes("operator-protocol.cjs"); } catch { return false; } },
+    same: (text) => JSON.stringify(parseSettings(text, ["SessionStart"]).settings?.hooks?.SessionStart ?? []).includes("operator-protocol.cjs"),
     merge: (existing) => {
-      let s;
-      try { s = JSON.parse(existing); } catch (e) { die(`.claude/settings.json in ${repo} is not valid JSON (${e.message}); fix it by hand, then rerun, because merging would discard it`); }
+      const { settings: s, fault } = parseSettings(existing, ["SessionStart"]);
+      if (fault) die(`.claude/settings.json in ${repo} ${fault}; nothing written. Fix it by hand, then rerun, because merging would discard it`);
       s.hooks ??= {};
       s.hooks.SessionStart ??= [];
       s.hooks.SessionStart.push(entry);
-      return JSON.stringify(s, null, 2) + "\n";
+      return (existing.startsWith("\uFEFF") ? "\uFEFF" : "") + JSON.stringify(s, null, 2) + "\n";
     },
   });
   for (const c of PERSONA_CLASSES) {
@@ -499,11 +544,29 @@ function seedItems(repo) {
   return items;
 }
 
+// A copy of a file beside it, named for the day, before --force changes it. No copy is written
+// over: a later run of the same day that changes other text takes the next number.
+function keepCopy(file) {
+  const data = fs.readFileSync(file);
+  for (let n = 1; ; n += 1) {
+    const copy = `${file}.bak-${dateIso()}${n === 1 ? "" : `.${n}`}`;
+    try {
+      fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL);
+      return copy;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    if (fs.lstatSync(copy).isFile() && fs.readFileSync(copy).equals(data)) return copy;
+  }
+}
+
 function runSeed() {
   const repo = path.resolve(seedRepo);
   if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) die(`${repo} is not a directory; create the project folder (and git init it) first`);
   if (repo.toLowerCase() === ROOT.toLowerCase()) die("the seed target is this repository; give the new project's folder");
-  const plan = seedItems(repo).map((it) => {
+  const items = seedItems(repo);
+  refuseOutside(repo, items.map((it) => abs(repo, it.rel)));
+  const plan = items.map((it) => {
     const dest = abs(repo, it.rel);
     if (!fs.existsSync(dest)) return { ...it, dest, state: "create" };
     const existing = fs.readFileSync(dest);
@@ -520,9 +583,14 @@ function runSeed() {
     console.error(`install: ${conflicts.length} file(s) in ${repo} already differ: ${conflicts.map((c) => c.rel).join(", ")}; nothing written. Review them, or rerun with --force (AGENTS.md and .claude/settings.json are merged, the rest replaced)`);
     process.exit(1);
   }
-  const writes = plan.filter((p) => p.state !== "unchanged");
+  // Each merged text is made before the first write, so a file that cannot be merged stops the
+  // run with nothing written.
+  const writes = plan.filter((p) => p.state !== "unchanged")
+    .map((p) => ({ ...p, data: p.state === "conflict" && p.merge ? p.merge(fs.readFileSync(p.dest, "utf8")) : p.want }));
   if (dryRun) { console.log(`install: dry run, ${writes.length} of ${plan.length} file(s) would be written to ${repo}`); return; }
-  for (const p of writes) writeAtomic(p.dest, p.state === "conflict" && p.merge ? p.merge(fs.readFileSync(p.dest, "utf8")) : p.want);
+  const replaced = writes.filter((p) => p.state === "conflict");
+  for (const p of replaced) console.log(`kept a copy      ${path.relative(repo, keepCopy(p.dest)).split(path.sep).join("/")}`);
+  for (const p of writes) writeAtomic(p.dest, p.data, p.state === "conflict" ? fs.statSync(p.dest).mode : undefined);
   console.log(`install: seeded ${repo}: ${writes.length} written, ${plan.length - writes.length} unchanged`);
   console.log("next: put the project's name and purpose into AGENTS.md, ask the operator the two questions in docs/operator-preferences.json, run node .claude/helpers/operator-protocol.cjs in the project to see the reminder lines, commit");
 }
@@ -538,7 +606,12 @@ function runInstall() {
   if (harnesses.length === 0 && !project) harnesses = ["claude"];
   const unknown = harnesses.filter((h) => !HARNESSES[h]);
   if (unknown.length) die(`unknown harness ${unknown.join(", ")}; known: ${Object.keys(HARNESSES).join(", ")}, all`);
-  payloadFiles();
+  const files = payloadFiles();
+  // Judged before the first write of any copy, so a refused project leaves nothing half done.
+  if (project) {
+    const root = path.resolve(project);
+    refuseOutside(root, files.map((rel) => abs(path.join(root, ".claude", "skills", NAME), rel)));
+  }
 
   // The user copy is the path every pointer block refers to when a harness
   // has no skill folder of its own.
