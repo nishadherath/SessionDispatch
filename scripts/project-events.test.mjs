@@ -252,3 +252,11 @@ test(".claude/settings.json wires the four events and keeps the first hook", () 
     assert.equal(h.onFailure, undefined, "a broken helper must not block");
   }
 });
+
+test("the skill description puts every trigger in its first 120 characters and stays under 600", () => {
+  const [, description] = fs.readFileSync(path.join(ROOT, "SKILL.md"), "utf8").match(/^description: (.*?)\r?$/m);
+  assert.ok(description.length < 600, `${description.length} characters`);
+  const head = description.slice(0, 120);
+  for (const trigger of [/over ten turns/, /model or effort change/, /compaction/, /60% context/, /delegation/]) assert.match(head, trigger);
+  assert.ok(!description.includes(": "), "a colon and a space would break the unquoted YAML value");
+});

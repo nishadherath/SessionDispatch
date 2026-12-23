@@ -1,6 +1,6 @@
 ---
 name: session-dispatch
-description: Decide, with arithmetic, whether to continue the current session or hand off to a fresh one, and which model class, effort level and concurrency shape the coming work should run on. Use before starting a stage of more than ten turns, at any model or effort change, after a compaction, when context passes 60 percent of the window, or when asked to plan delegation to sub-agents or sessions. Records the decision, an adversarial check and the token cost of deciding in the handoff.
+description: Use before stages over ten turns, at model or effort changes, after compaction, past 60% context, or to plan delegation. Decides with arithmetic whether to continue the current session or hand off to a fresh one, and which model class, effort level and concurrency shape the coming work runs on, including sub-agents and sessions. Records the decision, an adversarial check and the token cost of deciding in the handoff.
 ---
 
 # Session dispatch
