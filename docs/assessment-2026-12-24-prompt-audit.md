@@ -14,7 +14,9 @@ The gate has no rule for the name `docs/assessment-*.md`, so the planned name st
 - `SKILL.md` becomes about 540 tokens shorter if all 16 are applied (estimate: 2,173 characters
   divided by 4). The cuts are V3D-7, V3D-12 and V3D-13, about 970 tokens. The other findings add about 430.
 - I applied all 16 in a scratch clone at `6f66cdb`, in the order of this file. The gate gave exit 0.
-  The tests in that clone were still running at this save point.
+  Its tests gave 438 of 439. The one failure is also in `6f66cdb` without my changes: the test "the gate
+  agrees on 2026-11-18" (`scripts/price-table.test.mjs` 171) removes the newer price tables, but keeps
+  `docs/dispatch/2026-12-24-v3-outstanding.plan.json`, whose model ids are not in the older table.
 - This audit did not run your code or prompts, so it has not measured what any change does on your
   project. Test each change before you rely on it. "Run" here means an evaluation run of the skill.
 
@@ -205,3 +207,297 @@ Replace line 103 with:
 ```
 **Class floor.** This procedure is for the Sonnet class and above. In the evaluations of 2026-12-13 the Claude Sonnet class met the bar on all scenarios, and the Opus and Fable classes met it on the ten core scenarios. The Haiku class did not: 26 of 31 verdicts at `medium`, and an arithmetic error in 11 of the 31 records. So where a Haiku-class model runs this procedure, keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. A Sonnet-class model of a second vendor family gave 7 of 10, also below the bar. The later rules (the verdict `pieces`, the standing orders, the room of a piece, Mo) were run on the Sonnet class only. The counts and the cause of each miss are in `eval/README.md` and `eval/results-*.md` of the SessionDispatch repository.
 ```
+
+### V3D-8. Seven pointers go to a file that the reader does not have
+
+- **Pattern:** a dead reference.
+- **Reason:** the installer copies `SKILL.md`, `pricing`, `templates`, `examples`, `models` and
+  `scripts` (`scripts/install.mjs` 43). The engineering persona goes only with `--seed`. In other
+  projects and in the evaluation, "the persona's section 3.4" cannot be read.
+- **Evidence (weak):** two records of 2026-12-13 have a banned word (scenario 13, Sonnet at `medium`;
+  scenario 27, Sonnet at `low`). The subject could not see the list.
+- **Risk:** the words, the format and the triggers are then in two files and can drift. A test that
+  compares the word list with the gate's list removes the largest part of that risk.
+
+In the first hunk, `<LIST>` is the quote line below the diff. The gate exempts a line that starts with `>`.
+
+```diff
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -97,4 +97,6 @@
+ Prose rules for everything you write under this skill: Australian
+-English, no em-dashes, no AI-telltale vocabulary (the engineering
+-persona's section 14.1 lists it), numbers with their units and sources.
++English, no em-dashes, numbers with their units and sources, and none of
++these words:
++
++> <LIST>
+ 
+@@ -505,4 +507,4 @@
+    and one where C_re + G is above K (it compacts before every turn). For
+-   these, stop and give the operator the five-line escalation (the
+-   persona's section 3.4) with three options: a smaller stage or R, a
++   these, stop and give the operator the five-line escalation (step 4)
++   with three options: a smaller stage or R, a
+    model or harness with a larger window, or a yes to the compactions.
+@@ -560,3 +562,3 @@
+ oracle and an observable definition of done, so that the run becomes
+-matrix row 1 or 2 work (the persona's section 3.5). If it cannot, the
++matrix row 1 or 2 work. If it cannot, the
+ split is a figure in the record that shows what a sharper brief would
+@@ -620,4 +622,3 @@
+    highest level below `max` that the map gives.
+-3. The operator, with the five-line escalation (the persona's section
+-   3.4).
++3. The operator, with the five-line escalation (step 4).
+ 
+@@ -634,3 +635,3 @@
+ Never raise the class because the budget allows it. Raise it on a
+-measured failure or an escalation trigger (the persona's section 3.3).
++measured failure or an escalation trigger (step 4).
+ 
+@@ -659,3 +660,3 @@
+    of done, the prose rules, and what to do when blocked (the five-line
+-   escalation of the persona's section 3.4). The receiving model reads
++   escalation of step 4, written out in the brief). The receiving model reads
+    nothing else, so if the brief would mostly retell this session, the
+@@ -781,2 +782,13 @@
+ 
++The five-line escalation has: the task; what was tried, with the
++commands; the evidence, quoted; the hypothesis, or "none"; the decision
++that is needed from a higher class or the operator. The
++escalation triggers of a Haiku-class or Sonnet-class model: the plan leaves a
++design choice open; a diagnosis failed twice; the change touches a public
++interface, a schema or a storage format; the definition of done cannot be
++observed; an action is irreversible; the tests are red and the fix is not
++evident; you cannot explain the code in one sentence; a claim about cost,
++speed or statistics has no measurement; the scope changed. Of an Opus-class
++model: the last three.
++
+ ## 5. Step D: the adversarial pass
+@@ -827,4 +839,4 @@
+    candidate for a formula stage. A Haiku-class or Sonnet-class model
+-   that cannot price the term writes the five-line escalation (the
+-   persona's section 3.4) and keeps the draft.
++   that cannot price the term writes the five-line escalation (step 4)
++   and keeps the draft.
+```
+
+> delve, nuanced, tapestry, robust, multifaceted, landscape, "it is worth noting", "it is important to note", "let's dive in", "in today's world"
+
+## 3. Findings about order and length
+
+### V3D-9. The model learns in step 6 that it had to note the time in step 1
+
+- **Pattern:** an instruction that comes too late.
+- **Reason:** the rows "Context at start" and "Wall clock" (lines 842 and 846) and the 10-minute cap
+  need values from the start of step 1. Step 1 does not ask for them.
+- **Evidence:** in 53 records of Claude models, the stated minutes are 3.7 times the measured minutes
+  (median), and more than 2 times in 51. Many records mark the figure "self-estimate".
+
+```diff
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -148,3 +148,5 @@
+ 
+-Write each input with its source. "Measured" means the harness
++Write down the time and the context figure now, before you read more:
++the cap of step 0 and the table of step 6 need both. Then write each
++input with its source. "Measured" means the harness
+ reported it; "estimated" means you applied a rule of thumb below and
+```
+
+### V3D-10. Step 1.4 needs the result of step 3.1
+
+- **Pattern:** the order of the steps costs a second read.
+- **Reason:** line 8 says to follow the steps in order. Steps 1.4.3 and 1.4.6 need the target model.
+  "Do step 3.1 first" is at line 311, after step 1.4. The notes for "each piece's model" are asked
+  for before any piece exists.
+
+```diff
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -181,3 +181,3 @@
+ | Coordinator and its turn sizes | Fo, Oo | The session that coordinates: this session unless the plan names another session (step 3.2, rule 7), on any model, the current one included. Its turns are writing-heavy: Fo 3,000 and Oo 3,000 unless measured (n = 1, the same stage: 6,446 tokens written and 2,825 output per call). |
+-| Task type | one of the rows in step 3.1 | Decides the model class. If the stage mixes types, split it into pieces and dispatch each piece. |
++| Task type | one of the rows in step 3.1 | Read the matrix of step 3.1 now, before step 1.4: it names the target class, and step 1.4 needs it. If the stage mixes types, split it into pieces and dispatch each piece. |
+ | Design-heavy | yes or no | Yes when the stage involves choosing between designs, cross-module changes, evaluation design, or an assessment. Guardrail 2 depends on this. |
+@@ -296,5 +296,6 @@
+    stage at the turn where the context passes the threshold.
+-6. Look for `models/<model id>.md` for the model you are on, for each
+-   piece's model and for the coordinator's model. Where the file exists,
+-   read it now and apply it, for that model only. It can restate inputs
++6. Look for `models/<model id>.md` for the model you are on, the
++   target model and the coordinator's model now, and for each other
++   piece's model in step 3.3. Where the file exists,
++   read it and apply it, for that model only. It can restate inputs
+    of step 1.2: its figure replaces a default, never a figure that the
+@@ -316,4 +317,4 @@
+ 
+-Do step 3.1 first: it names the class the work needs (the target).
+-Then price each side at the model that would run it:
++Step 3.1 gave the class the work needs (the target; step 1.2, task
++type). Price each side at the model that would run it:
+```
+
+### V3D-11. Trigger 4 asks for a full record for each small read-only agent (operator decides)
+
+- **Pattern:** a trigger that is too wide for models that follow the text literally.
+- **Reason:** "Work is about to be delegated to a sub-agent" includes one search. Step 3.3 already
+  says that an agent that only reads needs no plan.
+- **Why the operator decides:** it makes the scope of the standing orders smaller. No run measured
+  it. If the answer is yes, change "before delegating" in the pointer blocks of `adapters/` too.
+
+```diff
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -112,4 +112,5 @@
+    percent of the window.
+-4. Work is about to be delegated to a sub-agent, a sub-session or
+-   another harness.
++4. Work that writes files, or that takes more than 10 turns, is about to
++   be delegated to a sub-agent, a sub-session or another harness. A short
++   sub-agent that only reads and answers does not call the skill.
+ 5. The operator asked for it, with `/session-dispatch` or in words. Then it
+```
+
+### V3D-12. The history of six older formulas is in the running text
+
+- **Pattern:** a historical narrative.
+- **Reason:** a run uses only the formula in force. Lines 511 to 535 help only a person who checks an
+  old record.
+- **Action:** move lines 511 to 535, with no change, into a new file `templates/older-formulas.md`
+  (the installer copies that folder). Put this text above them:
+
+```
+# Records under an older formula
+
+Read this only to check a record of an earlier date. The formula in force is in
+`SKILL.md` step 2.
+```
+
+In `SKILL.md`, put this text in their place:
+
+```
+To check a record of an earlier date, read `templates/older-formulas.md`;
+`node scripts/dispatch.mjs --formula <date>` reproduces its figures.
+```
+
+### V3D-13. Six of the seven listed examples use an older formula
+
+- **Pattern:** examples that can be copied as a rule.
+- **Reason:** a model copies the shape and the figures of an example. Only the example of 2026-12-24
+  has the rules in force. The gate recomputes the older ones, so they are correct for their own formula.
+
+```diff
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -74,18 +74,4 @@
+   formula of 2026-12-22 beside it.
+-- `examples/2026-12-22-sessiondispatch-stage-t1.md`: a filled record
+-  under the formula of 2026-12-22, with the verdict `pieces`, the panel
+-  table, and the measured figures of the first piece.
+-- `examples/2026-12-12-sessiondispatch-stage-n2f.md`: a filled record
+-  under the formula of 2026-12-12, where both sides compact, with the
+-  figures of the formula of 2026-11-11 beside it.
+-- `examples/2026-11-10-sessiondispatch-stage-o6.md`: a filled record
+-  under the formula of 2026-11-11, at the 1-hour cache lifetime, with
+-  the 5-minute figures beside it.
+-- `examples/2026-11-02-tsunami-rebalancing-dashboard.md`: a filled
+-  record under the formula of 2026-11-10, with a coordinator, four
+-  pieces and the measured costs beside the formula's.
+-- `examples/2026-10-29-sessiondispatch-stage-0b.md`: a filled record
+-  under the formula of 2026-10-29, with a class change and the split.
+-- `examples/2026-10-27-fork-graft-stage-26.md`: a filled record under
+-  the formula of 2026-10-27.
++- `examples/`, the other files: older formulas. Each names its formula. Do
++  not copy their figures or their shape.
+ - `scripts/dispatch.mjs`, where the copy you run has `scripts/`: the
+```
+
+### V3D-14. The handoff template has an old model id
+
+- **Pattern:** a model id fixed in the text.
+- **Reason:** guardrail 4 says that an id comes from the table and never from memory. The template
+  gives `claude-sonnet-5-5`; the first Sonnet row is `claude-sonnet-5-6`.
+
+```diff
+--- a/templates/handoff.md
++++ b/templates/handoff.md
+@@ -2,3 +2,3 @@
+ stage: "<short stage name>"
+-model: claude-sonnet-5-5        # exact model id the stage should run on
++model: <model id>               # exact id from the price table in force, never from memory
+ effort: medium                  # low | medium | high | xhigh | max
+```
+
+### V3D-15. The same reason can raise the effort twice
+
+- **Pattern:** ambiguous.
+- **Reason:** row 2 of the matrix already gives `high` for auth and payments. The raise rule adds one
+  step for "security, credentials or money". A literal reader goes to `xhigh`.
+
+```diff
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -572,3 +572,4 @@
+ 
+-Raise effort one step when any of these holds: the stage contains an
++Raise effort one step, once, when any of these holds and the matrix cell
++has not raised it already for the same reason: the stage contains an
+ irreversible or outward-facing step; the change touches security,
+```
+
+### V3D-16. The template and step 1.2 disagree about M
+
+- **Pattern:** two files that differ.
+- **Reason:** step 1.2 (line 174) gives a default of 0 and moves expected pauses to step 5. The
+  template gives "Review pauses longer than ttl expected" as the source of the input.
+
+```diff
+--- a/templates/decision-record.md
++++ b/templates/decision-record.md
+@@ -25,3 +25,3 @@
+ | Kept after a compaction S | 30,000 unless measured | The harness's compaction record (its size after compacting, less B); else the step 1.2 default, said so |
+-| Cache misses M | 0 unless measured | Review pauses longer than ttl expected; a model switch is one miss of the whole context |
++| Cache misses M | 0 unless measured | Default 0. A model switch is one miss of the whole context. A review pause longer than ttl that you expect is not counted here: step 5 tests it |
+ | Rediscovery turns L | 0 when the unrecorded list is empty | |
+```
+
+## 4. Flags: no diff, because a decision or a measurement comes first
+
+1. **The expected O of the scenarios.** Where the brief states no O and both sides run on Sonnet, 752
+   from the note follows the text, but the scorer counts a miss. Add 752 to `accept_inputs` there, or
+   state O in the brief. This is a fault of the scenario, not of the model.
+2. **No model note for Opus 5.6 and Sonnet 5.6.** `models/` has notes for `claude-opus-5-5`,
+   `claude-sonnet-5-5` and `claude-fable-5-2`. The figures of a 5.5 note must not be copied to 5.6
+   without a measurement.
+3. **Effort `high` for the Opus rows.** The vendor starts Opus 5.6 at `medium` and advises a test. No
+   run here compared the two levels on the Opus rows.
+4. **The default B of 25,000** (line 250). The desktop app measured 86,450 and 88,435. Scenario 20
+   uses the default, so a change needs a formula stage.
+5. **Guardrail 3 has two halves that are hard to tell apart** ("written into the brief" and "naming
+   the approval step"). It is an approval gate, so I propose no words.
+6. **`eval/subject-prompt.md` tells the model that it is "the subject in an evaluation".** That can
+   change its behaviour. A change makes old and new results not comparable.
+
+## 5. Looked at and found good
+
+- The brief shapes by class agree with the vendor's advice: the method is open for the higher classes.
+- The arithmetic is in the calculator, and the text asks for shown inputs.
+- The cap is in step 0, step 5 and guardrail 7, and all three agree. This repetition is useful.
+- The exact git commands in `templates/dispatch-run.md` are for operations that break easily. Keep them.
+- The conflict between order 2 and step 3.2 rule 5 was closed by decision D35.
+- The Fable note agrees with the vendor's advice on effort.
+
+## 6. Not checked
+
+- No evaluation run was made with the new text.
+- I did not audit `README.md`, `AGENTS.md`, `docs/operator-protocol.md`, the messages of the scripts
+  or the personas. In `adapters/` I looked for model ids (none) and read part of `claude-code.md`.
+- I did not read a live vendor page. The model facts are those of the skill's guide (cached 2026-12-10).
+- I did not check that the tools `CronCreate` and `CronDelete` in `templates/dispatch-run.md` exist.
+- .env files, credential files, private keys, and a coding agent's settings and MCP files are outside
+  this audit, so a prompt or model ID kept in one may not have been checked.
+- **Test after the change:** scenarios 07, 10, 12, 14 and 22 on Sonnet 5.6 at `medium` cover V3D-1,
+  V3D-2 and V3D-4; one scenario whose table has no effort data covers V3D-3.
