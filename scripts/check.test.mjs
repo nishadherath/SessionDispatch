@@ -513,3 +513,20 @@ test("an adapter with no Model and effort section, or with an empty one, exits 1
     assert.match(r.stdout, /2 finding\(s\)/);
   });
 });
+
+// Stage V3, stage Q4 of the optimisation: the live status stays small.
+test("docs/status.md of 16,000 bytes passes and one of 16,001 exits 1 and says what to move", () => {
+  withTree("gate-status-size", (tree) => {
+    const file = path.join(tree, "docs", "status.md");
+    const text = fs.readFileSync(file, "utf8");
+    assert.ok(Buffer.byteLength(text) < 16000, "the shipped status must leave room to pad it to the limit");
+    const padTo = (bytes) => fs.writeFileSync(file, `${text}${"x".repeat(bytes - Buffer.byteLength(text) - 1)}\n`);
+    padTo(16000);
+    assert.doesNotMatch(runGate(tree, FIXED_DAY).stdout, /status\.md/);
+    padTo(16001);
+    const r = runGate(tree, FIXED_DAY);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /status\.md: 16001 bytes, over the limit of 16000; move old updates to docs\/status-archive\.md/);
+    assert.match(r.stdout, /1 finding\(s\)/);
+  });
+});
