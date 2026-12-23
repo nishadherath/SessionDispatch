@@ -1,0 +1,392 @@
+{
+  "schema": 1,
+  "task": "Stage V3: the outstanding work of docs/status.md, rows 3 to 9",
+  "created": "2026-12-24",
+  "repository": true,
+  "integration_branch": "claude/stage-v3-outstanding",
+  "panel": [
+    {
+      "field": "evaluation harness",
+      "risk": "a scorer change moves old counts",
+      "split": "the runner and the scorer in one piece, before any paid run",
+      "proof": "each finding has a test that failed before"
+    },
+    {
+      "field": "prompt design",
+      "risk": "an edit of SKILL.md changes a verdict and nobody sees it",
+      "split": "the audit apart from the edit, the edit apart from the proof",
+      "proof": "Sonnet runs on the final text"
+    },
+    {
+      "field": "application security",
+      "risk": "a script that reads the network or writes user settings has a hole",
+      "split": "a reader that did not write the scripts",
+      "proof": "a finding has a reproduction or is marked as not proved"
+    },
+    {
+      "field": "release",
+      "risk": "a tag on a text that no run has measured",
+      "split": "acceptance and runs before the tag",
+      "proof": "gate 0, full tests, runs at the bar"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R3",
+      "text": "Row 3: P2-2 to P2-6, P3-2, cost_split for one piece, S from the record (no Antigravity adapter: no confirmed login)"
+    },
+    {
+      "id": "R4",
+      "text": "Row 4: P1-1, R6, P1-3, P1-4"
+    },
+    {
+      "id": "R5",
+      "text": "Row 5: Haiku at low and the Codex Sonnet-class cell"
+    },
+    {
+      "id": "R7",
+      "text": "Row 7: Q2, Q4, Q5 (Q1 is the dispatcher's; Q3 widens permissions and stays with the operator)"
+    },
+    {
+      "id": "R8",
+      "text": "Row 8: Q6, Q7, Q8, Q9, Q10"
+    },
+    {
+      "id": "R9",
+      "text": "Row 9: the Ubuntu failure"
+    },
+    {
+      "id": "RA",
+      "text": "Acceptance before the tag"
+    }
+  ],
+  "pieces": [
+    {
+      "id": "A",
+      "title": "Runner and scorer findings, and the slow test",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-6",
+      "effort": "high",
+      "covers": [
+        "R3",
+        "R9"
+      ],
+      "needs": [],
+      "writes": [
+        "eval/run.mjs",
+        "eval/score.mjs",
+        "eval/README.md",
+        "eval/rubric.md",
+        "scripts/eval-run.test.mjs",
+        "scripts/eval-score.test.mjs"
+      ],
+      "uses": [],
+      "oracle": "node --test scripts/eval-run.test.mjs scripts/eval-score.test.mjs scripts/eval-n2e.test.mjs scripts/eval-u1.test.mjs",
+      "savepoints": [
+        "the runner findings",
+        "the scorer findings",
+        "the oracle passes"
+      ],
+      "branch": "claude/v3-a",
+      "turns": 60,
+      "outward": [],
+      "approval": null,
+      "reason": "a wrong scorer spoils paid runs",
+      "state": "running",
+      "restarts": 0
+    },
+    {
+      "id": "B",
+      "title": "Gate checks, two scenarios, two notes, a small status file",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-6",
+      "effort": "medium",
+      "covers": [
+        "R4",
+        "R7"
+      ],
+      "needs": [],
+      "writes": [
+        "scripts/check.mjs",
+        "scripts/check.test.mjs",
+        "eval/scenarios/02-fable-to-opus-design.json",
+        "eval/scenarios/09-accept-fable-work.json",
+        "models/claude-sonnet-5-5.md",
+        "models/claude-opus-5-5.md",
+        "docs/status.md",
+        "docs/status-archive.md"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the gate checks with tests",
+        "the scenarios and notes",
+        "the status file"
+      ],
+      "branch": "claude/v3-b",
+      "turns": 45,
+      "outward": [],
+      "approval": null,
+      "reason": "exact findings and exact files",
+      "state": "running",
+      "restarts": 0
+    },
+    {
+      "id": "C",
+      "title": "Event scripts, the description, four sub-agent files",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-6",
+      "effort": "high",
+      "covers": [
+        "R7"
+      ],
+      "needs": [],
+      "writes": [
+        ".claude/helpers/**",
+        ".claude/settings.json",
+        ".claude/agents/**",
+        "SKILL.md",
+        "scripts/project-events.test.mjs"
+      ],
+      "uses": [],
+      "oracle": "node --test scripts/project-events.test.mjs",
+      "savepoints": [
+        "the helper and its tests",
+        "the description",
+        "the agent files"
+      ],
+      "branch": "claude/v3-c",
+      "turns": 50,
+      "outward": [],
+      "approval": null,
+      "reason": "a script that blocks a commit can trap a session",
+      "state": "running",
+      "restarts": 0
+    },
+    {
+      "id": "D",
+      "title": "Audit of the prompt text against the latest models (read only)",
+      "row": 4,
+      "class": "opus",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "covers": [
+        "R8"
+      ],
+      "needs": [],
+      "writes": [
+        "docs/assessment-2026-12-24-prompt-audit.md"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the first half",
+        "the report"
+      ],
+      "branch": "claude/v3-d",
+      "turns": 30,
+      "outward": [],
+      "approval": null,
+      "reason": "judgement on wording, no edit",
+      "state": "running",
+      "restarts": 0
+    },
+    {
+      "id": "E",
+      "title": "Security review of the network, install and hook scripts (read only)",
+      "row": 4,
+      "class": "opus",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "covers": [
+        "R8"
+      ],
+      "needs": [],
+      "writes": [
+        "docs/security-review-2026-12-24.md"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the first half",
+        "the report"
+      ],
+      "branch": "claude/v3-e",
+      "turns": 30,
+      "outward": [],
+      "approval": null,
+      "reason": "adversarial reading",
+      "state": "running",
+      "restarts": 0
+    },
+    {
+      "id": "F",
+      "title": "Design of a plugin package",
+      "row": 4,
+      "class": "opus",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "covers": [
+        "R8"
+      ],
+      "needs": [
+        "C"
+      ],
+      "writes": [
+        "docs/design-2026-12-24-plugin.md"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the outline",
+        "the design"
+      ],
+      "branch": "claude/v3-f",
+      "turns": 25,
+      "outward": [],
+      "approval": null,
+      "reason": "design only",
+      "state": "todo",
+      "restarts": 0
+    },
+    {
+      "id": "G",
+      "title": "Trigger measurement, 2 iterations, cap 25 USD",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-6",
+      "effort": "high",
+      "covers": [
+        "R8"
+      ],
+      "needs": [
+        "C"
+      ],
+      "writes": [
+        "docs/dispatch/trigger-2026-12-24.md",
+        "eval/trigger-prompts.json"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the prompts",
+        "the result"
+      ],
+      "branch": "claude/v3-g",
+      "turns": 35,
+      "outward": [],
+      "approval": null,
+      "reason": "paid runs need care",
+      "state": "todo",
+      "restarts": 0
+    },
+    {
+      "id": "H",
+      "title": "Apply the accepted audit and security changes",
+      "row": 4,
+      "class": "opus",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "covers": [
+        "R8"
+      ],
+      "needs": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "writes": [
+        "SKILL.md",
+        "templates/**",
+        "scripts/**",
+        "adapters/**"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the text",
+        "the code"
+      ],
+      "branch": "claude/v3-h",
+      "turns": 35,
+      "outward": [],
+      "approval": null,
+      "reason": "the text is the product",
+      "state": "todo",
+      "restarts": 0
+    },
+    {
+      "id": "I",
+      "title": "Evaluation cells on the final text",
+      "row": 2,
+      "class": "sonnet",
+      "model": "claude-sonnet-5-6",
+      "effort": "medium",
+      "covers": [
+        "R5",
+        "R8"
+      ],
+      "needs": [
+        "G",
+        "H"
+      ],
+      "writes": [
+        "eval/runs/**",
+        "eval/results-2026-12-24.md"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "each cell"
+      ],
+      "branch": "claude/v3-i",
+      "turns": 20,
+      "outward": [],
+      "approval": null,
+      "reason": "the runner does the work",
+      "state": "todo",
+      "restarts": 0
+    },
+    {
+      "id": "J",
+      "title": "Acceptance of the stage",
+      "row": 4,
+      "class": "fable",
+      "model": "claude-fable-5-2",
+      "effort": "high",
+      "covers": [
+        "RA"
+      ],
+      "needs": [
+        "F",
+        "G",
+        "H"
+      ],
+      "writes": [
+        "docs/acceptance-2026-12-24-stage-v3.md"
+      ],
+      "uses": [],
+      "oracle": "node scripts/check.mjs",
+      "savepoints": [
+        "the first half",
+        "the record"
+      ],
+      "branch": "claude/v3-j",
+      "turns": 35,
+      "outward": [],
+      "approval": null,
+      "reason": "a reader above the class of the builders",
+      "state": "todo",
+      "restarts": 0
+    }
+  ],
+  "reports": {
+    "interval_minutes": 30,
+    "timer": true
+  }
+}
