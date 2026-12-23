@@ -741,6 +741,9 @@ test("V3E-13: collect takes a normal file under 1 MB and nothing else as a recor
     assert.deepEqual([res.collected, res.refused], [1, refused]);
     assert.deepEqual(res.missing, [big, folder, link].map((r) => r.run));
     for (const r of [big, folder, link]) assert.equal(fs.existsSync(path.join(work, "runs", DATE, r.run, "record.txt")), false, r.run);
+    // The other copies from a sandbox into the repository keep the same rule.
+    prep(work, { only: ["03", "04"], arms: ["hand", "calculator"], force: true });
+    assert.deepEqual(fs.readdirSync(path.join(work, "runs", DATE, big.run)).filter((f) => f.startsWith("record")), [], "a forced prepare copies no record over the limit");
   } finally { rm(work); }
 });
 

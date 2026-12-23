@@ -117,6 +117,7 @@ function uncollected(sandbox, runDir) {
 
 /** Copies a record to the first of record.<tag>.txt, record.<tag>.2.txt, ... that no file holds, so that none is replaced. */
 function keepRecord(record, runDir, tag) {
+  if (fs.lstatSync(record).size >= RECORD_LIMIT_BYTES) return;
   fs.mkdirSync(runDir, { recursive: true });
   let file = path.join(runDir, `record.${tag}.txt`);
   for (let n = 2; fs.existsSync(file); n++) file = path.join(runDir, `record.${tag}.${n}.txt`);
