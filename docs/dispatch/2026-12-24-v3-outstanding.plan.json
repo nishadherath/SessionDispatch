@@ -169,7 +169,7 @@
       "outward": [],
       "approval": null,
       "reason": "a script that blocks a commit can trap a session",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {
@@ -255,7 +255,7 @@
       "outward": [],
       "approval": null,
       "reason": "design only",
-      "state": "todo",
+      "state": "running",
       "restarts": 0
     },
     {
@@ -286,7 +286,7 @@
       "outward": [],
       "approval": null,
       "reason": "paid runs need care",
-      "state": "todo",
+      "state": "running",
       "restarts": 0
     },
     {
