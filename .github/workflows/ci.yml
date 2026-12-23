@@ -49,7 +49,13 @@ jobs:
           fi
           exit "$code"
       - name: Tests
-        run: npm test
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/test.log"
+      # The job log needs a sign-in and annotations do not, so a failure names its tests there.
+      - name: Name the failing tests
+        if: failure()
+        run: |
+          failed=$(grep -A12 -E '^ *not ok ' "$RUNNER_TEMP/test.log" | head -n 80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}') || true
+          echo "::error title=Failing tests::${failed:-no failing test in the log; the tests did not finish}"
 
   gate-node20:
     name: gate (Node 20, ubuntu-latest)

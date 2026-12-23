@@ -2,6 +2,9 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: `session-cost.mjs`, `value-report.mjs`, `price-alarm.mjs` and `eval/run.mjs` now run
+  when they are started through a symlink or a junction. Before, they exited 0 and did nothing.
+  Run `node scripts/install.mjs` to update an installed copy.
 - 2026-12-24: Stage T2, formula 2026-12-24 (findings F19 and F20). A piece keeps room below K for
   one more turn or for its handoff, whichever is larger. The coordinator's cache misses while it
   waits for pieces have a price: the new input `Mo` (`--Mo`), misses for each piece, default 1 at

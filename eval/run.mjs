@@ -31,6 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import { isMainModule } from "../scripts/main-module.mjs";
 import { scoreRun, renderReport } from "./score.mjs";
 import { findModel, modelForClass, roundTo } from "../scripts/dispatch-core.mjs";
 
@@ -633,4 +634,4 @@ function main() {
   } catch (e) { die(e.message); }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMainModule(import.meta.url)) main();

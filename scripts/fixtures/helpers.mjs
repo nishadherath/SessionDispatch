@@ -18,14 +18,20 @@ export const localDate = () => { const d = new Date(); return `${d.getFullYear()
 export const tmpDir = (label) => fs.mkdtempSync(path.join(os.tmpdir(), `sd-${label}-`));
 export const rm = (dir) => fs.rmSync(dir, { recursive: true, force: true });
 
-// A copy of the repository without version control, nested worktrees or
-// dependencies, ready to be mutated by one test.
+// Folders no copy needs: version control, nested worktrees, dependencies and
+// graft's local cache (.gitignore names it, so the gate does not walk it).
+const NOT_COPIED = [".git", ".claude/worktrees", "node_modules", "graft"];
+// The recorded runs: thousands of .json and .txt files that the gate does not
+// open. A Markdown file there is still copied, because the gate lints each one.
+const RUN_DATA = /^eval\/runs\/.*\.(json|txt)$/;
+
+// A copy of what the gate reads, ready to be mutated by one test.
 export function copyTree(dest) {
   fs.cpSync(ROOT, dest, {
     recursive: true,
     filter: (src) => {
       const rel = path.relative(ROOT, src).split(path.sep).join("/");
-      return !(rel === ".git" || rel.startsWith(".git/") || rel === ".claude/worktrees" || rel.startsWith(".claude/worktrees/") || rel === "node_modules" || rel.startsWith("node_modules/"));
+      return !(NOT_COPIED.some((d) => rel === d || rel.startsWith(`${d}/`)) || RUN_DATA.test(rel));
     },
   });
 }
