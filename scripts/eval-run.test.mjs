@@ -497,7 +497,10 @@ test("C8: the dry run prints one complete command for each harness and starts no
     assert.match(d1.stdout, /03-break-even-continue\.fable-xhigh\.calculator\tclaude\tmodel claude-fable-5-2\teffort xhigh\ttimeout 40 min/);
     assert.match(d1.stdout, /C:\/none\/claude\.exe -p --model claude-fable-5-2 --output-format json --max-turns 40 .*--effort xhigh/);
     assert.match(d2.stdout, /03-break-even-continue\.sonnet-openai-medium\.calculator\tcodex\tmodel gpt-6\.1-terra\teffort medium/);
-    assert.match(d2.stdout, /\n {2}codex exec --json --ephemeral .* -m gpt-6\.1-terra -c 'model_reasoning_effort="medium"' -s workspace-write -c 'approval_policy="never"' -o \S+codex-last-message\.txt -\n/);
+    // The last-message path, as the runner spells and quotes it: Node resolves a linked temp folder (macOS), and shellText quotes a Windows 8.3 name (the ~ of RUNNER~1).
+    const lastMessage = path.join(fs.realpathSync(work), "eval", "runs", "2026-12-13", "03-break-even-continue.sonnet-openai-medium.calculator", "codex-last-message.txt");
+    assert.match(d2.stdout, /\n {2}codex exec --json --ephemeral .* -m gpt-6\.1-terra -c 'model_reasoning_effort="medium"' -s workspace-write -c 'approval_policy="never"' -o /);
+    assert.ok(d2.stdout.includes(` -c 'approval_policy="never"' -o ${shellText([lastMessage])} -\n`), `the command must end with the last-message path ${lastMessage}:\n${d2.stdout}`);
     assert.match(d2.stdout, /dry run: 1 command\(s\) planned, none started/);
     assert.equal(fs.existsSync(path.join(work, "eval", "runs", "2026-12-12", "03-break-even-continue.fable-xhigh.calculator", "usage.json")), false);
     assert.equal(shellText(["-c", 'a="b c"', "x"]), `-c 'a="b c"' x`);
