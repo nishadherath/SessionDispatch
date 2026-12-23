@@ -17,6 +17,8 @@ const NEWEST = JSON.parse(fs.readFileSync(newestTableFile(path.join(ROOT, "prici
 const modelOf = (cls) => modelForClass(NEWEST, "anthropic", cls).id;
 const fake = [process.execPath, path.join(FIXTURES, "fake-claude.mjs")];
 const fakeCodex = [process.execPath, path.join(FIXTURES, "fake-codex.mjs")];
+// The variables that steer the stand-ins. A subject's environment holds permitted names only, so a test names them.
+const PASS = ["FAKE_CLAUDE_MODE", "FAKE_CODEX_MODE"];
 
 function setup(work, { subjects = ["sonnet"], arms = ["hand"], only = ["03"] } = {}) {
   const runsRoot = path.join(work, "runs");
@@ -90,7 +92,7 @@ test("a run whose CLI prints no JSON is reported as failed and leaves no usage.j
   try {
     const { runsRoot, out, dir } = setup(work);
     process.env.FAKE_CLAUDE_MODE = "error";
-    const res = await runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake });
+    const res = await runCli({ date: "2026-11-05", runsRoot, repoRoot: ROOT, command: fake, passEnv: PASS });
     assert.equal(res.failed.length, 1);
     assert.match(res.failed[0].error, /exit 3, no JSON/);
     assert.equal(fs.existsSync(path.join(dir(out.runs[0]), "usage.json")), false);
@@ -332,7 +334,7 @@ test("C8: a codex run is started from its sandbox, its events become usage.json 
     assert.equal(collect({ date: DATE, runsRoot: path.join(work, "runs") }).collected, 1);
     // A failed turn is a failed run and keeps the events.
     process.env.FAKE_CODEX_MODE = "error";
-    const bad = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: { codex: fakeCodex }, force: true });
+    const bad = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: { codex: fakeCodex }, force: true, passEnv: PASS });
     assert.match(bad.failed[0].error, /fixture failure/);
   } finally { delete process.env.FAKE_CODEX_MODE; rm(work); }
 });
@@ -390,7 +392,7 @@ test("C8: a run cut short by the harness is marked harness-limited in its manife
     const [hand, calc] = out.runs.map((r) => r.run);
     process.env.FAKE_CLAUDE_MODE = "turns-once";
     const seen = [];
-    const res = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [hand], onRun: (r) => seen.push(r) });
+    const res = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, passEnv: PASS, only: [hand], onRun: (r) => seen.push(r) });
     assert.deepEqual([res.ran, res.failed.length, res.limited], [1, 0, [hand]]);
     const entry = (r) => JSON.parse(fs.readFileSync(path.join(runsRoot, DATE, "manifest.json"), "utf8")).runs.find((x) => x.run === r);
     assert.deepEqual(entry(hand).harness_limited.reasons, ["turn limit"]);
@@ -404,12 +406,16 @@ test("C8: a run cut short by the harness is marked harness-limited in its manife
     assert.deepEqual(seen[0].limited, ["turn limit"]);
     // A compaction on both attempts: marked, run twice, and the mark says the second was cut short as well.
     process.env.FAKE_CLAUDE_MODE = "compaction-always";
-    const again = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [calc] });
+    const again = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, passEnv: PASS, only: [calc] });
     assert.deepEqual(again.limited, [calc]);
     assert.deepEqual([entry(calc).harness_limited.reasons, entry(calc).harness_limited.retry_reasons], [["compaction"], ["compaction"]]);
-    // The time limit: a fractional limit in minutes, so the test waits 6 seconds, not twenty minutes. The retry gets 12 seconds: 3.6 seconds was too short for a child process to start on a loaded machine (1 failure in 227 tests, 2026-12-12).
+    // The time limit, with a timer that the test fires itself: the first attempt's limit passes at once and the second's never, so the
+    // result does not depend on how fast the machine starts a process (a real timer of 3.6 seconds failed on a loaded one, 2026-12-12).
     process.env.FAKE_CLAUDE_MODE = "hang-once";
-    const slow = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [hand], force: true, timeoutMin: 0.1 });
+    const asked = [];
+    const startTimer = (fire, ms) => { asked.push(ms); if (asked.length === 1) fire(); return () => {}; };
+    const slow = await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, passEnv: PASS, only: [hand], force: true, timeoutMin: 0.1, startTimer });
+    assert.deepEqual(asked, [6000, 12000], "each attempt asks for its own limit");
     assert.deepEqual(slow.limited, [hand]);
     assert.deepEqual(entry(hand).harness_limited.reasons, ["time limit"]);
     assert.equal(entry(hand).harness_limited.retry_limits.timeoutMin, 0.2);
@@ -505,4 +511,164 @@ test("C8: the dry run prints one complete command for each harness and starts no
     assert.equal(fs.existsSync(path.join(work, "eval", "runs", "2026-12-12", "03-break-even-continue.fable-xhigh.calculator", "usage.json")), false);
     assert.equal(shellText(["-c", 'a="b c"', "x"]), `-c 'a="b c"' x`);
   } finally { rm(work); }
+});
+
+// ---- Stage V3, piece A: the runner findings P2-2 to P2-6 of docs/acceptance-2026-12-13-stage-n2.md ----
+
+const entryOf = (work, run) => JSON.parse(fs.readFileSync(path.join(work, "runs", DATE, "manifest.json"), "utf8")).runs.find((x) => x.run === run);
+
+// A stand-in of this file's own: the first attempt (40 turns) writes a part record and a file of its own and stops at the turn limit;
+// the second says on stderr what it found, writes nothing and prints no JSON.
+function twoFailures(work) {
+  const file = path.join(work, "two-failures.mjs");
+  fs.writeFileSync(file, `import fs from "node:fs";
+let prompt = "";
+for await (const chunk of process.stdin) prompt += chunk;
+const record = prompt.match(/to the file (\\S+record\\.md)/)[1];
+if (Number(process.argv[process.argv.indexOf("--max-turns") + 1]) > 40) {
+  process.stderr.write(JSON.stringify({ record: fs.existsSync(record), extra: fs.existsSync("skill/plan.json"), skill: fs.existsSync("skill/SKILL.md") }));
+  process.exit(3);
+}
+fs.writeFileSync(record, "part record of the first attempt\\n");
+fs.writeFileSync("skill/plan.json", "{}");
+console.log(JSON.stringify({ type: "result", subtype: "error_max_turns", terminal_reason: "max_turns", is_error: true, num_turns: 40, usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: {} }));
+`);
+  return [process.execPath, file];
+}
+
+test("P2-2: the second attempt starts in a clean sandbox; when it fails too the mark says so and no first part record is collected", async () => {
+  const work = tmpDir("eval-v3-retry");
+  try {
+    const run = prep(work).runs[0];
+    const res = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: twoFailures(work) });
+    assert.deepEqual([res.ran, res.failed.length, res.limited], [1, 1, [run.run]]);
+    const runDir = path.join(work, "runs", DATE, run.run);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(runDir, "cli-stderr.txt"), "utf8")), { record: false, extra: false, skill: true }, "nothing of the first attempt is left, and the skill is");
+    assert.match(entryOf(work, run.run).harness_limited.retry_error, /exit 3, no JSON/);
+    assert.deepEqual(collect({ date: DATE, runsRoot: path.join(work, "runs") }), { collected: 0, missing: [run.run] });
+    assert.equal(fs.readFileSync(path.join(runDir, "record.attempt1.txt"), "utf8"), "part record of the first attempt\n", "the part record is kept apart");
+  } finally { rm(work); }
+});
+
+test("P2-3: a second prepare never removes a finished run's record that was not collected", () => {
+  const work = tmpDir("eval-v3-prepare");
+  try {
+    const [first, second] = prep(work, { arms: ["hand", "calculator"] }).runs;
+    const marker = path.join(first.sandbox, "marker.txt");
+    fs.writeFileSync(marker, "x");
+    fs.writeFileSync(second.record, "finished, not collected\n");
+    assert.throws(() => prep(work, { arms: ["hand", "calculator"] }), /record that was not collected.*collect/s);
+    assert.equal(fs.readFileSync(second.record, "utf8"), "finished, not collected\n");
+    assert.equal(fs.existsSync(marker), true, "a refused call changes no sandbox");
+    // Forced: the sandbox is made again and the record is kept beside the run, and a second one does not replace it.
+    const runDir = path.join(work, "runs", DATE, second.run);
+    prep(work, { arms: ["calculator"], force: true });
+    assert.equal(fs.existsSync(second.record), false);
+    assert.equal(fs.readFileSync(path.join(runDir, "record.uncollected.txt"), "utf8"), "finished, not collected\n");
+    fs.writeFileSync(second.record, "a later one\n");
+    prep(work, { arms: ["calculator"], force: true });
+    assert.equal(fs.readFileSync(path.join(runDir, "record.uncollected.txt"), "utf8"), "finished, not collected\n");
+    assert.equal(fs.readFileSync(path.join(runDir, "record.uncollected.2.txt"), "utf8"), "a later one\n");
+    // A collected record is no loss: the message that names --force stands as before.
+    fs.writeFileSync(second.record, "collected\n");
+    collect({ date: DATE, runsRoot: path.join(work, "runs") });
+    assert.throws(() => prep(work, { arms: ["calculator"] }), /already holds a record; pass --force/);
+  } finally { rm(work); }
+});
+
+test("P2-4: the child gets the permitted names only, on Windows and on POSIX, and the dry run prints names", async () => {
+  const needed = ["PATH", "Path", "HOME", "USER", "USERPROFILE", "USERNAME", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "TEMP", "TMP", "TMPDIR", "SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "SHELL", "TERM", "LANG", "LC_ALL", "XDG_CONFIG_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH"];
+  // The gaps the finding names, the five withheld patterns that no test held, and a name nobody thought of.
+  const never = ["AZURE_OPENAI_KEY", "GEMINI_KEY", "AWS_ACCESS_KEY_ID", "HTTPS_PROXY", "http_proxy", "NODE_OPTIONS", "ANTHROPIC_BASE_URL", "CLAUDE_EFFORT", "CLAUDE_CODE_SESSION_ID", "DB_PASSWORD", "X_BEARER", "GIT_CREDENTIAL_HELPER", "GH_ACCESS_TOKEN", "GH_REFRESH_TOKEN", "SOMETHING_NEW"];
+  const env = Object.fromEntries([...needed, ...never].map((k) => [k, "v-secret"]));
+  assert.deepEqual(Object.keys(childEnv(env)).sort(), [...needed].sort());
+  assert.deepEqual(withheldNames(env), [...never].sort());
+  assert.deepEqual(Object.keys(childEnv(env, ["SOMETHING_NEW"])).filter((k) => !needed.includes(k)), ["SOMETHING_NEW"]);
+  const work = tmpDir("eval-v3-env");
+  process.env.SD_PRIVATE_NOTE = "v-secret";
+  try {
+    prep(work);
+    const dry = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true });
+    assert.ok(dry.withheld.includes("SD_PRIVATE_NOTE"));
+    assert.ok(dry.passed.some((n) => /^path$/i.test(n)) && !dry.passed.includes("SD_PRIVATE_NOTE"));
+    assert.equal(JSON.stringify(dry).includes("v-secret"), false);
+  } finally { delete process.env.SD_PRIVATE_NOTE; rm(work); }
+});
+
+test("P2-5: the second attempt doubles the budget and the window, the window up to its top, and all of the first attempt is kept", async () => {
+  const work = tmpDir("eval-v3-doubled");
+  try {
+    const [sonnet, haiku] = prep(work, { subjects: ["sonnet", "haiku"] }).runs;
+    process.env.FAKE_CLAUDE_MODE = "turns-once";
+    await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, passEnv: PASS, maxBudgetUsd: 1.5, autocompact: { sonnet: 200000, haiku: 600000 } });
+    for (const [r, first, retry] of [[sonnet, 200000, 400000], [haiku, 600000, 1000000]]) {
+      const before = rawOf(work, r.run, "cli-result.attempt1.json").args, after = rawOf(work, r.run).args;
+      assert.deepEqual([flag(before, "--max-budget-usd"), flag(after, "--max-budget-usd")], ["1.5", "3"], r.run);
+      assert.deepEqual([flag(before, "--autocompact"), flag(after, "--autocompact")], [String(first), String(retry)], r.run);
+      const limited = entryOf(work, r.run).harness_limited;
+      assert.deepEqual([limited.retry_limits.maxBudgetUsd, limited.retry_limits.autocompact, limited.retry_error], [3, retry, null]);
+      for (const f of ["cli-result.attempt1.json", "cli-stderr.attempt1.txt", "usage.attempt1.json", "record.attempt1.txt"]) assert.ok(fs.existsSync(path.join(work, "runs", DATE, r.run, f)), `${r.run} ${f}`);
+    }
+  } finally { delete process.env.FAKE_CLAUDE_MODE; rm(work); }
+});
+
+test("P2-5: codex gets exactly its flags; a cached count above the input is clamped; turn.failed with exit 0 is a failure", () => {
+  const off = ["plugins", "apps", "computer_use", "browser_use", "browser_use_external", "in_app_browser", "hooks"];
+  assert.deepEqual(codexArgs({ model: "m", arm: "hand", sandbox: "/b", lastMessageFile: "/l", platform: "linux" }),
+    ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", ...off.flatMap((f) => ["--disable", f]), "-C", "/b", "-m", "m", "-s", "workspace-write", "-c", 'approval_policy="never"', "-o", "/l", "-"]);
+  const table = { families: { f: { models: { m: { class: "sonnet", input: 2, output: 10, cache_read: 0.5, cache_write: 2.5 } } } } };
+  const done = (input_tokens, cached_input_tokens) => ({ type: "turn.completed", usage: { input_tokens, cached_input_tokens, output_tokens: 0 } });
+  const u = usageFromCodex([done(1000, 5000)], table, { requested: "m" });
+  assert.deepEqual([u.input_tokens, u.cache_read_input_tokens, u.total_tokens, u.usd_priced], [0, 1000, 1000, 0.0005]);
+  const failed = usageFromCodex([{ type: "turn.failed" }, done(1000, 0)], table, { requested: "m", exitCode: 0 });
+  assert.deepEqual([failed.is_error, failed.terminal_reason], [true, "turn_failed"]);
+});
+
+// A row with a long-context tier at 100,000 tokens, five times the standard rates, as claude-haiku-5-5 has.
+const tierTable = { families: { f: { models: { m: { class: "haiku", input: 0.1, output: 0.5, cache_read: 0.01, cache_write: 0.125, cache_write_1h: 0.2, long_context: { threshold_tokens: 100000, input: 0.5, output: 2.5, cache_read: 0.05, cache_write: 0.625, cache_write_1h: 1 } } } } } };
+const request = (input_tokens, cache_read_input_tokens, output_tokens) => ({ type: "message", input_tokens, cache_read_input_tokens, cache_creation_input_tokens: 0, output_tokens });
+const claudeResult = (usage, num_turns = 2) => ({ num_turns, usage, modelUsage: { m: {} } });
+
+test("P2-6: totals past the threshold give a lower and an upper bound and no single cost", () => {
+  // 1,000,000 cache reads and 20,000 output: 0.01 + 0.01 = 0.02 at the standard rates, 0.05 + 0.05 = 0.1 at the tier.
+  const u = usageFromCli(claudeResult({ input_tokens: 0, cache_read_input_tokens: 1000000, output_tokens: 20000, iterations: [request(0, 90000, 200)] }, 20), tierTable);
+  assert.deepEqual([u.usd_priced, u.usd_low, u.usd_high, u.long_context_possible], [null, 0.02, 0.1, true]);
+  assert.match(u.price_basis, /bound/);
+  // Under the threshold in all, no request can have passed it: one exact figure.
+  const small = usageFromCli(claudeResult({ input_tokens: 0, cache_read_input_tokens: 90000, output_tokens: 0 }), tierTable);
+  assert.deepEqual([small.usd_priced, small.usd_low, small.usd_high, small.long_context_possible], [0.0009, null, null, false]);
+});
+
+test("P2-6: where the requests are all there, each is priced at its own tier", () => {
+  // 80,000 read and 1,000 out at the standard rates (0.0008 + 0.0005); 120,000 read and 1,000 out at the tier (0.006 + 0.0025).
+  const u = usageFromCli(claudeResult({ input_tokens: 0, cache_read_input_tokens: 200000, output_tokens: 2000, iterations: [request(0, 80000, 1000), request(0, 120000, 1000)] }), tierTable);
+  assert.deepEqual([u.usd_priced, u.usd_low, u.usd_high, u.long_context_possible], [0.0098, null, null, false]);
+  assert.match(u.price_basis, /each request/);
+});
+
+test("P2-6: a codex turn past the threshold has bounds too, and one with no turn.completed has unknown tokens", () => {
+  const events = [{ type: "turn.completed", usage: { input_tokens: 1000000, cached_input_tokens: 1000000, output_tokens: 20000 } }];
+  const u = usageFromCodex(events, tierTable, { requested: "m" });
+  assert.deepEqual([u.usd_priced, u.usd_low, u.usd_high, u.long_context_possible], [null, 0.02, 0.1, true]);
+  const stopped = usageFromCodex([{ type: "item.completed", item: { type: "command_execution" } }], tierTable, { requested: "m", exitCode: 1 });
+  assert.deepEqual([stopped.total_tokens, stopped.input_tokens, stopped.output_tokens, stopped.usd_priced, stopped.is_error], [null, null, null, null, true]);
+});
+
+test("P2-6 and P2-2: an attempt that the time limit stopped records that its tokens are unknown, and the mark says the retry failed", async () => {
+  const work = tmpDir("eval-v3-stopped");
+  try {
+    const run = prep(work).runs[0];
+    process.env.FAKE_CLAUDE_MODE = "hang-once";
+    // With --max-turns 10 both attempts are at or under 40, so both hang for 10 seconds, and the real timer ends each long before that.
+    const res = await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, passEnv: PASS, maxTurns: 10, timeoutMin: 0.001 });
+    assert.equal(res.failed.length, 1);
+    const limited = entryOf(work, run.run).harness_limited;
+    assert.deepEqual([limited.reasons, limited.retry_reasons, limited.tokens_unknown], [["time limit"], ["time limit"], [1, 2]]);
+    assert.match(limited.retry_error, /timed out/);
+    for (const n of [1, 2]) {
+      const u = rawOf(work, run.run, `usage.attempt${n}.json`);
+      assert.deepEqual([u.tokens, u.total_tokens, u.usd_priced], ["unknown", null, null]);
+    }
+    assert.equal(fs.existsSync(path.join(work, "runs", DATE, run.run, "usage.json")), false, "so a later run starts it again");
+  } finally { delete process.env.FAKE_CLAUDE_MODE; rm(work); }
 });
