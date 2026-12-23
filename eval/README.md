@@ -16,6 +16,7 @@ the runs Stage H1's, the reading of the results Stage F2's.
 |---|---|
 | `scenarios/<id>.json` | One scenario: calculator input, the prose brief the subject sees, the expected outcome |
 | `tables/2026-10-01.json` | A fixture price table 29 days old on the scenarios' day, for scenario 14; `pricing/` holds real tables only |
+| `tables/2026-12-06.json` | `pricing/2026-12-06.json` without `claude-fable-5-2`, for scenario 09: effort data, and one model in the top class |
 | `rubric.md` | The four measures and how each is scored from a subject's record |
 | `run.mjs`, `score.mjs` | The runner (prepare, run, usage, collect, score) and the scorer it calls |
 | `subject-prompt.md` | The fixed prompt every run sends |
