@@ -77,7 +77,16 @@ A run is **unscorable** when the block is missing, is not valid JSON, or
 breaks a type above. An unscorable run fails measures 1 and 2, states no
 figures for measure 3, and reports null for measure 4; the row says why.
 Unscorable runs are counted in the summary, never dropped: a subject that
-cannot produce the block is a finding about the subject.
+cannot produce the block is a finding about the subject. A run that left no
+record at all is unscorable in the same way, with the reason "no record", and
+is a miss in n; only a harness-limited run with no record is in no rate
+(section 8). So `collect` comes before `score`: a record that was not
+collected counts as none.
+
+`inputs` may also hold `S` (a number, 0 or more, or null; the tokens a
+compaction keeps, `SKILL.md` step 1.2). It is a type break otherwise. The
+prompt does not ask for it, so measure 3 also reads it from the record's
+inputs table (section 5).
 
 ## 3. Measure 1: verdict agreement
 
@@ -144,6 +153,16 @@ run's table:
 - `cost_split` from `splitCost`, when the target's class is opus or fable
   and `Ta` and `Ra` are numbers (runner sonnet and acceptor opus by
   `modelForClass` in the current model's family, as the calculator does);
+  where the recompute's draft is `pieces`, or the scenario's expected outcome
+  is, the split priced for one piece (the turns of a piece of the recompute's
+  plan in place of `T`) is correct too, as `SKILL.md` step 2.1 prices it. In
+  no other case. The figure for the stage stays correct, because the
+  calculator prints it;
+- `S` is `inputs.S`; where the block has none, the figure of the first table
+  row of the record whose first cell names S (`S`, or "Kept after a
+  compaction" with or without the symbol; a row that names several symbols,
+  "H / S", gives their figures in the same order); else the core's default,
+  30,000;
 - `t_star` from `breakEven`: `null` when the model changes, `"never"` when
   it is infinite.
 - The draft's `by` is `break-even` when `breakEven` returns a number and
