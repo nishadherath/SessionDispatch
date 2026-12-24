@@ -10,7 +10,8 @@ arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 Last updated: 2026-12-24, seventy-sixth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
 Done since the last update: Stage V3, the outstanding work (rows 3, 4, 5, 7 and 8 of "To do", and part of row 9). The operator said: "complete all outstanding work, autonomously. Once all the work is done, commit, merge to main, tag and push." A Fable session accepted the stage with 15 findings; each one is corrected or closed. The release is `v1.5.0`.
 Gate exit 0, 0 findings. Full tests: 522 of 523 tests pass, 1 is skipped (POSIX only). Cost: about 60.9 USD at list price for the session and its sub-agents, and about 39 USD for the runs of the evaluation and of the trigger measurement.
-The installed copies are updated after the push; `node scripts/install.mjs --harness all --check` shows their state.
+`v1.5.0` and `main` were pushed on 2026-12-24, and the four installed copies are current.
+The CI run of the tag is red on Ubuntu and macOS: two tests used the old name of the state folder of the dispatch hook, which has the user id in it on POSIX since this stage. The fault is in the tests only. It is corrected on `main` after the tag; the tag was not moved.
 
 ## Dashboards
 
@@ -52,7 +53,7 @@ The old rows 1 to 9 are in `docs/status-archive.md`. The weekly price refresh is
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
 | 1 | Model notes for `claude-opus-5-6` and `claude-sonnet-5-6` (flag 2 of `docs/audit-2026-12-24-prompt-text.md`): the figures come from the ledger rows of Stages T2, V1, V2 and V3, never from the 5.5 notes | sonnet, high | 2 to 4 USD, 1 to 2 hours (estimate) | none |
-| 2 | The Ubuntu failure of 2026-12-24 (run 51443741909, `Tests`): the cause is not proved. Two tests that depended on the clock are corrected (V3J-15 and the time-limit test). A new red run on Ubuntu opens this row again; CI now names the failing test | sonnet, medium | under 1 USD (estimate) | a new failure |
+| 2 | The Ubuntu failure of 2026-12-24 (run 51443741909, `Tests`): the cause is not proved. Two tests that depended on the clock are corrected (V3J-15 and the time-limit test). It did not come back in run 51496358864, where the only red tests were the two named above. A new red run on Ubuntu opens this row again; CI now names the failing test | sonnet, medium | under 1 USD (estimate) | a new failure |
 | 3 | An adapter and the cells for Antigravity | sonnet, high | 3 to 6 USD and the runs (estimate) | a login that the operator confirms (D28) |
 | 4 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
 | 5 | The plugin package (`docs/design-2026-12-24-plugin.md`) | opus, high | 4.59 USD (projection; 3 to 8) | D37 |

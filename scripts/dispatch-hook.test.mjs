@@ -636,14 +636,14 @@ test("arming again keeps the record of starts, and a typed off removes it", asyn
   await s.call("Skill", { skill: "session-dispatch" });
   reasonOf(await s.agent(line(s.rel)));
   await s.typed("off");
-  assert.deepEqual(fs.readdirSync(path.join(s.tmp, "session-dispatch-hook")), ["s1.json"], "only the word that the rules are off");
+  assert.deepEqual(fs.readdirSync(stateDir(s.tmp)), ["s1.json"], "only the word that the rules are off");
   await s.typed("");
   assert.equal(await s.agent(line(s.rel)), null);
 });
 
 test("an armed state file of the older shape still loads", async () => {
   const s = session();
-  fs.writeFileSync(path.join(s.tmp, "session-dispatch-hook", "s1.json"), JSON.stringify({ plan: s.file }));
+  fs.writeFileSync(path.join(stateDir(s.tmp), "s1.json"), JSON.stringify({ plan: s.file }));
   assert.ok(reasonOf(await s.agent("no line")).includes(slashes(s.file)));
   assert.equal(await s.agent(line(s.rel)), null);
 });
