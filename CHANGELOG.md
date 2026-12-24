@@ -2,6 +2,10 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Stage W1, model notes for `claude-opus-5-6` and `claude-sonnet-5-6` (flag 2 of the
+  prompt audit). At `high`, a build piece now uses the measured output per turn when both sides run
+  on that model (1,604 on Opus from 7 pieces, 2,093 on Sonnet from 10). Sonnet at `medium` and
+  reviews keep the default of 1,500: 2 pieces each are too few. The default in the skill does not move.
 - 2026-12-24: Version 1.5.0 (`package.json`; the tag `v1.5.0`). The work since `v1.4.0`: Stages T2,
   V1, V2 and V3, in the entries below. Acceptance: `docs/acceptance-2026-12-24-stage-v3.md`. After
   this tag the gate refuses a tree with the older version: merge `main` into an open branch first.

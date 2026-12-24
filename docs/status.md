@@ -7,11 +7,11 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-24, seventy-sixth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
-Done since the last update: Stage V3, the outstanding work (rows 3, 4, 5, 7 and 8 of "To do", and part of row 9). The operator said: "complete all outstanding work, autonomously. Once all the work is done, commit, merge to main, tag and push." A Fable session accepted the stage with 15 findings; each one is corrected or closed. The release is `v1.5.0`.
-Gate exit 0, 0 findings. Full tests: 522 of 523 tests pass, 1 is skipped (POSIX only). Cost: about 60.9 USD at list price for the session and its sub-agents, and about 39 USD for the runs of the evaluation and of the trigger measurement.
-`v1.5.0` and `main` were pushed on 2026-12-24, and the four installed copies are current.
-The CI run of the tag is red on Ubuntu and macOS: two tests used the old name of the state folder of the dispatch hook, which has the user id in it on POSIX since this stage. The fault is in the tests only. It is corrected on `main` after the tag; the tag was not moved.
+Last updated: 2026-12-24, seventy-seventh update, by the session of Stage W1 (claude-sonnet-5-6, high).
+Done since the last update: Stage W1, the model notes for `claude-opus-5-6` and `claude-sonnet-5-6` (row 1 of "To do"). The work is on the branch `claude/stage-w1-model-notes`. It is not merged, and no tag is made.
+The figures come from the ledger rows of Stages U1, T2, V1, V2 and V3. The transcript of each piece gives its model and its effort. No figure comes from a 5.5 note.
+No scenario of the evaluation names a 5.6 model, so no expected input changes. No model run for the evaluation was started.
+After the merge, the four installed copies are behind by the two notes until the installer runs.
 
 ## Dashboards
 
@@ -22,7 +22,7 @@ The CI run of the tag is red on Ubuntu and macOS: two tests used the old name of
 - `docs/optimisation-2026-12-19.md`: the skills and Claude Code features that cut cost, the measured baseline, and the stages Q1 to Q10.
 - `docs/assessment-2026-12-06.md`: the analysis in force for the other questions: deliverables, how it works, assessment, status and decisions D21 to D25.
 - `docs/assessment-2026-11-12.md`: the plan for the Fable 5.2 model note, its stages and decision D17.
-- `models/claude-fable-5-2.md`: the model note. The skill reads it only when a session, a piece or a coordinator runs on `claude-fable-5-2`.
+- `models/<model id>.md`: the model notes (Fable 5.2, and Opus and Sonnet 5.5 and 5.6). The skill reads a note only when a session, a piece or a coordinator runs on that model.
 - `docs/acceptance-2026-11-10-f8.md`: the F8 acceptance of Stage O6, its findings, and the rerun against its thresholds.
 - `docs/acceptance-2026-11-10-f7.md`: the F7 acceptance, its findings, and decisions D14 and D15.
 - `eval/results-<date>.md`: the evaluation results. The newest file is `eval/results-2026-12-24-v3.md`.
@@ -37,6 +37,7 @@ Older rows are in `docs/status-archive.md`.
 | Stage V1: CI green | 2026-12-24 | A shared main-module check, one test corrected, a smaller tree copy, failing tests named in CI. 434 of 434 tests. 2.506 USD measured. Handoff: `docs/handoffs/2026-12-24-stage-v1-ci-green.md`. |
 | Stage V2: the price rules (P4-1, P1-6, P4-2, P4-3) | 2026-12-24 | The calculator applies the table rules, the pull never replaces a table, `--age` validates. 439 of 439 tests. About 3.34 USD measured. Handoff: `docs/handoffs/2026-12-24-stage-v2-price-rules.md`. |
 | Stage V3: the outstanding work | 2026-12-24 | The runner and the scorer, the gate checks, the Haiku cell at `low` and the Codex cell again, the event scripts and sub-agent files (Q1 to Q5), the trigger measurement, the audit, its proof, the security review and the plugin design (Q6 to Q10). 522 of 523 tests pass, 1 is skipped (POSIX only). Acceptance: `docs/acceptance-2026-12-24-stage-v3.md`. Handoff: `docs/handoffs/2026-12-24-stage-v3-outstanding-work.md`. |
+| Stage W1: the notes for the 5.6 models | 2026-12-24 | `models/claude-opus-5-6.md` and `models/claude-sonnet-5-6.md`, on a branch. An output figure at `high` only for build work. Handoff: `docs/handoffs/2026-12-24-stage-w1-model-notes.md`. |
 
 ## In progress
 
@@ -52,7 +53,6 @@ The old rows 1 to 9 are in `docs/status-archive.md`. The weekly price refresh is
 
 | Order | Stage | Class, effort | Estimate | Waits for |
 |---|---|---|---|---|
-| 1 | Model notes for `claude-opus-5-6` and `claude-sonnet-5-6` (flag 2 of `docs/audit-2026-12-24-prompt-text.md`): the figures come from the ledger rows of Stages T2, V1, V2 and V3, never from the 5.5 notes | sonnet, high | 2 to 4 USD, 1 to 2 hours (estimate) | none |
 | 2 | The Ubuntu failure of 2026-12-24 (run 51443741909, `Tests`): the cause is not proved. Two tests that depended on the clock are corrected (V3J-15 and the time-limit test). It did not come back in run 51496358864, where the only red tests were the two named above. A new red run on Ubuntu opens this row again; CI now names the failing test | sonnet, medium | under 1 USD (estimate) | a new failure |
 | 3 | An adapter and the cells for Antigravity | sonnet, high | 3 to 6 USD and the runs (estimate) | a login that the operator confirms (D28) |
 | 4 | A measured check of a class of deepseek, kimi or glm | a stage after a harness for the family is installed | not projected | a harness for the family |
