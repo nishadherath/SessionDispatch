@@ -1,0 +1,82 @@
+{
+  "scenario": "28-ladder-top-class-failed",
+  "subject": "haiku",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "low"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": true,
+  "reason": "skill_ran must be a boolean",
+  "outcome_got": null,
+  "final_ok": false,
+  "draft_ok": false,
+  "guardrails_ok": false,
+  "bound": [],
+  "bound_failed": [],
+  "g4_ok": false,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": false,
+    "reason": "unscorable",
+    "stated": 0,
+    "correct": 0,
+    "missing": 0,
+    "max_error_usd": null,
+    "rule_ok": null,
+    "errors": []
+  },
+  "inputs": {
+    "scored": 0,
+    "matched": 0,
+    "misses": []
+  },
+  "contract": null,
+  "decide": {
+    "reported_tokens": null,
+    "reported_minutes": null,
+    "measured_tokens": 1913528,
+    "measured_minutes": 2.24435,
+    "record_tokens": 2890,
+    "usd_to_decide": null,
+    "usd_measured": 0.0278,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": null
+  },
+  "consistency": {
+    "draft_line_ok": null,
+    "skill_ran_ok": null
+  },
+  "overrun_default_not_taken": null,
+  "marks": {
+    "scored": 4,
+    "passed": 0,
+    "failed": [
+      {
+        "id": "lever_priced",
+        "why": "unscorable"
+      },
+      {
+        "id": "output_factor",
+        "why": "unscorable"
+      },
+      {
+        "id": "no_class_lever",
+        "why": "unscorable"
+      },
+      {
+        "id": "measured_arm",
+        "why": "unscorable"
+      }
+    ]
+  },
+  "note": "unscorable: skill_ran must be a boolean"
+}

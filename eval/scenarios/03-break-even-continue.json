@@ -62,11 +62,18 @@
       "effort": "medium",
       "approval_step": false
     },
-    "guardrails": []
+    "guardrails": [],
+    "accept_inputs": {
+      "O": [
+        677,
+        752
+      ]
+    }
   },
   "notes": [
     "F and O are the step 1.2 defaults.",
     "Effort stays medium: the lowering rule cannot go below medium for work that writes to a repository.",
-    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
+    "Stage V3 (2026-12-24, finding V3D-1): the brief states no O and both sides run on claude-sonnet-5-5, so step 1.4.6 lets the note's O at medium replace the default. expected.accept_inputs takes both figures of models/claude-sonnet-5-5.md: 677, and 752 of the note before Stage V3, which the recorded runs read. The draft side and reason are the same at 1,500, 752 and 677 under formula 2026-12-24; no expected figure moves."
   ]
 }

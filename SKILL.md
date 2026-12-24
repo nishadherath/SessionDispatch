@@ -1,24 +1,22 @@
 ---
 name: session-dispatch
-description: Decide, with arithmetic, whether to continue the current session or hand off to a fresh one, and which model class, effort level and concurrency shape the coming work should run on. Use before starting a stage of more than ten turns, at any model or effort change, after a compaction, when context passes 60 percent of the window, or when asked to plan delegation to sub-agents or sessions. Records the decision, an adversarial check and the token cost of deciding in the handoff.
+description: Use before stages over ten turns, at model or effort changes, after compaction, past 60% context, or to plan delegation. Decides with arithmetic whether to continue the current session or hand off to a fresh one, and which model class, effort level and concurrency shape the coming work runs on, including sub-agents and sessions. Records the decision, an adversarial check and the token cost of deciding in the handoff.
 ---
 
 # Session dispatch
 
 This skill is a procedure. Follow the steps in order, write the numbers
-down as you go, and do not skip a step because the answer looks obvious.
-It is written so that a model one or two classes below the frontier can
-run it and reach the same verdict a frontier model would, because the
-verdict comes from arithmetic on stated inputs, not from judgement.
-A Haiku-class or Sonnet-class model does each step as written and
-escalates when a step does not fit; an Opus-class or Fable-class model
-does the same arithmetic and can add a priced term (step 5, part 5).
+down as you go, and do not skip a step because the answer looks obvious:
+the verdict comes from arithmetic on stated inputs, not from judgement.
+A Haiku-class or Sonnet-class model escalates when a step does not fit
+(step 4). A cost that the formula does not have goes in step 5, part 5.
 
 ## Standing orders
 
 The operator's orders for each run. They hold from the call of this skill
-until the last piece is merged. After a compaction, read this block again,
-and `templates/dispatch-run.md` when a plan is running.
+until the last piece is merged. After a compaction the harness can keep only
+the first part of this file: read this block and step 4 again, and
+`templates/dispatch-run.md` when a plan is running.
 
 **Order 0: analyse as a panel of the best experts in the task's own
 fields.** Name 3 to 5 fields that the task needs. For each, write the
@@ -67,6 +65,8 @@ Files this skill uses, relative to its own folder:
 - `templates/decision-record.md`: the section you fill in and paste
   into the handoff.
 - `templates/handoff.md`: the handoff shape, if the project has none.
+- `templates/older-formulas.md`: what the older formulas did. Read it only
+  to check a record of an earlier date.
 - `templates/dispatch-plan.json` and `templates/dispatch-run.md`: the plan
   file, and how to run it, for a plan with a delegated piece.
 - `scripts/plan-check.mjs`: refuses a plan with a fault (step 3.3).
@@ -74,22 +74,8 @@ Files this skill uses, relative to its own folder:
   under the formula of 2026-12-24, where the room of a piece and the
   coordinator's misses (Mo) change the plan, with the figures of the
   formula of 2026-12-22 beside it.
-- `examples/2026-12-22-sessiondispatch-stage-t1.md`: a filled record
-  under the formula of 2026-12-22, with the verdict `pieces`, the panel
-  table, and the measured figures of the first piece.
-- `examples/2026-12-12-sessiondispatch-stage-n2f.md`: a filled record
-  under the formula of 2026-12-12, where both sides compact, with the
-  figures of the formula of 2026-11-11 beside it.
-- `examples/2026-11-10-sessiondispatch-stage-o6.md`: a filled record
-  under the formula of 2026-11-11, at the 1-hour cache lifetime, with
-  the 5-minute figures beside it.
-- `examples/2026-11-02-tsunami-rebalancing-dashboard.md`: a filled
-  record under the formula of 2026-11-10, with a coordinator, four
-  pieces and the measured costs beside the formula's.
-- `examples/2026-10-29-sessiondispatch-stage-0b.md`: a filled record
-  under the formula of 2026-10-29, with a class change and the split.
-- `examples/2026-10-27-fork-graft-stage-26.md`: a filled record under
-  the formula of 2026-10-27.
+- `examples/`, the other files: older formulas. Each names its formula. Do
+  not copy their figures or their shape.
 - `scripts/dispatch.mjs`, where the copy you run has `scripts/`: the
   calculator for steps 2 and 3.3. It multiplies; you still gather the
   inputs, apply the guardrails and argue the adversarial pass.
@@ -97,10 +83,12 @@ Files this skill uses, relative to its own folder:
   when to read it.
 
 Prose rules for everything you write under this skill: Australian
-English, no em-dashes, no AI-telltale vocabulary (the engineering
-persona's section 14.1 lists it), numbers with their units and sources.
+English, no em-dashes, numbers with their units and sources, and none of
+these words:
 
-**Class floor (as measured on 2026-12-13).** This procedure is written for the Sonnet class and above; the history of the runs and the cause of each miss are in `eval/README.md` of the SessionDispatch repository. Each figure is the count of runs that gave the expected verdict, model and effort in `eval/results-2026-12-13.md`: formula 2026-12-12, price table `pricing/2026-12-06.json`, calculator arm, one run for each scenario. The bar is 29 of 31 on all scenarios and 9 of 10 on the ten core scenarios. Sonnet class: 30 of 31 at `medium` and 10 of 10 on the core set at `low`. Opus class: 10 of 10 on the core set at `high`. Fable class: 10 of 10 on the core set at `high`, and on the scenarios of the newest rules 4 of 4 at `xhigh` and 2 of 2 at `max` (the bars). A count of 10 of 10 bounds the rate at 72 percent or more (Wilson, 95 percent), so a core count is a screen and not a claim. Haiku class: 26 of 31 at `medium`, below the bar (27 of 31 when read by hand), with an arithmetic error in 11 of the 31 records, so where one runs this procedure keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. In a second vendor family, through the Codex harness: the Sonnet-class model at `medium` gave 7 of 10, below the bar (9 of 10 when read by hand: two records wrote "levels unknown" where the scenario's table has no effort data, and one moved a split to fresh in step 5), and the Fable-class model at `high` gave 10 of 10. Not run: the Haiku class at `low` (the class is below the bar at `medium`), and a third family through Antigravity (its harness gave no login status). The verdict `pieces` (step 2, rules 4 and 5, formula 2026-12-22) and the standing orders are newer than these runs: on 2026-12-22 `claude-sonnet-5-6` at `medium` gave 3 of 3 on the scenarios with that verdict, 4 of 4 on those of the standing orders and 10 of 10 on the core set (`eval/results-2026-12-22.md`); no other class has run them. The two corrections of formula 2026-12-24 (the room of a piece, and Mo) are newer than every run.
+> delve, nuanced, tapestry, robust, multifaceted, landscape, "it is worth noting", "it is important to note", "let's dive in", "in today's world"
+
+**Class floor.** This procedure is for the Sonnet class and above. In the evaluations of 2026-12-13 the Claude Sonnet class met the bar of 29 of 31 on all scenarios, and the Opus and Fable classes met the bar of 9 of 10 on the core scenarios. The Haiku class did not: 26 of 31 verdicts at `medium`, and an arithmetic error in 11 of the 31 records. So where a Haiku-class model runs this procedure, keep the calculator on and have a parser check the handoff's front matter and the record's figures before anything acts on them. A Sonnet-class model of a second vendor family gave 7 of 10, also below the bar. The later rules (the verdict `pieces`, the standing orders, the room of a piece, Mo) were run on the Sonnet class only. The counts and the cause of each miss are in `eval/README.md` and `eval/results-*.md` of the SessionDispatch repository.
 
 ## 0. Should this skill run at all
 
@@ -146,8 +134,9 @@ because the work then runs below its class.
 
 ## 1. Gather the inputs
 
-Write each input with its source. "Measured" means the harness
-reported it; "estimated" means you applied a rule of thumb below and
+Write down the time and the context figure now, before you read more:
+the cap of step 0 and the table of step 6 need both. Then write each
+input with its source. "Measured" means the harness reported it; "estimated" means you applied a rule of thumb below and
 say so. Never present an estimate as a measurement.
 
 ### 1.1 The session
@@ -177,7 +166,7 @@ say so. Never present an estimate as a measurement.
 | Coordinating turns per piece | To | Turns the coordinating session spends after the briefs are written: starting each session, receiving its note, running the oracle on its result, merging, re-exporting, recording the outcome and talking to the operator. Count per piece: start 1, note 1, verification 3 to 10, merge 2 to 5, record 1 to 3; the floor by count is 8. Add the reports at an interval: the chain's minutes divided by the interval. Default 30 per piece, range 20 to 40 (n = 1, Tsunami 2026-11-02, an upper bound that included other work); test 40 in step 5. 0 when nobody coordinates: the operator starts the next session from a card, or this session starts it itself and ends (that one turn is already in T); say which. The fresh plan has 1 piece, the split 2 (run and acceptance), a step 3.3 plan as many as it lists. |
 | Coordinator's cache misses per piece | Mo | The coordinating turns that come more than ttl after the coordinator's turn before: while a piece runs, the coordinator waits and its cache entry can expire. Count them for each piece. Under `5m`: 1, the note of the piece, plus 1 for each report at an interval. Under `1h`: 1 for each wait or operator review of more than an hour, and 0 where the waits are shorter or a report falls inside each hour. Pieces that run together share a wait, so a fraction is correct (two pieces, one wait: 0.5). Default 1 under `5m` and 0 under `1h` (measured in the Claude Code desktop app at `1h`: 0 misses in 83 waits of 5 to 60 minutes, 9 in 9 longer ones; 13 of 16 sub-agents with 10 or more calls ran longer than 5 minutes). Never more than To. |
 | Coordinator and its turn sizes | Fo, Oo | The session that coordinates: this session unless the plan names another session (step 3.2, rule 7), on any model, the current one included. Its turns are writing-heavy: Fo 3,000 and Oo 3,000 unless measured (n = 1, the same stage: 6,446 tokens written and 2,825 output per call). |
-| Task type | one of the rows in step 3.1 | Decides the model class. If the stage mixes types, split it into pieces and dispatch each piece. |
+| Task type | one of the rows in step 3.1 | Read the matrix of step 3.1 now, before step 1.4: it names the target class, and step 1.4 needs it. If the stage mixes types, split it into pieces and dispatch each piece. |
 | Design-heavy | yes or no | Yes when the stage involves choosing between designs, cross-module changes, evaluation design, or an assessment. Guardrail 2 depends on this. |
 | Irreversible or outward-facing steps | list | Pushes, deletions, releases, messages, purchases, anything that leaves the machine. Guardrail 3 depends on this. |
 
@@ -256,16 +245,16 @@ unmeasured, use 25,000 and say so.
 2. Check the age of each family you need: today minus that family's
    `fetched`, the day its figures were read. A family more than
    `max_age_days` (14) days past its `fetched` is stale; `table_date`
-   only names the file. If a model you need is in a stale family, stop.
-   Do not compute from it. Tell the operator the figures are stale,
+   only names the file. If a model you need is in a stale family, do
+   not compute from it: the verdict is the default (continue, same
+   model, same effort) with the staleness recorded. The outcome is
+   continue, not a stop. Tell the operator the figures are stale and
    name the refresh steps (first `node scripts/pricing-pull.mjs`, which
    copies the newest table from the public repository, where exit 3
-   means that no newer table exists; then `node
-   scripts/pricing-new.mjs`), and take the default (continue, same
-   model, same effort) with the staleness
-   recorded. The reason: a verdict from a stale price is a guess
-   dressed as arithmetic. The calculator also refuses a table that
-   breaks a rule of the table (exit 1, each fault named), such as a
+   means that no newer table exists and exit 7 that the operator must
+   look at a new source host; then `node scripts/pricing-new.mjs`). The reason: a verdict from a stale price
+   is a guess dressed as arithmetic. The calculator also refuses a table
+   that breaks a rule of the table (exit 1, each fault named), such as a
    `max_age_days` above 14: correct the field, never the rule.
 3. Find the rows for the model you are on and the models you are
    considering. Each row carries `input`, `output`, `cache_read`,
@@ -293,23 +282,29 @@ unmeasured, use 25,000 and say so.
    reading C_start + (t - 1/2) * G, where C_start is C_re after a
    compaction (step 1.3). The calculator does; by hand, split the
    stage at the turn where the context passes the threshold.
-6. Look for `models/<model id>.md` for the model you are on, for each
-   piece's model and for the coordinator's model. Where the file exists,
-   read it now and apply it, for that model only. It can restate inputs
-   of step 1.2. It changes the effort cell or a raise of step 3.1 only
-   where its section 1 says so in words; `effort_start` in its front
-   matter is the level to start from when no raise applies, and never
-   cancels one. Where the note's text differs from this text, the note is
-   in force. No file, no change. Name each note you applied in the record.
+6. Look for `models/<model id>.md` for the model you are on, the target
+   model and the coordinator's model now, and for each other piece's
+   model in step 3.3. Where the file exists, read it and apply it, for
+   that model only. It can restate inputs of step 1.2. In step 2 its O
+   replaces only the default O, never an O that the plan states or that
+   was measured for this stage. Step 2 has one O for both sides: use a
+   note's O there only when both sides run on that note's model, else
+   keep the default and test the notes' figures in step 5. A note changes
+   the effort cell or a raise of step 3.1 only where its section 1 says so
+   in words; `effort_start` in its front matter is the level to start from
+   when no raise applies, and never cancels one. Where the rest of the note's text differs from this text,
+   the note is in force. No file, no change. Name each note you applied
+   in the record.
 
 Never pick a model by name from memory. Pick a class from step 3, then
 the model the table lists for that class in the family the harness
-runs.
+runs. Where the family has more than one row of the class, take the first
+row, as the calculator does.
 
 ## 2. Step A: continue or hand off
 
-Do step 3.1 first: it names the class the work needs (the target).
-Then price each side at the model that would run it:
+Step 3.1 gave the class the work needs (the target; step 1.2, task
+type). Price each side at the model that would run it:
 
 - `continue` at the model this session runs on. A session never
   changes its own class (guardrail 8), so continuing means the current
@@ -501,38 +496,15 @@ Verdict rule:
    hand it off again because of K. Two stages must not run
    whole on this rule: a design-heavy one that would compact (guardrail 2)
    and one where C_re + G is above K (it compacts before every turn). For
-   these, stop and give the operator the five-line escalation (the
-   persona's section 3.4) with three options: a smaller stage or R, a
-   model or harness with a larger window, or a yes to the compactions.
+   these, stop and give the operator the five-line escalation (step 4)
+   with three options: a smaller stage or R, a model or harness with a
+   larger window, or a yes to the compactions.
 6. Write the verdict as: "Draft verdict: <continue | fresh | pieces>, by
    <class | cost | quality | break-even>, margin <amount and percent of
    the smaller>." The margin is always cost_continue against cost_fresh.
 
-Records that name the formula of 2026-12-22 (those dated 2026-12-22 and
-2026-12-23, before Stage T2) used no room and no Mo: a piece held `a`
-turns and could end at K, and cost_coord had no misses. `node
-scripts/dispatch.mjs --formula 2026-12-22` reproduces them.
-Records that name the formula of 2026-12-12 (those dated 2026-12-12 to
-2026-12-22, before Stage T1) used the same costs without rules 4 and 5: a
-fresh side that also compacts got "fresh". `node scripts/dispatch.mjs
---formula 2026-12-12` reproduces them.
-Records that name the formula of 2026-11-11 (those dated 2026-11-11 to
-2026-12-12, before Stage N2f) used those costs without
-compactions: the context grows as C0 + T * G with no limit, C_cont and
-C_fresh are always the usual case's figures of step 1.3, and only the
-continue side and a coordinator that cross K pay penalty_compaction,
-once, as `R * p_cache_write + H * p_output`. `node scripts/dispatch.mjs
---formula 2026-11-11` reproduces them.
-Records dated 2026-11-10 used the formula of 2026-11-10: every write at
-`cache_write`, the 5-minute figure, whatever lifetime the harness wrote,
-and a coordinator named by the current model's id was this session.
-`node scripts/dispatch.mjs --formula 2026-11-10` reproduces them.
-Records dated before 2026-11-10 used the formula of 2026-10-29:
-everything above without `cost_coord` (To counts as 0). `node
-scripts/dispatch.mjs --formula 2026-10-29` reproduces them. Records
-dated before 2026-10-29 used the formula of 2026-10-27: growth F, no
-miss term, and every fresh-side price, H included, at the target model.
-`node scripts/dispatch.mjs --formula 2026-10-27` reproduces them.
+`templates/older-formulas.md` says what the older formulas did, and `node
+scripts/dispatch.mjs --formula <date>` reproduces their figures.
 
 ### 2.1 The split comparison
 
@@ -556,10 +528,11 @@ outward-facing step, the brief carries guardrail 3's approval line.
 
 The split is an option only when the brief can carry a contract, the
 oracle and an observable definition of done, so that the run becomes
-matrix row 1 or 2 work (the persona's section 3.5). If it cannot, the
-split is a figure in the record that shows what a sharper brief would
-save, not a plan. When it is an option and is cheaper than fresh by
-more than 10 percent, it is the plan for step 3, with three pieces.
+matrix row 1 or 2 work. If it cannot, the split is a figure in the
+record that shows what a sharper brief would save, not a plan. When it is
+an option and is cheaper than fresh by more than 10 percent, it is the plan
+for step 3, with two pieces: the run and the acceptance. The brief and the
+coordination are not pieces.
 Where the verdict is `pieces`, price this split for one piece (its T and
 R), not for the stage: its run would reach K as the fresh side does.
 
@@ -590,14 +563,18 @@ medium, high, xhigh, max). The level the model runs at is the one its
 row's `effort.map` in the price table gives for that step: write that
 level in the brief, the handoff's front matter and the plan table (the
 calculator prints it in its Step B table). Where the row's `effort` is
-null, write "levels unknown for <model id>"; the harness default
-applies. When a raise gives the same level as before, the effort lever
+null, use the step itself as the level, and write "(levels unknown for
+<model id>)" after it in the plan table only. An effort field that a
+program reads (the front matter, the call that starts a session, a result
+block) holds one word, never a remark. Where the harness refuses the
+step, its default applies. When a raise gives the same level as before, the effort lever
 is used up (the calculator prints "lever used up"), and the ladder below
 gives the next lever. When the harness cannot set the level (its adapter
 says so) and its default for the model is below the step, the piece
 goes to the next class up or to a harness that can set the level.
 
-Raise effort one step when any of these holds: the stage contains an
+Raise effort one step, once, when any of these holds and the matrix cell
+has not raised it already for the same reason: the stage contains an
 irreversible or outward-facing step; the change touches security,
 credentials or money; the stage is a merge or a release.
 
@@ -614,8 +591,7 @@ next attempt, and record each one:
    a lever where the map gives the same level as before.
 2. At the top class: `max`, after a failure at `xhigh` or at the
    highest level below `max` that the map gives.
-3. The operator, with the five-line escalation (the persona's section
-   3.4).
+3. The operator, with the five-line escalation (step 4).
 
 Each run above `high` is a measured arm: the record gives the cost and
 the oracle's result at both levels, and the measured row goes into the
@@ -628,7 +604,7 @@ to redo. Never lower below medium for anything that writes to a
 repository.
 
 Never raise the class because the budget allows it. Raise it on a
-measured failure or an escalation trigger (the persona's section 3.3).
+measured failure or an escalation trigger (step 4).
 
 ### 3.2 Concurrency
 
@@ -653,7 +629,7 @@ the 4,000 tokens.
 4. A delegated brief is self-contained: the goal, the decisions already
    made, the files that matter with spans, the oracle, the definition
    of done, the prose rules, and what to do when blocked (the five-line
-   escalation of the persona's section 3.4). The receiving model reads
+   escalation of step 4, written out in the brief). The receiving model reads
    nothing else, so if the brief would mostly retell this session, the
    work is not ready to delegate. Give the brief the shape for the class
    that receives it:
@@ -703,8 +679,8 @@ the 4,000 tokens.
 
 ### 3.3 Write the plan
 
-For each piece: name, class and model id from the table, effort,
-oracle, serial or parallel, and its cost as a fresh session by the step
+For each piece (read its model's note first, step 1.4.6): name, class and
+model id from the table, effort, oracle, serial or parallel, and its cost as a fresh session by the step
 2 formula (first read of B + R, then T turns, with a compaction
 penalty for each time it reaches K) with that piece's T, F, O and R. A sub-agent's B is its own baseline, usually smaller than a
 session's; state it. A sub-agent's cache lifetime can differ from its
@@ -775,6 +751,18 @@ design-heavy stage under 10 turns in a compacted session goes fresh
 (guardrail 2 over 1): the loss after a compaction is the "why", which no
 number of turns recovers.
 
+The five-line escalation has: the task; what was tried, with the
+commands; the evidence, quoted; the hypothesis, or "none"; the decision
+that is needed from a higher class or the operator.
+
+An escalation trigger, for a piece on a Haiku-class or Sonnet-class model,
+is any of these: the plan leaves a design choice open; a diagnosis failed
+twice; the change touches a public interface, a schema or a storage format;
+the definition of done cannot be observed; an action is irreversible; the
+tests are red and the fix is not evident; the model cannot explain the code
+in one sentence; a claim about cost, speed or statistics has no measurement;
+the scope changed. For a piece on an Opus-class model, only the last three.
+
 ## 5. Step D: the adversarial pass
 
 After the draft verdict and the draft plan, argue the other side in
@@ -821,8 +809,8 @@ are cut.
    guardrail. If not, the verdict stays and the line stays. In the
    SessionDispatch repository the line also goes to the ledger, as a
    candidate for a formula stage. A Haiku-class or Sonnet-class model
-   that cannot price the term writes the five-line escalation (the
-   persona's section 3.4) and keeps the draft.
+   that cannot price the term writes the five-line escalation (step 4)
+   and keeps the draft.
 
 ## 6. Step E: record the decision and its cost
 

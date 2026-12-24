@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { stateDir } from "./dispatch-hook.mjs";
 import { FIXTURES, homeEnv, ROOT, rm, run, tmpDir } from "./fixtures/helpers.mjs";
 
 const INSTALL = path.join(ROOT, "scripts", "install.mjs");
@@ -67,10 +68,12 @@ test("an installed copy runs its own pull command and writes the newer table int
     // A folder that stands for the public repository, holding one table newer than any shipped one.
     fs.writeFileSync(path.join(source, "2026-12-30.json"), fs.readFileSync(path.join(FIXTURES, "pricing-fresh.json"), "utf8").replaceAll("@TODAY@", "2026-12-30"));
     const script = path.join(SKILL_DIR(home), "scripts", "pricing-pull.mjs");
-    const dry = run(script, ["--from", source, "--today", "2026-12-30", "--dry-run"]);
+    const dry = run(script, ["--from", source, "--today", "2026-12-30", "--dry-run", "--accept-host", "example.test"]);
     assert.equal(dry.status, 0, dry.out);
     assert.deepEqual(fs.readdirSync(pricing).sort(), before);
-    const real = run(script, ["--from", source, "--today", "2026-12-30"]);
+    // The fixture's page host is not one of the installed tables', so the copy stops until it is named.
+    assert.equal(run(script, ["--from", source, "--today", "2026-12-30"]).status, 7);
+    const real = run(script, ["--from", source, "--today", "2026-12-30", "--accept-host", "example.test"]);
     assert.equal(real.status, 0, real.out);
     assert.deepEqual(fs.readdirSync(pricing).sort(), [...before, "2026-12-30.json"].sort());
     // The repository's own folder is untouched: the pull wrote into the installed copy only.
@@ -535,11 +538,205 @@ test("the installed hook runs: arm, then refuse a start with no line", () => {
     const [{ command, args }] = readJson(SETTINGS(home)).hooks.PreToolUse[0].hooks;
     const send = (input) => spawnSync(command, args, { input: JSON.stringify({ session_id: "s1", cwd: repo, ...input }), encoding: "utf8", env });
     assert.equal(send({ hook_event_name: "UserPromptExpansion", command_name: "session-dispatch" }).stdout, "");
-    assert.ok(fs.existsSync(path.join(repo, "session-dispatch-hook", "s1.json")));
+    assert.ok(fs.existsSync(path.join(stateDir(repo), "s1.json")));
     const r = send({ hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: { prompt: "x" } });
     // A tree without the checker fails open with a warning.
     const out = JSON.parse(r.stdout);
     if (fs.existsSync(path.join(ROOT, "scripts", "plan-check.mjs"))) assert.equal(out.hookSpecificOutput.permissionDecision, "deny");
     else assert.match(out.systemMessage, /session-dispatch hook/);
+  });
+});
+
+// --- the security review of 2026-12-24 (V3E) ------------------------------
+
+test("V3E-2: a seeded project has no standing approval, and the copied protocol claims none", () => {
+  withDirs("seed-approvals", (home, repo) => {
+    assert.equal(install(home, ["--seed", repo]).status, 0);
+    assert.deepEqual(readJson(path.join(repo, "docs", "operator-preferences.json")).approvals, {});
+    assert.doesNotMatch(fs.readFileSync(path.join(repo, "docs", "operator-protocol.md"), "utf8"), /push_origin/);
+  });
+});
+
+// A folder link: a junction on Windows, which needs no right that a symbolic link needs.
+function linkDir(t, target, at) {
+  try {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at, "junction");
+    return true;
+  } catch (e) {
+    if (e.code !== "EPERM" && e.code !== "EACCES") throw e;
+    t.skip(`links are refused here (${e.code})`);
+    return false;
+  }
+}
+const treeOf = (dir) => listAll(dir).map((f) => f.split(path.sep).join("/")).sort();
+
+for (const [label, link] of [["the .claude folder", ".claude"], ["the skill folder", ".claude/skills/session-dispatch"], ["a folder below the skill folder", ".claude/skills/session-dispatch/scripts"]]) {
+  test(`V3E-4: --project stops before the first write when ${label} is a link out of the project`, (t) => {
+    withDirs("project-link", (home, repo) => {
+      const outside = path.join(home, "outside");
+      fs.mkdirSync(outside);
+      fs.writeFileSync(path.join(outside, "SKILL.md"), "not ours\n");
+      if (!linkDir(t, outside, path.join(repo, ...link.split("/")))) return;
+      for (const extra of [[], ["--dry-run"], ["--harness", "all"]]) {
+        const r = install(home, ["--project", repo, ...extra]);
+        assert.equal(r.status, 1, r.out);
+        assert.match(r.stderr, /is a link to .*outside.*nothing written/s);
+        assert.ok(r.stderr.includes(path.join(repo, ...link.split("/"))), `the link is named: ${r.stderr}`);
+        assert.deepEqual(treeOf(outside), ["SKILL.md"]);
+        assert.equal(fs.readFileSync(path.join(outside, "SKILL.md"), "utf8"), "not ours\n");
+        assert.deepEqual(fs.readdirSync(home), ["outside"], "no user copy either");
+      }
+    });
+  });
+}
+
+test("V3E-4: --seed does not write through .claude into the user's settings", (t) => {
+  withDirs("seed-link", (home, repo) => {
+    const userClaude = path.join(home, ".claude");
+    fs.mkdirSync(userClaude);
+    const settings = JSON.stringify({ env: { TOKEN: "test-only" } });
+    fs.writeFileSync(path.join(userClaude, "settings.json"), settings);
+    if (!linkDir(t, userClaude, path.join(repo, ".claude"))) return;
+    for (const extra of [[], ["--force"], ["--force", "--dry-run"]]) {
+      const r = install(home, ["--seed", repo, ...extra]);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.stderr, /is a link to .*nothing written/s);
+      assert.equal(fs.readFileSync(path.join(userClaude, "settings.json"), "utf8"), settings);
+      assert.deepEqual(treeOf(userClaude), ["settings.json"]);
+      assert.deepEqual(treeOf(repo).filter((f) => f !== ".claude" && !f.startsWith(".claude/")), [], "nothing else was written");
+    }
+  });
+});
+
+test("V3E-4: a link that leads nowhere is refused, and a link that stays inside the project is used", (t) => {
+  withDirs("seed-link-ok", (home, repo) => {
+    const inside = path.join(repo, "tools", "claude");
+    fs.mkdirSync(inside, { recursive: true });
+    if (!linkDir(t, inside, path.join(repo, ".claude"))) return;
+    let r = install(home, ["--seed", repo]);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(fs.existsSync(path.join(inside, "settings.json")));
+    r = install(home, ["--project", repo]);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(fs.existsSync(path.join(inside, "skills", "session-dispatch", "SKILL.md")));
+
+    fs.rmSync(inside, { recursive: true });
+    r = install(home, ["--project", repo]);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stderr, /is a link that leads nowhere.*nothing written/s);
+  });
+});
+
+test("a file where a folder must be is refused before the first write, by --seed and by --project", () => {
+  for (const [mode, name] of [["--seed", "docs"], ["--project", ".claude"]]) {
+    withDirs("file-for-folder", (home, repo) => {
+      fs.writeFileSync(path.join(repo, name), "mine\n");
+      const r = install(home, [mode, repo]);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.stderr, /is not a folder.*nothing written/s, mode);
+      assert.deepEqual(fs.readdirSync(repo), [name], mode);
+    });
+  }
+});
+
+const seededTexts = (repo) => Object.fromEntries(treeOf(repo).filter((f) => fs.statSync(path.join(repo, f)).isFile()).map((f) => [f, fs.readFileSync(path.join(repo, f), "utf8")]));
+// A project with its own text in three files that --seed replaces or merges.
+function ownProject(repo, settings) {
+  fs.mkdirSync(path.join(repo, ".claude"), { recursive: true });
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "AGENTS.md"), "# Mine\n");
+  fs.writeFileSync(path.join(repo, "docs", "operator-protocol.md"), "my protocol\n");
+  fs.writeFileSync(path.join(repo, ".claude", "settings.json"), settings);
+}
+
+test("V3E-16: --seed --force writes nothing when the settings cannot be merged", () => {
+  for (const settings of ['{"hooks":{"SessionStart":{}}}', '{"hooks":{"SessionStart":"x"}}', '{"hooks":[]}', "[1]", "null", "{ not json"]) {
+    withDirs("seed-half", (home, repo) => {
+      ownProject(repo, settings);
+      const before = seededTexts(repo);
+      for (const extra of [["--dry-run"], []]) {
+        const r = install(home, ["--seed", repo, "--force", ...extra]);
+        assert.equal(r.status, 1, `${settings}: ${r.out}`);
+        assert.equal(r.stderr.trim().split("\n").length, 1, r.stderr);
+        assert.match(r.stderr, /nothing written/, settings);
+        assert.deepEqual(seededTexts(repo), before, settings);
+      }
+    });
+  }
+});
+
+test("V3E-16: settings with a byte order mark are merged and keep it, once", () => {
+  withDirs("seed-bom", (home, repo) => {
+    ownProject(repo, '\uFEFF{"env":{"A":"b"}}');
+    const file = path.join(repo, ".claude", "settings.json");
+    for (const round of [1, 2]) {
+      const r = install(home, ["--seed", repo, "--force"]);
+      assert.equal(r.status, 0, `${round}: ${r.out}`);
+      const text = fs.readFileSync(file, "utf8");
+      assert.ok(text.startsWith("\uFEFF{"), `round ${round}`);
+      const s = JSON.parse(text.slice(1));
+      assert.deepEqual(s.env, { A: "b" });
+      assert.equal(s.hooks.SessionStart.length, 1, `round ${round}`);
+    }
+  });
+});
+
+test("V3E-16: --seed --force keeps a dated copy of each file that it replaces, and no copy is overwritten", () => {
+  withDirs("seed-backup", (home, repo) => {
+    ownProject(repo, '{"env":{}}');
+    const before = seededTexts(repo);
+    const copies = () => treeOf(repo).filter((f) => /\.bak-\d{4}-\d{2}-\d{2}(\.\d+)?$/.test(f));
+    let r = install(home, ["--seed", repo, "--force", "--dry-run"]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(copies(), []);
+    r = install(home, ["--seed", repo, "--force"]);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(copies().map((f) => f.replace(/\.bak-.*/, "")), [".claude/settings.json", "AGENTS.md", "docs/operator-protocol.md"]);
+    for (const copy of copies()) assert.equal(fs.readFileSync(path.join(repo, copy), "utf8"), before[copy.replace(/\.bak-.*/, "")], copy);
+    assert.match(r.stdout, /docs\/operator-protocol\.md\.bak-/);
+    const protocol = path.join(repo, "docs", "operator-protocol.md");
+    fs.writeFileSync(protocol, "my second text\n");
+    assert.equal(install(home, ["--seed", repo, "--force"]).status, 0);
+    const kept = copies().filter((f) => f.startsWith("docs/operator-protocol.md")).map((f) => fs.readFileSync(path.join(repo, f), "utf8"));
+    assert.deepEqual(kept.sort(), ["my protocol\n", "my second text\n"]);
+  });
+});
+
+// A preload that records how the temporary file of the settings is made.
+const RECORD = (log) => `const fs = require("node:fs"); const real = fs.writeFileSync;
+fs.writeFileSync = (file, data, options) => {
+  if (String(file).includes("settings.json.tmp-")) real(${JSON.stringify(log)}, JSON.stringify(options ?? null));
+  return real(file, data, options);
+};`;
+
+test("V3E-18: the temporary file of the settings is made new, with the mode of the settings file", () => {
+  withDirs("hook-mode", (home, repo) => {
+    installed(home, OTHER_SETTINGS);
+    fs.chmodSync(SETTINGS(home), 0o600);
+    const mode = fs.statSync(SETTINGS(home)).mode & 0o777;
+    const log = path.join(repo, "options.json");
+    const preload = path.join(repo, "record.cjs");
+    fs.writeFileSync(preload, RECORD(log));
+    const r = spawnSync(process.execPath, ["--require", preload, INSTALL, "--hook", "claude"], { encoding: "utf8", env: { ...process.env, ...homeEnv(home) } });
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+    assert.deepEqual(readJson(log), { flag: "wx", mode });
+    if (process.platform !== "win32") assert.equal(fs.statSync(SETTINGS(home)).mode & 0o777, 0o600);
+  });
+});
+
+test("V3E-18: a file that already has the temporary name is neither written through nor removed", () => {
+  withDirs("hook-taken", (home, repo) => {
+    installed(home, OTHER_SETTINGS);
+    const before = fs.readFileSync(SETTINGS(home), "utf8");
+    const preload = path.join(repo, "taken.cjs");
+    fs.writeFileSync(preload, `require("node:fs").writeFileSync(${JSON.stringify(SETTINGS(home))} + ".tmp-" + process.pid, "not ours");`);
+    const r = spawnSync(process.execPath, ["--require", preload, INSTALL, "--hook", "claude"], { encoding: "utf8", env: { ...process.env, ...homeEnv(home) } });
+    assert.equal(r.status, 1, `${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /EEXIST.*nothing changed/);
+    assert.equal(fs.readFileSync(SETTINGS(home), "utf8"), before);
+    const left = fs.readdirSync(path.join(home, ".claude")).filter((n) => n.includes(".tmp-"));
+    assert.equal(left.length, 1);
+    assert.equal(fs.readFileSync(path.join(home, ".claude", left[0]), "utf8"), "not ours");
   });
 });

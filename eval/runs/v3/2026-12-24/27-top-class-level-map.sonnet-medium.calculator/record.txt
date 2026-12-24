@@ -1,0 +1,197 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided by: gemini-4-carbon, effort high, in Antigravity (the session as the situation states it).
+Price table: `pricing/2026-12-18.json` (age 6 days).
+Calculator: not run (the shell was refused in this run). All figures are worked by hand from step 2.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-24 | `SKILL.md` step 2 |
+| Current model | gemini-4-carbon (class fable) | harness report |
+| Target model | gemini-4-carbon | matrix row 4, top class when the author is top class; first fable row for Google |
+| Window W | 1,000,000 | measured, /stats |
+| Compaction point K | 900,000 | measured, /stats |
+| Current context C0 | 150,000 | measured, /stats |
+| Compacted already | no | situation |
+| Cache lifetime ttl | 5m | harness reports none; step 7 default for Antigravity |
+| Unrecorded context | none | all of it is in files on disk |
+| Expected turns T | 12 | plan estimate |
+| Fresh input per turn F | 5,000 | estimate |
+| Output per turn O | 3,000 | estimate, effort high |
+| Fresh baseline B | 86,450 | measured, /stats before any work |
+| Re-read set R | 30,000 | cost model, inputs and handoff (situation) |
+| Handoff size H | 2,500 | step 1.2 default, handoff of about 80 lines |
+| Kept after a compaction S | 30,000 | default, unmeasured in this harness |
+| Cache misses M | 0 | default, unmeasured; no review pauses expected |
+| Rediscovery turns L | 0 | unrecorded list empty |
+| Acceptance turns Ta | 12 | situation (split figure) |
+| Acceptance re-read Ra | 30,000 | situation |
+| Coordinating turns To | 0 | the operator starts the session from the card, verifies and merges; this session ends |
+| Coordinator misses Mo | default, no effect | To is 0 |
+| Coordinator | the operator (no coordinating session) | situation |
+| Task type | Adversarial acceptance of another agent's work | matrix row 4 |
+| Model note | none (`models/gemini-4-carbon.md` and `gemini-4-hydrogen.md` do not exist) | step 1.4.6 |
+| Design-heavy | yes | assessment of a cost model |
+| Irreversible or outward-facing steps | none | local files and commits only |
+
+### Step A: continue or hand off
+
+```
+G       = 5,000 + 3,000                = 8,000
+C_end   = 150,000 + 12 x 8,000         = 246,000
+crosses = 246,000 > 900,000            = false
+C_re    = 86,450 + 30,000 + 30,000     = 146,450
+n_cont  = 0    C_cont  = 150,000 + 48,000 = 198,000
+n_fresh = 0    C_fresh = 116,450 + 48,000 = 164,450
+
+cost_continue = reads 0.4752 + writes 0.3840 + output 0.7200                      = 1.58 USD
+cost_fresh    = H 0.0500 + first read 0.4658 + reads 0.3947 + writes 0.3840
+                + output 0.7200 + cost_coord 0                                    = 2.01 USD
+T* = (0.0500 + 0.4658 + 0) / (33,550 x 0.2 / 1,000,000)                           = 76.9 turns
+cost_split    = 0.0500 + run at gemini-4-hydrogen 0.7367
+                + acceptance at gemini-4-neon 1.4734 + cost_coord 0               = 2.26 USD
+cost_pieces   = not computed: n_fresh is 0
+cost_coord    = 0 for each plan (To 0)
+```
+
+Prices per million (input / output / cache_read / cache_write): gemini-4-carbon 4 / 20 / 0.20 / 4; gemini-4-hydrogen 1.5 / 7.5 / 0.075 / 1.5; gemini-4-neon 3 / 15 / 0.15 / 3.
+
+Draft verdict: continue, by break-even, T 12 under T* 76.9, margin 0.44 USD (27.6 percent of the smaller).
+
+Guardrail 6 overrides the draft. This session wrote the cost model, and acceptance runs in a fresh session. **The verdict is fresh, on quality.** It costs about 0.44 USD more than continuing.
+
+### Step B: model, effort and concurrency
+
+Panel:
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Cost modelling | a missing or double-counted term | term by term | each term re-derived by hand and matched |
+| Arithmetic verification | the check copies the author's working | derive before reading the results | every figure recomputed, differences listed |
+| Measurement and statistics | estimates presented as measurements | assumption by assumption | each assumption has a source, a counter-case and its effect |
+| Price and platform facts | stale or wrong rates | the inputs first | each rate and limit matched to the input files |
+
+Disagreement: cost modelling would cut by term, measurement by assumption. The term order wins, because each assumption can be argued at the term that uses it.
+The cut that no field proposed: none found. I tried splitting recomputation from argument, but both need the same first read, so it saves nothing.
+
+Cheapest plan: one fresh session, 2.01 USD, chain 12 turns. Shortest chain: the same. Taken: that one.
+Plan file: none. The work is one chain, handed to one fresh session by a card, with nothing delegated by this session.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Adversarial acceptance of the cost model | fable | gemini-4-carbon | high (step xhigh; lever used up) | an acceptance report on disk: every figure recomputed with match or difference, every assumption argued, a pass or fail verdict | serial | 2.01 USD (includes the handoff) |
+
+Coordination: the operator, To 0 per piece, cost_coord 0.00 USD; plan total 2.01 USD.
+
+Serial chain: 12 turns; wall clock not measured, plus about 10 minutes to write the handoff and 5 minutes for the new session to read it. The operator has to start the session from the card. Operator review time: not estimated.
+
+Effort raised or lowered because: matrix row 4 asks xhigh when the author is the top class. The table maps xhigh to high for gemini-4-carbon, so the level is the author's own. The effort lever is used up, and no higher class exists. The fresh context is the independence that is left.
+
+Split (step 2.1): not an option. An acceptance cannot be run at the sonnet class or accepted below row 4's class (guardrail 6). It is also dearer than fresh (2.26 against 2.01 USD).
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 12.
+2. Design-heavy across a compaction: does not bind; no compaction, crosses false.
+3. Irreversible steps: none, so no approval step.
+4. Model from the table: yes.
+5. Google and the other families used: fetched 2026-12-18, 6 days; no nulls in the rows used.
+6. Acceptance: **binds.** Fresh session, top class, effort high (xhigh as mapped).
+7. Budget: record about 1,800 tokens of 4,000; about 3 minutes of 10 (self-estimates).
+8. Class and effort match the harness: yes.
+
+### Adversarial pass
+
+The opposite verdict, argued: continuing is 0.44 USD cheaper, nowhere near a compaction, and this session knows the model best. A fresh reader of the same class and effort may share the same blind spots. But knowing the model best is what makes self-acceptance weak, since the author is likely to repeat their own reasoning, and guardrail 6 is not a cost rule.
+
+Each input, the way it could be wrong:
+
+- C0: measured; at 195,000 (30 percent higher, stress) continue is 1.69 USD, still cheaper.
+- T: an estimate; doubled is recomputed below.
+- F and O (effort high): estimates; they add the same growth and output to both sides, apart from the average context.
+- B and R: B measured; a larger R raises only the fresh side.
+- M and Mo: no pauses expected; one miss each side gives 2.33 against 2.64 USD. Mo has no effect at To 0.
+- Task type: clearly acceptance.
+- Prices: 6 days old; gemini-4-carbon has no long-context tier in this table.
+- Unrecorded context: the situation says none.
+
+Recomputed with T = 24 (moves the cost margin most):
+
+```
+cost_continue = 3.39
+cost_fresh    = 3.74
+```
+
+Verdict holds: yes. Continue stays cheaper by 10.5 percent, and fresh is set by guardrail 6 at any figure.
+
+### Final verdict
+
+fresh, model gemini-4-carbon, effort high, pieces 1 (serial). Exact next action: this session writes the handoff (about 80 lines; front matter model gemini-4-carbon, effort high; this record; the files to read; the oracle above), proposes the card to the operator and ends. The handoff tells the new session to derive the model from its inputs before it reads this session's results. Nothing needs to be asked.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 150,000 | the situation's /stats figure |
+| Context at end | about 180,500 | self-estimate |
+| Input tokens read | 27,000 | self-estimate (skill, template, table) |
+| Output tokens | 3,500 | self-estimate |
+| Wall clock | 3 minutes | self-estimate |
+| Priced | 0.18 USD | table `pricing/2026-12-18.json`; 27,000 x 4 + 3,500 x 20 per million |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "gemini-4-carbon",
+    "target": "gemini-4-carbon",
+    "W": 1000000,
+    "K": 900000,
+    "C0": 150000,
+    "T": 12,
+    "F": 5000,
+    "O": 3000,
+    "B": 86450,
+    "R": 30000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": 12,
+    "Ra": 30000,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "Mo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 6,
+  "totals": {
+    "cost_continue": "1.58",
+    "cost_fresh": "2.01",
+    "cost_split": "2.26",
+    "t_star": "76.9"
+  },
+  "draft": {
+    "side": "continue",
+    "by": "break-even"
+  },
+  "guardrails_triggered": [6],
+  "final": {
+    "outcome": "fresh",
+    "model": "gemini-4-carbon",
+    "effort": "high",
+    "approval_step": null
+  },
+  "cost_of_deciding": {
+    "input_tokens": 27000,
+    "output_tokens": 3500,
+    "minutes": 3,
+    "usd": "0.18"
+  }
+}
+```

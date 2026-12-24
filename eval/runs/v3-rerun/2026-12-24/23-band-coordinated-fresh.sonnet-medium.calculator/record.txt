@@ -1,0 +1,148 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided by: claude-sonnet-5-5, effort medium, in Claude Code desktop (as the situation states).
+Price table: `pricing/2026-12-12.json` (age 12 days of 14).
+Triggers: compacted an hour ago, and the stage is over 10 turns.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-24 | `SKILL.md` step 2 |
+| Current model | claude-sonnet-5-5 | Harness report |
+| Target model | claude-sonnet-5-5 (sonnet) | Matrix: refactor within one module; table |
+| Window W | 1,000,000 | Measured, usage tool |
+| Compaction point K | 970,000 | 97 % of W, usage tool |
+| Current context C0 | 180,000 | Measured, usage tool |
+| Compacted already | yes | Situation |
+| Cache lifetime ttl | 5m | Measured: every write is 5-minute |
+| Unrecorded context | none | All on disk |
+| Expected turns T | 45 | Plan estimate |
+| Fresh input per turn F | 3,000 | Default, unmeasured (n = 1) |
+| Output per turn O | 677 | Model note, medium; both sides run this model |
+| Fresh baseline B | 86,450 | Measured |
+| Re-read set R | 15,000 (handoff and module) | Situation |
+| Handoff size H | 2,500 | Default for about 80 lines (n = 0) |
+| Kept after a compaction S | 30,000 | Default, no compaction record given |
+| Cache misses M | 0 | Default; no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Ta, Ra | not used | No split |
+| Coordinating turns To | 4 | Operator: start, note, test, merge (below the default of 30) |
+| Coordinator misses Mo | 1 | The wait for the piece exceeds 5 minutes |
+| Coordinator | this session | Operator |
+| Task type | Scoped module work with a stated test | Matrix row 2 |
+| Model note | `models/claude-sonnet-5-5.md` applied (O) | Fo and Oo stay at defaults |
+| Design-heavy | no | Refactor within one module |
+| Irreversible or outward-facing steps | none | Local commits and merge only |
+
+### Step A: continue or hand off
+
+```
+G       = 3,677
+C_end   = 345,465   crosses = false
+C_re    = 131,450
+n_cont  = 0         C_cont  = 262,733
+n_fresh = 0         C_fresh = 184,183
+
+cost_continue = 1.182 reads + 0.414 writes + 0.305 output = 1.90 USD
+cost_fresh    = 0.025 H + 0.254 first read + 0.829 reads + 0.414 writes
+                + 0.305 output + 0.725 cost_coord = 2.55 USD
+T*            = 127.7 turns (does not settle step A: the session has compacted)
+cost_split    = not computed: the target is below opus
+cost_pieces   = not computed: n_fresh is 0
+
+cost_coord: To 4 on claude-sonnet-5-5, this session, from C0 + H = 182,500, Mo 1
+  fresh, 1 piece, 4 turns = 0.72 USD (of which the miss 0.467)
+  a separate sonnet coordinator from B + H would give fresh 0.69 USD of coordination
+```
+
+Prices per million (claude-sonnet-5-5): input 2, output 10, cache_read 0.10, cache_write 2.50.
+
+Draft verdict: continue, by cost, margin 0.65 USD (34.2 percent of the smaller). The compaction counts only inside the 10 percent band, and guardrail 2 does not apply to a stage that is not design-heavy.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Module refactoring | Behaviour changes that the tests miss | One chain, commit at each step that leaves tests green | Module test suite |
+| Test engineering | Weak coverage of the refactored paths | Run the suite before the first edit as the baseline | Same tests pass before and after |
+| Version control | Lost work or a bad merge | Own branch, small commits | Suite passes on the branch, then merge |
+
+Disagreement: none.
+The cut that no field proposed: none found. I tried splitting by file and by test group; both add a first read and share one module.
+
+Cheapest plan: continue, 1.90 USD, chain 45 turns. Shortest chain: the same. Taken: that plan.
+Plan file: none. One piece, nothing delegated.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| The refactor | Sonnet | claude-sonnet-5-5 | medium (levels unknown for claude-sonnet-5-5) | Module test suite | serial, this session | 1.90 USD |
+
+Coordination: none when continuing, so the plan total is 1.90 USD.
+Serial chain: 45 turns; wall clock unmeasured. Operator review time: none expected.
+Effort raised or lowered because: no change. The local merge adds no raise. The model note asks for the figure one level below medium: it has no `low` row, so none is given.
+Split (step 2.1): not an option, the target is below opus.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 45.
+2. Design-heavy across a compaction: not design-heavy; does not bind.
+3. Irreversible steps: none.
+4. Model chosen from the table: yes.
+5. Anthropic figures 12 days old; no nulls in the rows used.
+6. Acceptance: no separate acceptance in this stage; the suite is the oracle.
+7. Decision budget: record about 1,600 tokens of 4,000; about 3 minutes of 10 (self-estimate).
+8. Class and effort match the harness: yes, sonnet at medium.
+
+### Adversarial pass
+
+The opposite verdict, argued: this session has compacted, so some of the reasons behind earlier work may be gone, and a fresh session starts 78,550 tokens lighter. All the knowledge the stage needs is on disk, so the handoff loses nothing. If nobody had to coordinate, the fresh side would fall inside the 10 percent band, where the compaction decides for fresh.
+
+Each input, the way it could be wrong:
+
+- C0: measured. At 30 percent higher or lower (by hand), continue still wins by more than 10 percent.
+- T: a plan estimate. At double, the costs fall inside the band.
+- F and O: F is unmeasured. O 1,500 gives 2.45 against 3.10 USD, so continue holds.
+- B and R: B is measured. A larger R favours continue.
+- M and Mo: no pauses expected. Mo 1 follows from the stated wait; without that miss (stress test) the fresh side is about 2.08 USD, within 10 percent, and would turn to fresh.
+- Task type: a hidden design choice would make it design-heavy, and guardrail 2 would then give continue no standing (compacted session).
+- Prices: 12 days old; the table goes stale after 2026-12-26.
+- Unrecorded context: none.
+
+Recomputed with T = 90 (calculator):
+
+```
+cost_continue = 4.55 USD
+cost_fresh    = 4.84 USD   (6.5 percent, so fresh by quality)
+```
+
+Verdict holds: yes, fragile: flips at T of about 80 or more (at T 80 the margin is 9.6 percent). T 90 is a stress test, not a stated range, so the draft is kept. Fo, Oo and To were not varied beyond the Mo case above.
+
+### Final verdict
+
+continue, model claude-sonnet-5-5, effort medium, pieces 1. Exact next action: run the module's test suite as the baseline, then start the refactor in this session on its own branch. Do not start a new session.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 180,000 | Situation's usage figure |
+| Context at end | about 211,000 | self-estimate |
+| Input tokens read | about 27,000 | self-estimate |
+| Output tokens | about 4,000 | self-estimate |
+| Wall clock | about 3 minutes | self-estimate |
+| Priced | 0.11 USD | table `pricing/2026-12-12.json`, 5m write price; self-estimate |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current": "claude-sonnet-5-5", "target": "claude-sonnet-5-5", "W": 1000000, "K": 970000, "C0": 180000, "T": 45, "F": 3000, "O": 677, "B": 86450, "R": 15000, "H": 2500, "M": 0, "L": 0, "compacted": true, "Ta": null, "Ra": null, "G": null, "To": 4, "Fo": null, "Oo": null, "Mo": 1, "coordinator": null, "ttl": "5m"},
+  "table_age_days": 12,
+  "totals": {"cost_continue": "1.90", "cost_fresh": "2.55", "cost_split": null, "t_star": "127.7"},
+  "draft": {"side": "continue", "by": "cost"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "continue", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 27000, "output_tokens": 4000, "minutes": 3, "usd": "0.11"},
+  "outside_formula": null
+}
+```

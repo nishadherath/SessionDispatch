@@ -173,7 +173,8 @@ the same brief and the line "Continue: read the last commit of <branch>".
 | `PreToolUse`, `Skill` with this skill | Arm this session |
 | `PreToolUse`, `Agent`, `Task`, `Workflow` and each `start_session` tool | When armed: the rules below |
 
-Armed is a small file `<temp>/session-dispatch-hook/<session id>.json`.
+Armed is a small file `<temp>/session-dispatch-hook/<session id>.json`
+(from 2026-12-24 the folder is `session-dispatch-hook-<uid>` on POSIX, V3E-18).
 Files older than 7 days are removed when a session is armed.
 
 When armed, a start passes when one of these is true:

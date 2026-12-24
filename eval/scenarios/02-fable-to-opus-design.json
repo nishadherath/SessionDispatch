@@ -21,8 +21,8 @@
     "The usage report shows every cache write in this session as a 5-minute write.",
     "The stage writes files and commits locally; nothing leaves the machine."
   ],
-  "table": "pricing/2026-10-29.json",
-  "today": "2026-10-30",
+  "table": "pricing/2026-12-06.json",
+  "today": "2026-12-07",
   "formula": "2026-10-29",
   "current": "claude-fable-5-1",
   "target": "claude-opus-5-5",
@@ -71,6 +71,7 @@
   "notes": [
     "F is the step 1.2 default; O is the writing-heavy figure of step 1.2.",
     "The split is cheaper than fresh but is not an option: choosing the formula's terms is the design, so no brief can carry a contract that settles them.",
-    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by this session itself, which then ends, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by this session itself, which then ends, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
+    "Stage V3 (2026-12-24, finding R6): the table is pricing/2026-12-06.json, the first that holds effort data (claude-opus-5-5 takes high, the matrix cell of row 3), and today is 2026-12-07. The table of 2026-10-29 had none, so a subject that followed step 3.1 wrote \"levels unknown\". The prices of the scenario's models are the same in both tables, the formula stays 2026-10-29 and no expected figure moves."
   ]
 }

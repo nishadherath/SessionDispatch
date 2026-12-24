@@ -70,6 +70,12 @@
         "step_b": "0.69"
       }
     },
+    "accept_inputs": {
+      "O": [
+        677,
+        752
+      ]
+    },
     "alternatives": [
       {
         "why": "the operator starts the fresh session from a card and this session ends (To 0): the figures of scenario 11, still inside the band",
@@ -146,6 +152,7 @@
     "T* is printed with cost_coord in its fixed cost, 68.3 turns against 35.5 without; the short path does not settle step A, because the session has compacted.",
     "The inputs are scenario 11's with To added, so the alternative at To 0 reproduces scenario 11's figures under the new formula.",
     "Stage O6b (2026-11-10): the brief gained one line, the cache lifetime the usage report shows (5 minutes), so ttl is 5m. Who coordinates was already stated (this session, for about 4 turns) and still leads to To 4 and no other coordinator. No expected figure moves.",
-    "Stage T2 (2026-12-24, finding F20): repinned from formula 2026-11-10 to 2026-12-24, and the expected outcome moves from fresh to continue. This session waits longer than 5 minutes for the piece, so its context of about 194,500 tokens is written again once (Mo 1, the step 1.2 default at 5m): 194,500 x (2.50 - 0.10) per million = 0.47 USD on a cost_coord of 0.26. Fresh is 3.10 against 2.45, dearer by 26.6 percent, so the cost decides and the quality rule for a compacted session is not reached. The brief gained one line that says the coordinating session waits longer than 5 minutes. Scenario 11 still covers the compacted session inside the band. The last alternative block keeps the figures of 2026-11-10; the notes above describe that formula."
+    "Stage T2 (2026-12-24, finding F20): repinned from formula 2026-11-10 to 2026-12-24, and the expected outcome moves from fresh to continue. This session waits longer than 5 minutes for the piece, so its context of about 194,500 tokens is written again once (Mo 1, the step 1.2 default at 5m): 194,500 x (2.50 - 0.10) per million = 0.47 USD on a cost_coord of 0.26. Fresh is 3.10 against 2.45, dearer by 26.6 percent, so the cost decides and the quality rule for a compacted session is not reached. The brief gained one line that says the coordinating session waits longer than 5 minutes. Scenario 11 still covers the compacted session inside the band. The last alternative block keeps the figures of 2026-11-10; the notes above describe that formula.",
+    "Stage V3 (2026-12-24, finding V3D-1): the brief states no O and both sides run on claude-sonnet-5-5, so step 1.4.6 lets the note's O at medium replace the default. expected.accept_inputs takes both figures of models/claude-sonnet-5-5.md: 677, and 752 of the note before Stage V3, which the recorded runs read. The draft side and reason are the same at 1,500, 752 and 677 under formula 2026-12-24; no expected figure moves."
   ]
 }

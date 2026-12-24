@@ -28,6 +28,12 @@ local day reaches it: the calculator refuses a table from the future. A
 table that starts with a byte order mark is refused. The newest table is written even when a family
 in it is stale; the command prints that on stderr.
 
+The command prints each figure, `source` and row that differs from the
+newest table here: read that list before you use the table. When a page
+that a table names is on a host that no table here names, the command
+stops (exit 7) and names the host; look at it, then run the command again
+with `--accept-host <host>`.
+
 | Exit | Meaning |
 |---|---|
 | 0 | Written (with `--dry-run`: would be written) |
@@ -36,10 +42,11 @@ in it is stale; the command prints that on stderr.
 | 4 | The source could not be read (network, HTTP status, folder) |
 | 5 | The newest table there is invalid; nothing written |
 | 6 | The new table could not be written into this copy's `pricing/` folder |
+| 7 | The new table names a source host that no table here names; nothing written until `--accept-host` names it |
 
 Flags: `--dry-run`, `--json`, `--repo <owner/name>`, `--from <folder or URL>`
 (a folder of tables, or the URL of a GitHub contents listing; the tests use
-it), `--today YYYY-MM-DD`. The refresh task below puts a new table on the
+it), `--today YYYY-MM-DD`, `--accept-host <host,...>`. The refresh task below puts a new table on the
 public repository each 7 days, so the pull has something to copy.
 
 ## Refresh
@@ -65,6 +72,11 @@ origin through the REST API with the stored credential (there is no
 `gh` CLI on the operator's machine).
 
 ## Schema
+
+The rules refuse a key that they do not know, at each level of a table. So a new
+key needs a release of the rules first, and each installed copy must have that
+release before a table uses the key: an older copy refuses the table (the pull
+ends with exit 5) and its own table becomes stale.
 
 | Field | Meaning |
 |---|---|

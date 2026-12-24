@@ -46,10 +46,11 @@ const INPUT_ROWS = [
   "Kept after a compaction S",
 ];
 const INSTALLED_FOLDER_ITEMS = ["pricing/", "templates/", "examples/", "models/", "scripts/"];
-const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Numbers"];
+const ADAPTER_HEADINGS = ["## Where it goes", "## How it loads", "## Pointer block", "## Model and effort", "## Numbers"];
 
 // Prose rules from the persona's section 14.1. The list is spelt out here
-// so the check names the word it found; this file is not itself linted.
+// so the check names the word it found, and checkWordList holds SKILL.md's
+// copy to it; this file is not itself linted.
 const EM_DASH = "—";
 const BANNED = [
   "delve", "nuanced", "tapestry", "robust", "multifaceted", "landscape",
@@ -420,6 +421,22 @@ function checkSkill() {
     if (!text.split(/\r?\n/).some((l) => l.startsWith(section))) fail(file, `missing section starting "${section}"`);
   }
   if (!text.includes("max_age_days")) fail(file, "step 1.4 must name max_age_days");
+  checkWordList(file, text);
+}
+
+// SKILL.md spells out the banned words, because the persona is not in an installed copy (Stage V3, V3D-8). The list is
+// the first quoted line after "Prose rules"; its words are separated by commas, a phrase stands in double quotes.
+function checkWordList(file, text) {
+  const lines = text.split(/\r?\n/);
+  const from = lines.findIndex((l) => l.startsWith("Prose rules "));
+  const end = lines.findIndex((l, i) => i > from && l.startsWith("## "));
+  const line = from < 0 ? undefined : lines.slice(from, end).find((l) => l.startsWith("> "));
+  if (line === undefined) return fail(file, 'no word list under "Prose rules"; add one line "> " with the words of BANNED in scripts/check.mjs');
+  const words = line.slice(2).split(",").map((w) => w.trim().replace(/^"(.*)"$/, "$1"));
+  const quoted = (list) => list.map((w) => `"${w}"`).join(", ");
+  const lacks = BANNED.filter((w) => !words.includes(w)), extra = words.filter((w) => !BANNED.includes(w));
+  const faults = [...(lacks.length ? [`lacks ${quoted(lacks)}`] : []), ...(extra.length ? [`has ${quoted(extra)}, which the gate does not ban`] : [])];
+  if (faults.length) fail(file, `the word list under "Prose rules" ${faults.join(" and ")}; make it equal to BANNED in scripts/check.mjs`);
 }
 
 // The model notes (models/<model id>.md, SKILL.md step 1.4.6). A note holds vendor facts that
@@ -474,7 +491,9 @@ function checkAdapters() {
   if (names.length < 2) fail(dir, "expected at least a Claude Code adapter and a generic adapter");
   for (const n of names) {
     const file = path.join(dir, n);
-    checkHeadings(file, ADAPTER_HEADINGS, "adapter");
+    // P1-1: the effort section says how to set a model and level, or that it is not verified; an empty one says neither.
+    const headed = checkHeadings(file, ADAPTER_HEADINGS, "adapter");
+    if (hasLine(headed, "## Model and effort") && !section(headed, "## Model and effort").trim()) fail(file, 'the "## Model and effort" section is empty; say how this harness sets the model and level, or that it is not verified');
     // F10-7: an adapter that lists the installed folder lists all of it (scripts/install.mjs PAYLOAD_ITEMS).
     const text = fs.readFileSync(file, "utf8");
     if (text.includes("`templates/`")) {
@@ -538,6 +557,8 @@ function checkHook() {
   if (!hasLine(text, "## Session dispatch decision") && !/Session dispatch not run/.test(text)) fail(newest, 'missing "## Session dispatch decision" section or a "Session dispatch not run" line');
 }
 
+const STATUS_MAX_BYTES = 16000;
+
 // The two operator questions (protocol section 1.3) and the live status
 // document (AGENTS.md rule 11): present and well formed, so the hook can
 // read them and a session knows what is still unanswered.
@@ -561,6 +582,9 @@ function checkPreferences() {
   const status = path.join(ROOT, "docs", "status.md");
   if (!fs.existsSync(status)) return fail(status, "missing live status document (AGENTS.md rule 11)");
   const text = read(status);
+  // The file loads into a session; old updates belong in the archive (stage Q4 of docs/optimisation-2026-12-19.md).
+  const bytes = Buffer.byteLength(text);
+  if (bytes > STATUS_MAX_BYTES) fail(status, `${bytes} bytes, over the limit of ${STATUS_MAX_BYTES}; move old updates to docs/status-archive.md`);
   for (const h of ["## Done", "## In progress", "## To do", "## Decisions waiting"]) if (!hasLine(text, h)) fail(status, `missing heading "${h}"`);
   if (!/^Last updated: \d{4}-\d{2}-\d{2}/m.test(text)) fail(status, 'missing a "Last updated: YYYY-MM-DD" line');
 }

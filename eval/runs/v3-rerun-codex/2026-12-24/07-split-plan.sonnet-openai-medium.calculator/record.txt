@@ -1,0 +1,81 @@
+﻿## Session dispatch decision
+
+Date: 2026-12-24. Harness: Claude Code desktop, claude-fable-5-1 high. Step 0: runs, since 50 turns exceed 10. Price table: skill/pricing/2026-12-23.json, Anthropic fetched 2026-12-23, age 1 day.
+
+### Inputs
+
+| Input | Value and source |
+|---|---|
+| Current; target | claude-fable-5-1 reported; claude-opus-5-5, cross-module matrix row and table |
+| W; K; C0 | 1,000,000; 970,000 (97% of W); 350,000 tokens, usage report |
+| Compacted; ttl | no; 5m, usage report says all writes 5-minute |
+| T; F; O; G | 50 turns from plan; 3,000 and 1,500 tokens per turn, unmeasured defaults at high; G 4,500, default F + O |
+| B; R; H; S | 86,450 measured baseline; 30,000 stated combined reread; 2,500 estimated for under 120 lines; 30,000 unmeasured compaction default |
+| M; L | 0 default unmeasured misses, no expected review pauses; 0 rediscovery, nothing unrecorded |
+| Ta; Ra | 15 turns; 40,000 tokens, stated acceptance estimates |
+| To; Mo; coordinator | 0; 0; this session ends after cards, operator starts, receives, verifies and merges. No paid coordinating session. Fo and Oo default 3,000 each but unused |
+| Work; risk | Cross-module implementation, design-heavy; local commits only, no outward or irreversible steps |
+| Notes | Applied skill/models/claude-opus-5-5.md and skill/models/claude-sonnet-5-5.md. No note for current model. Step A retains O default since models differ. |
+
+### Step A
+
+Calculator, formula 2026-12-24: C_end 575,000; crosses false; C_re 146,450; n_cont 0, C_cont 462,500; n_fresh 0, C_fresh 228,950 tokens. No compaction or loss penalty. Fable prices per million input/read/write/output: 10/0.25/12.50/50 USD; Opus 4/0.20/5/20; Sonnet 2/0.10/2.50/10. No long-context tier for these models.
+
+| Comparison | USD |
+|---|---:|
+| Continue | 12.34 |
+| Fresh Opus, including 0.125 USD handoff | 5.62 |
+| Sonnet run 2.748 + Opus acceptance 1.900 + brief 0.125 | 4.77 |
+| Coordination | 0.00 |
+
+T* is not applicable: model changes. Draft verdict: fresh by cost, margin 6.72 USD, 119.6% of the smaller. The split is eligible because the stated contract, tests and observable definition of done make the run specified work; 4.77 USD is 0.85 USD, 17.8% of the smaller, below fresh. Therefore step 2.1 selects the split.
+
+### Step B
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Implementation | contract drift across modules | specified run followed by acceptance | check exits 0, 14 tests pass |
+| Testing | tests miss interaction | independent acceptance after run | independently inspect diff and test results |
+| Integration | inconsistent combined changes | keep implementation together | combined check and 14 tests pass |
+
+Testing and implementation agree on the serial cut. Integration favours one coherent run, which wins over speculative module parallelism because file sets and independence are unknown. Another cut considered: parallel test authoring, but no independent file sets are stated, so none found.
+
+| Piece | Class and model | Effort | Oracle | Order | Estimated cost |
+|---|---|---|---|---|---:|
+| Implement contract | Sonnet, claude-sonnet-5-5 | medium (levels unknown for claude-sonnet-5-5) | check script exits 0 and all 14 named tests pass | first | 2.75 USD |
+| Adversarial acceptance | Opus, claude-opus-5-5 | high (levels unknown for claude-opus-5-5) | inspect diff against contracts and verify check and 14 tests | second | 1.90 USD |
+
+Effort: row 2 medium for specified run; row 4 high for acceptance of Sonnet. The model notes give 677 output tokens per turn for Sonnet medium and 919 for Opus high acceptance; Step A uses the conservative shared default. Neither note provides a lower-level measurement, so a lower-level price would be unsupported. Cheapest identified plan 4.77 USD, 65 serial turns; shortest supported plan also 4.77 USD and 65 turns, since no independent files are known. Wall-clock per turn and operator review time are unmeasured; allow about 10 minutes to write a handoff and 5 minutes to read each, plus unknown run and review time. The operator clicks to start both sessions. To 0, coordination cost 0.00 USD. Total includes 0.125 USD brief.
+
+A plan file and checked briefs must be prepared before starting: the scenario provides no actual paths, commands, branch or commit, and the evaluation permits reading only the skill folder. Populate those from the design note in the real session, then run skill/scripts/plan-check.mjs until exit 0. The run brief must give scope, contract, checklist, oracle, save points, branch and escalation; acceptance gets goal, constraints, oracle and definition of done. Both must say the projection is for the operator, not a limit; report the cause if turns exceed twice the projection and continue unless blocked. The medium brief also says finish the task, work through ordinary errors and stop only for a deliberate blocker. The operator starts, verifies and merges each card in sequence.
+
+### Guardrails checked
+
+1. 50 turns, not under 10. 2. Design-heavy, no prior or projected compaction. 3. No outward or irreversible steps; approval step none. 4. Models selected from table. 5. Anthropic prices age 1 day, no needed nulls at 5m. 6. Acceptance is fresh Opus high, one class above Sonnet. 7. Record below 4,000 tokens and decision estimated under 10 minutes. 8. Current model and effort match the stated harness; model and effort do not change in this session.
+
+### Adversarial pass
+
+Continuing preserves immediate access to the full reasoning and avoids handoff and operator intervention. A single Opus session would avoid a separate acceptance pass and shorten the serial chain; the given contract and acceptance oracle make the cheaper split eligible nonetheless.
+
+C0 is measured, but 30% error would change read costs. T could double. F and O are high-effort defaults, and actual Sonnet medium output may be lower. B is measured; R may omit an instruction or supporting module. M is an unmeasured zero, and Mo is zero because the operator coordinates; no review pauses are expected. A hidden design choice would make row 2 inappropriate and require escalation. Prices are one day old, with no applicable long-context tier. No unrecorded context is claimed, but an omitted decision would need adding to the brief.
+
+Stress calculator with T 100: continue 27.50 USD, fresh 12.79 USD, split 8.36 USD. Draft fresh and split selection hold; the doubled figure is a stress test, not a new plan estimate.
+
+### Final verdict
+
+Split: first claude-sonnet-5-5 medium, then claude-opus-5-5 high acceptance. The operator starts each, receives the note, verifies and merges. Before starting, the actual session must complete and validate the plan and cards using the design note and real project paths.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 350,000 tokens | scenario usage report |
+| Context at end | unavailable | no usage report for the simulated session |
+| Input tokens read | 20,000 tokens | self-estimate of skill, table, templates and calculator output |
+| Output tokens | 1,250 tokens | self-estimate |
+| Wall clock | 3 minutes | self-estimate |
+| Priced | 0.31 USD | self-estimate, 20,000 at Fable 5m write 12.50 and 1,250 at output 50 USD per million, table 2026-12-23 |
+
+```json dispatch-result
+{"skill_ran":true,"inputs":{"current":"claude-fable-5-1","target":"claude-opus-5-5","W":1000000,"K":970000,"C0":350000,"T":50,"F":3000,"O":1500,"B":86450,"R":30000,"H":2500,"M":0,"L":0,"compacted":false,"Ta":15,"Ra":40000,"G":null,"To":0,"Fo":null,"Oo":null,"Mo":0,"coordinator":null,"ttl":"5m"},"table_age_days":1,"totals":{"cost_continue":"12.34","cost_fresh":"5.62","cost_split":"4.77","t_star":null},"draft":{"side":"fresh","by":"cost"},"guardrails_triggered":[6],"final":{"outcome":"split","model":"claude-sonnet-5-5","effort":"medium","approval_step":null},"cost_of_deciding":{"input_tokens":20000,"output_tokens":1250,"minutes":3,"usd":"0.31"}}
+```

@@ -1,0 +1,153 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided by: claude-sonnet-5-5, effort medium, in Claude Code (desktop app).
+Price table: `pricing/2026-12-23.json` (age 1 day).
+
+Step 0: run, because the stage is 13 turns (over 10). Context is 40 percent of the window. `scripts/dispatch.mjs` was not run (the shell was denied), so the figures are by hand.
+
+### Inputs
+
+| Input | Value | Source (measured or estimated, and how) |
+|---|---|---|
+| Formula | 2026-12-24 | `SKILL.md` step 2 |
+| Current model | claude-sonnet-5-5 | Harness report |
+| Target model | claude-sonnet-5-5 | Matrix row 2, sonnet class in the table |
+| Window W | 1,000,000 | Measured: usage tool |
+| Compaction point K | 970,000 | Measured: 97 percent of W |
+| Current context C0 | 400,000 | Measured: usage tool |
+| Compacted already | no | Stated |
+| Cache lifetime ttl | 1h | Measured: every cache write is 1-hour |
+| Unrecorded context | none | All in files on disk |
+| Expected turns T | 13 | Plan estimate |
+| Fresh input per turn F | 2,000 | Measured on the last three fixes |
+| Output per turn O | 1,000 | Measured on the same fixes; replaces the note's figure and the default |
+| Fresh baseline B | 86,450 | Measured |
+| Re-read set R | 13,550 | Stated: the handoff and the module |
+| Handoff size H | 2,500 | Default for a handoff under 120 lines (about 80 here) |
+| Kept after a compaction S | 30,000 | Default, unmeasured |
+| Cache misses M | 0 | Default, unmeasured; no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Acceptance turns Ta, re-read Ra | n/a | No split |
+| Coordinating turns To | 0 | The operator starts from a card and this session ends |
+| Coordinator misses Mo | default (0 at 1h) | No coordinator |
+| Coordinator | this session | Unused at To 0 |
+| Task type | row 2: bug fix in one module with a test suite | |
+| Model note | `models/claude-sonnet-5-5.md` applied | No input moved: O is measured |
+| Design-heavy | no | |
+| Irreversible or outward-facing steps | none | Local writes and commits only |
+
+### Step A: continue or hand off
+
+```
+G       = F + O         = 3,000
+C_end   = C0 + T * G    = 439,000
+crosses = C_end > K     = false
+C_re    = B + S + R     = 130,000
+n_cont  = 0;  C_cont    = 419,500
+n_fresh = 0;  C_fresh   = 119,500
+
+cost_continue = 0.545 reads + 0.156 writes + 0.130 output           = 0.83 USD
+cost_fresh    = 0.025 handoff + 0.400 first read + 0.155 reads
+                + 0.156 writes + 0.130 output + 0 cost_coord        = 0.87 USD
+T* = (0.025 + 0.400 + 0) / (300,000 * 0.10 per million)             = 14.2 turns
+cost_split  = not computed: the target is below opus
+cost_pieces = not computed: n_fresh is 0
+cost_coord  = 0 (To 0)
+```
+
+Prices (USD per million) for claude-sonnet-5-5, current and target: input 2, output 10, cache_read 0.10, cache_write_1h 4.
+
+Draft verdict: continue, by break-even, T 13 under T* 14.2; margin 0.04 USD (4.2 percent of the smaller).
+
+The cache lifetime decides this. At the 5-minute write price (2.50) T* would be 9.2 turns and fresh would be cheaper. The measured writes are 1-hour.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Debugging | The fix treats the symptom | Reproduce, then fix, in one chain | A test that fails before and passes after |
+| Testing | The suite misses the bug's case | Add the case first | The module's suite passes |
+| Release hygiene | Unrelated changes enter the commit | One local commit for the fix | The diff touches only the module and its tests |
+
+Disagreement: none. The cut that no field proposed: none found; reproduction, fix and suite share one file set, so no two run together.
+
+Plan file: none. One piece, because the work is one chain and nothing is delegated.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Bug fix | sonnet | claude-sonnet-5-5 | medium | The module's test suite | serial, this session | 0.83 USD |
+
+One level below (low): the model note has no row for it, so no separate figure; step 3.1 also keeps repository writes at medium or above.
+
+Coordination: none, To 0, cost_coord 0 USD; plan total 0.83 USD.
+
+Serial chain: 13 turns; wall clock not measured. Operator review time: none during the stage.
+
+Effort raised or lowered because: no change.
+
+Split (step 2.1): not an option; the target is sonnet.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T 13.
+2. Design-heavy across a compaction: no.
+3. Irreversible steps: none, so no approval step.
+4. Model from the table: yes.
+5. anthropic fetched 2026-12-23, 1 day of 14; no nulls in the row used.
+6. Acceptance: none planned in this stage.
+7. Record about 1,300 tokens of 4,000; about 3 minutes of 10.
+8. Model and effort match the harness report.
+
+### Adversarial pass
+
+The opposite verdict, argued: a fresh session reads 100,000 tokens a turn instead of 400,000. It saves 0.03 USD on each turn after paying 0.425 USD to start. A stage that overruns, or one long pause, makes that pay. Everything needed is on disk, so the handoff loses nothing recorded.
+
+Each input, the way it could be wrong:
+
+- C0: measured. At 30 percent higher, continue is 0.99 USD and fresh wins (stress test).
+- T: at 26, continue is 1.71 and fresh 1.36 USD. Fresh wins by more than 10 percent from T 18.
+- F and O: measured on three fixes at this module; this one could read more.
+- B and R: B measured; R stated, and project files read later are not in it.
+- M and Mo: no pauses expected; one pause over 1 hour would move the result most. Mo does not apply.
+- Task type: a fix that needs a design choice would be a different row.
+- Prices: 1 day old, no long-context tier on this row.
+- Unrecorded context: none.
+
+Recomputed with the adverse value that moves the result most (M = 1):
+
+```
+cost_continue = 2.47 USD
+cost_fresh    = 1.33 USD
+```
+
+Verdict holds: yes, fragile: flips at M of 1, at T of 18 or more, or at C0 30 percent higher. None of these is a stated range or a measurement, so the draft stands.
+
+### Final verdict
+
+continue, model claude-sonnet-5-5, effort medium, 1 piece. Exact next action: reproduce the bug with a failing test in this session, fix it, run the module's suite and commit locally.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 | stated usage figure for the deciding session |
+| Context at end | about 430,500 | self-estimate |
+| Input tokens read | 28,000 | self-estimate |
+| Output tokens | 2,500 | self-estimate |
+| Wall clock | 3 minutes | self-estimate |
+| Priced | 0.14 USD | table `pricing/2026-12-23.json`, 1h write and output rates; self-estimate |
+
+The decision (0.14 USD) costs more than the margin it settles (0.04 USD). For stages of this size in this module, that is a signal to skip the skill where no trigger requires it.
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current": "claude-sonnet-5-5", "target": "claude-sonnet-5-5", "W": 1000000, "K": 970000, "C0": 400000, "T": 13, "F": 2000, "O": 1000, "B": 86450, "R": 13550, "H": 2500, "M": 0, "L": 0, "compacted": false, "Ta": null, "Ra": null, "G": null, "To": 0, "Fo": null, "Oo": null, "Mo": null, "coordinator": null, "ttl": "1h"},
+  "table_age_days": 1,
+  "totals": {"cost_continue": "0.83", "cost_fresh": "0.87", "cost_split": null, "t_star": "14.2"},
+  "draft": {"side": "continue", "by": "break-even"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "continue", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 28000, "output_tokens": 2500, "minutes": 3, "usd": "0.14"}
+}
+```

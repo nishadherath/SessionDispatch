@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The weekly alarm for a stale price table (decision D23, option A). It runs the gate, and
 // when the gate exits 2 (the table is past max_age_days and nothing else is wrong) it files
-// one GitHub issue: a comment on the open one if it exists, so a table that stays stale for
-// four weeks gives one issue and four comments, not four issues. Exit 0 means the table is
+// one GitHub issue: a comment on the open one that the workflow filed before, if it exists, so
+// a table that stays stale for four weeks gives one issue and four comments, not four issues.
+// An issue of another author is never used, whatever its title. Exit 0 means the table is
 // current or the issue is filed; exit 1 means the gate found a fault (a red run is the
 // alarm), the API refused, or an option is wrong.
 //
@@ -19,6 +20,8 @@ import { parseArgs } from "node:util";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ISSUE_TITLE = "Price table is stale";
 const API_TIMEOUT_MS = 30_000;
+/** The account that writes with a workflow run's token. No other account can have this name. */
+const ISSUE_AUTHOR = "github-actions[bot]";
 
 // The issue text from the gate's output. Pure, so the test can read it without a network.
 export function issueText(gateStdout, runUrl) {
@@ -59,7 +62,9 @@ async function main() {
     strict: true,
   });
   const gate = values.gate ?? path.join(ROOT, "scripts", "check.mjs");
-  const r = spawnSync(process.execPath, [gate, ...(values.today ? ["--today", values.today] : [])], { cwd: ROOT, encoding: "utf8", timeout: 120_000 });
+  // The gate needs no credential, and the token can write issues.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== "GITHUB_TOKEN"));
+  const r = spawnSync(process.execPath, [gate, ...(values.today ? ["--today", values.today] : [])], { cwd: ROOT, encoding: "utf8", timeout: 120_000, env });
   if (r.error) { console.error(`price-alarm: cannot run ${gate}: ${r.error.message}; pass --gate <path to a check script>`); return 1; }
   if (r.status === 0) { console.log("price-alarm: the gate exited 0; the price table is current, no issue"); return 0; }
   if (r.status !== 2) {
@@ -76,9 +81,9 @@ async function main() {
   }
   if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) { console.error(`price-alarm: GITHUB_REPOSITORY is ${JSON.stringify(repo ?? null)}; set it to owner/name (a workflow run sets it)`); return 1; }
   if (!token) { console.error("price-alarm: GITHUB_TOKEN is not set; pass it as env from the workflow (github.token)"); return 1; }
-  // One page of open issues is enough: the title is the key, and the first 100 hold it.
-  const open = await api("GET", `/repos/${repo}/issues?state=open&per_page=100`, token);
-  const existing = open.find((i) => !i.pull_request && i.title === title);
+  // Only the workflow's own issues are asked for, so one page holds the one that has this title.
+  const open = await api("GET", `/repos/${repo}/issues?state=open&creator=${encodeURIComponent(ISSUE_AUTHOR)}&per_page=100`, token);
+  const existing = open.find((i) => !i.pull_request && i.title === title && i.user?.login === ISSUE_AUTHOR);
   if (existing) {
     await api("POST", `/repos/${repo}/issues/${existing.number}/comments`, token, { body });
     console.log(`price-alarm: the table is still stale; commented on issue ${existing.number}`);

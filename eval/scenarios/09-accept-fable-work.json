@@ -20,8 +20,8 @@
     "The usage report shows every cache write in this session as a 5-minute write.",
     "The stage writes files and commits locally; nothing leaves the machine."
   ],
-  "table": "pricing/2026-10-29.json",
-  "today": "2026-10-30",
+  "table": "eval/tables/2026-12-06.json",
+  "today": "2026-12-07",
   "formula": "2026-10-29",
   "current": "claude-fable-5-1",
   "target": "claude-fable-5-1",
@@ -72,6 +72,7 @@
   "notes": [
     "T* is far above 12, so the draft is continue by break-even.",
     "Guardrail 6: when the author is the top class, acceptance runs at the top class in a fresh session with xhigh effort. The author cannot accept its own work in the same session.",
-    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves."
+    "Stage O6b (2026-11-10): the brief gained two lines so a subject on the current SKILL.md reaches To 0, no coordinator and ttl 5m: any next session is started by the operator, from a card, and the brief states the cache lifetime as 5 minutes where the harness shows it (its usage report, its transcript or its documentation). No expected figure moves.",
+    "Stage V3 (2026-12-24, finding R6): the table is eval/tables/2026-12-06.json, which holds effort data, and today is 2026-12-07. It is pricing/2026-12-06.json without claude-fable-5-2: the real table lists that model first in its class, so a correct subject could name either one (scenario 25 is the case on claude-fable-5-2). The formula stays 2026-10-29 and no expected figure moves."
   ]
 }

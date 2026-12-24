@@ -23,7 +23,7 @@ import {
   COORD_F_DEFAULT, COORD_O_DEFAULT, COORD_MISSES_DEFAULT, coordContinues, coordMisses, formulaHas, validateInputs, findModel, resolveModel, modelForClass, missingPrices,
   growth, continueSide, freshSide, piecesPlan, draftVerdict, breakEven, splitCost, pieceCost, coordCost, planCoord, roundTo, parseTokens,
 } from "./dispatch-core.mjs";
-import { EFFORT_STEPS, effortLevel, localToday, familyAgeDays, modelStaleness, validateTable } from "./price-table.mjs";
+import { EFFORT_STEPS, clean, effortLevel, localToday, familyAgeDays, modelStaleness, validateTable } from "./price-table.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SYMBOLS = [...REQUIRED_SYMBOLS, ...OPTIONAL_SYMBOLS];
@@ -53,7 +53,8 @@ The JSON file may also carry "coordinator" and "pieces": [{ "name", "model", "ef
 Under formula ${FORMULA_COORD} cost_coord is To turns per piece: 1 piece for fresh, 2 for the split, every piece for Step B.`;
 
 function die(code, lines) {
-  for (const l of [].concat(lines)) console.error(`dispatch: ${l}`);
+  // A message can quote a file or a flag, so none may hold a control code or start a line of its own.
+  for (const l of [].concat(lines)) console.error(`dispatch: ${clean(l)}`);
   process.exit(code);
 }
 
@@ -125,7 +126,7 @@ function familyAges(table, today, models) {
 }
 
 // Repository-relative with forward slashes, so a pasted record reads the same on every platform.
-const shown = (file) => path.relative(ROOT, path.resolve(file)).split(path.sep).join("/");
+const shown = (file) => clean(path.relative(ROOT, path.resolve(file)).split(path.sep).join("/"));
 const tok = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const usd = (n, places = 3) => roundTo(n, places).toFixed(places);
 const line = (label, value, note = "") => `${label.padEnd(34)}= ${value}${note ? `   (${note})` : ""}`;
@@ -311,6 +312,9 @@ function main() {
   let sum = 0;
   const pieceNotes = [];
   for (const p of pieces) {
+    // A name goes into a table row of the record: a line break would add a line that reads like a verdict.
+    const name = String(p.name);
+    if (clean(name) !== name || name.includes("|")) die(1, `piece ${JSON.stringify(name)}: a name may not hold a control character, an invisible character or "|"`);
     for (const k of ["T", "F", "O", "R", "B", "M"]) if (p[k] !== undefined) p[k] = parseTokens(p[k]);
     const bad = ["T", "F", "O", "R"].filter((k) => !(Number.isFinite(p[k]) && p[k] >= 0));
     if (bad.length || !(Number.isInteger(p.T) && p.T >= 1)) die(1, `piece "${p.name}": ${bad.concat(Number.isInteger(p.T) ? [] : ["T"]).join(", ")} must be non-negative numbers (T whole, 1 or more)`);

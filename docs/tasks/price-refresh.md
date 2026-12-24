@@ -129,7 +129,8 @@ a small part of that (estimate, not measured).
 
 - `pricing/README.md`: the schema and the manual refresh.
 - `scripts/pricing-pull.mjs`: the pull command and its exit codes (0 written, 3 nothing to write
-  now, 4 source unreadable, 5 invalid table, 6 cannot write, 1 usage).
+  now, 4 source unreadable, 5 invalid table, 6 cannot write,
+  7 a new source host, 1 usage).
 - `scripts/price-table.mjs`: the one owner of the table rules.
 - `scripts/check-pricing.mjs`: the validator; `--age` prints the age that
   step 2 compares with 7.

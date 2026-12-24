@@ -71,6 +71,15 @@ with: a session on a model the newest table no longer lists needs the older one.
 | SessionDispatch T2 proof 2026-12-24 | 6 evaluation subjects, decision D36 (`claude -p`, calculator arm) | sonnet | medium | n/a | n/a | n/a | n/a | 8 (estimate) | 8.86 | each run's `usage.json` under `eval/runs/2026-12-24/`, table 2026-12-22 |
 | SessionDispatch V1 2026-12-24 | the red CI: a main-module check, one test, the tree copy, the annotation step | sonnet | high | n/a | 63 | n/a | n/a | n/a | 2.506 | transcript 27531666-e8ba-44b6-85b2-76024457a620, table 2026-12-22, priced before the last commit |
 | SessionDispatch V2 2026-12-24 | the price rules: four findings, their tests, nine seeded faults; also the D36 runs' reading and the merge of V1 | opus | high | n/a | n/a | n/a | n/a | 2 to 4 (estimate, for sonnet) | about 3.34 | transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, its total of 10.177 less 6.838 at the end of T2, table 2026-12-22, before the last commit |
+| SessionDispatch V3 2026-12-24 | A runner and scorer findings (sub-agent) | sonnet | high | 60 | 44 | 10,420 (9,385 after the first call) | 2,471 | not projected for each piece | 3.154 | sub-agent agent-a35a0df69d6852dd6 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | B gate checks, scenarios, status file (sub-agent) | sonnet | medium | 45 | 32 | 11,371 (9,968 after the first call) | 812 | not projected for each piece | 1.591 | sub-agent agent-a3dfbcddad274c71e under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | C event scripts, sub-agent files (sub-agent) | sonnet | high | 50 | 33 | 4,458 (3,863 after the first call) | 1,758 | not projected for each piece | 1.377 | sub-agent agent-a37e916b780d569e0 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | D and H, the prompt audit and its changes (sub-agent) | opus | high | 30 and 35 | 53 | 10,919 (10,086 after the first call) | 1,438 | not projected for each piece | 6.604 | sub-agent agent-ab1ded685e4115798 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | E security review (sub-agent) | opus | high | 30 | 19 | 13,282 (11,009 after the first call) | 2,288 | not projected for each piece | 2.867 | sub-agent agent-ac0e4c42110744a94 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | F plugin design (sub-agent) | opus | high | 25 | 18 | 15,846 (15,537 after the first call) | 1,944 | not projected for each piece | 2.962 | sub-agent agent-a83ed3c4e73a0bfb2 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | G trigger measurement, without its runs (sub-agent) | sonnet | high | 35 | 34 | 3,812 (3,273 after the first call) | 1,312 | not projected for each piece | 1.172 | sub-agent agent-afc21631726656bd6 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | K security corrections (sub-agent) | sonnet | high | 60 | 46 | 7,126 (6,805 after the first call) | 2,413 | not projected for each piece | 3.164 | sub-agent agent-a5a387f2afc6e53db under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch V3 2026-12-24 | J acceptance (sub-agent) | fable | high | 35 | 115 | 9,310 (8,921 after the first call) | 1,253 | not projected for each piece | 21.047, and 3.087 for its Opus sub-agent | sub-agent agent-afdf1747d72933771 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
 
 ## Notes on the rows
 
@@ -140,6 +149,10 @@ with: a session on a model the newest table no longer lists needs the older one.
   more: 2.1 to 96.7 minutes, median 17.0, and a median of 46 seconds a call. 13 of the 16 ran longer than 5
   minutes and 3 longer than 60. Seven dispatcher sessions had 92 waits of more than 5 minutes for 61 starts,
   about 1.5 for each piece; that count includes waits for the operator, so it reads high for Mo.
+
+- **An acceptance ran three times its turns (Stage V3, 2026-12-24, n = 1).** Piece J was planned at 35 turns
+  and made 115 calls: it ran 69 seeded faults on a computer at full load. The eight build and review pieces
+  used 0.6 to 1.0 of their turns.
 
 ## What the rows say so far (n = 16 measured rows, estimates of the spread, not findings)
 

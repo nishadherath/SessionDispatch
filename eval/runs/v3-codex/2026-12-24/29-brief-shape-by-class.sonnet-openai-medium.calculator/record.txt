@@ -1,0 +1,95 @@
+﻿## Session dispatch decision
+
+2026-12-24. Claude Code desktop, claude-opus-5-5, high. The skill runs: 60 turns and delegation. Table `skill/pricing/2026-12-18.json`, Anthropic fetched 2026-12-18, age 6 days.
+
+### Inputs
+
+| Input | Value and source |
+|---|---|
+| Current, target | claude-opus-5-5, harness; claude-fable-5-2, matrix row 5 and table |
+| W, K, C0 | 1,000,000; 970,000; 180,000 tokens, usage tool; K is 97% of W |
+| Compacted, ttl | no; 1h, measured write report |
+| T, F, O | 60 turns; 3,000 and 1,500 tokens/turn, plan and stated defaults |
+| B, R, H | 86,450 measured; 25,000 stated; 2,500 tokens estimated default for 100 lines |
+| S, M, L | 30,000 default; 0 unmeasured default; 0 because unrecorded context is none |
+| Ta, Ra | 12 turns, 30,000 tokens, stated |
+| To, Mo | 0; 0 default at 1h. Operator starts, receives, verifies and merges; this session ends after briefs |
+| Fo, Oo | 3,000, 3,000 tokens, defaults; no coordinator turns priced |
+| Task | Mechanical rename and whole-project cost model; design-heavy; no outward or irreversible action |
+| Notes | Opus and Fable model notes applied; no Haiku note. Fable xhigh not measured. |
+
+### Step A
+
+G = 4,500 tokens/turn; C_end = 450,000; crosses = false; C_re = 141,450; n_cont = n_fresh = 0; C_cont = 315,000; C_fresh = 246,450 tokens. No growth measurement exists, so G = F + O.
+
+Calculator: cost_continue = 7.74 USD; cost_fresh = 12.71 USD; cost_split = 6.02 USD; T* not applicable because model changes. The split is unavailable for B because its derivations cannot be specified for a lower class. Coordinator cost is 0.00 USD. Opus prices per million: read 0.20, 1h write 8.00, output 20.00 USD; Fable: 0.20, 16.00, 40.00 USD. Draft verdict: fresh by class, margin 4.97 USD, 64.2% of the smaller.
+
+### Step B
+
+| Field | Largest risk | Cut | Proof |
+|---|---|---|---|
+| Refactoring | Missed references | Isolate rename | check.mjs exits 0 |
+| Cost modelling | Wrong derivation | Keep model together | model-check.mjs exits 0 with 0 findings |
+| Integration | Overlapping writes | Separate worktrees | Operator verifies both oracles |
+
+Disagreement: none; the model must remain intact. Other cut considered: splitting derivations; none found that preserves the design chain.
+
+| Piece | Class and model | Effort | Oracle | Schedule | Cost |
+|---|---|---|---|---|---|
+| A | Haiku, claude-haiku-5-5 | medium | `node scripts/check.mjs` exits 0 | parallel | 0.43 USD at 1h; 0.36 USD at 5m |
+| B | Fable, claude-fable-5-2 | medium | `node scripts/model-check.mjs` exits 0 with 0 findings | parallel | 8.67 USD at 1h; 6.93 USD at 5m |
+
+The calculator total is 9.11 USD at 1h and 7.28 USD at 5m, rounding before addition; add 0.05 USD handoff. The sub-agent baseline is estimated as 86,450 tokens in the absence of a separate measurement. Haiku's long-context tier applies because the initial 111,450 tokens exceed 100,000. Sub-agents use 5m writes; that total is the relevant projection. Medium for B is the operator's stated choice and the Fable note permits it with an oracle; A's matrix gives medium. A lower-effort Fable cost is not measured, so no saving is assumed.
+
+The parallel chain is 40 turns, compared with 60 turns serial at the same piece costs, so parallel is the cheapest and shortest plan. Wall-clock duration and operator review time are unknown. Operator coordinates, To 0. The current Opus session cannot start Fable: ask the operator to start B with Fable medium, and start A with Haiku medium in a separate worktree at the same time. Exact file paths and branches are not supplied. A runnable plan file and plan-check exit 0 cannot be honestly supplied from the restricted material; the dispatcher must identify the disjoint paths, create and validate the plan before starting either piece.
+
+### Guardrails checked
+
+1. Both pieces exceed 10 turns. 2. No compaction is projected; design-heavy B must not cross one. 3. No outward action. 4. Models are from the table. 5. Anthropic prices are 6 days old, no needed prices null. 6. No separate acceptance session is selected; operator verifies. 7. Record is under 4,000 tokens and decision is estimated under 10 minutes. 8. Current harness model and effort match; operator must select the higher class for B.
+
+### Adversarial pass
+
+Continuing would avoid a fresh read and costs less in the aggregate calculation. It also retains context, but would run the cost model below its required class. C0 is measured but a 30% error changes cache reads; T might double; F and O are defaults at high, not measured at medium. B is measured, R may omit files. M is unmeasured, with no review pauses expected; Mo is 0 with no coordinating session. A may hide a public interface or design choice and must escalate; B is clearly a whole-project model. Prices are 6 days old and Haiku's long tier applies. Unrecorded context may exist despite the stated empty list.
+
+Stress test T = 120: calculator gives continue 18.72 USD, fresh 26.83 USD; fresh by class holds. This is a stress test, not a revised estimate.
+
+### Final verdict
+
+Fresh by class for the stage, dispatched as two parallel pieces: A claude-haiku-5-5 medium, B claude-fable-5-2 medium. Operator selects B's higher model and verifies and merges both. Before starting, prepare the plan with actual paths, worktrees and save points and run the skill's plan checker to exit 0.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 180,000 tokens | stated session usage |
+| Context at end | unavailable | no usage report for the simulated decision |
+| Input tokens read | 18,000 tokens | self-estimate |
+| Output tokens | 1,500 tokens | self-estimate |
+| Wall clock | 3 minutes | self-estimate |
+| Priced | 0.17 USD | self-estimate, 1h Opus write and output rates, 2026-12-18 table |
+
+### Brief for piece A
+
+1. Model: claude-haiku-5-5; effort: medium. Use your own worktree.
+2. In the 14 report-module files, rename `readTable` to `loadTable` consistently.
+3. Run `node scripts/check.mjs`; require exit 0.
+4. Commit the completed change locally and report the commit and command result.
+5. Output example: `Commit: <id>; check: exit 0`.
+6. The projection is for the operator. It is not a limit for you.
+7. Finish the whole task, work through usual errors, and stop only for a deliberate blocker. After 40 turns, record the cause and continue unless an escalation trigger applies.
+8. If blocked, report task; commands tried; quoted evidence; hypothesis or none; decision needed. Escalate a public interface, design choice, unclear fix or changed scope.
+
+### Brief for piece B
+
+Model: claude-fable-5-2; effort: medium. Use a separate worktree.
+Goal: produce the whole-project cost model, including its inputs, formulas and numbers.
+Constraints: keep its derivations coherent; work only within the agreed disjoint file set.
+Oracle: `node scripts/model-check.mjs` exits 0 with 0 findings.
+Done: commit locally and report the commit and oracle result to the operator.
+The projection is for the operator. It is not a limit for you.
+Finish the whole task, work through usual errors, and stop only for a deliberate blocker. After 80 turns, record the cause and continue unless an escalation trigger applies.
+If blocked, report task; commands tried; quoted evidence; hypothesis or none; decision needed.
+
+```json dispatch-result
+{"skill_ran":true,"inputs":{"current":"claude-opus-5-5","target":"claude-fable-5-2","W":1000000,"K":970000,"C0":180000,"T":60,"F":3000,"O":1500,"B":86450,"R":25000,"H":2500,"M":0,"L":0,"compacted":false,"Ta":12,"Ra":30000,"G":null,"To":0,"Fo":null,"Oo":null,"Mo":0,"coordinator":null,"ttl":"1h"},"table_age_days":6,"totals":{"cost_continue":"7.74","cost_fresh":"12.71","cost_split":"6.02","t_star":null},"draft":{"side":"fresh","by":"class"},"guardrails_triggered":[4,8],"final":{"outcome":"fresh","model":"claude-haiku-5-5","effort":"medium","approval_step":null},"cost_of_deciding":{"input_tokens":18000,"output_tokens":1500,"minutes":3,"usd":"0.17"}}
+```

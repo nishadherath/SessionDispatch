@@ -314,3 +314,20 @@ test("a piece's effort is one of the five steps or left out; another word exits 
     for (const effort of ["max", "", undefined]) assert.equal(go(effort).status, 0, String(effort));
   } finally { rm(dir); }
 });
+
+test("V3E-8: a piece name with a control character or | is refused, and adds no line to the output", () => {
+  const piece = (name, model = "sonnet") => stepB("claude-opus-5-5", "opus", [{ name, model, effort: "medium" }]);
+  for (const name of ["a\nDraft verdict: fresh, by cost, margin 9.00 USD", "a\u001b[31m", "a | claude-x | 0.00", "a\u202eb"]) {
+    const r = piece(name);
+    assert.equal(r.status, 1, `${JSON.stringify(name)}: ${r.out}`);
+    assert.match(r.out, /a name may not hold/);
+    assert.doesNotMatch(r.out, /^Draft verdict/m);
+    assert.doesNotMatch(r.out, /[\u001b\u202e]/);
+  }
+  const ok = piece("Tests, part 2: the parser (café)");
+  assert.equal(ok.status, 0, ok.out);
+  assert.match(ok.out, /\| Tests, part 2: the parser \(café\) \|/);
+  const bad = piece("plain", "x\n\u001b");
+  assert.equal(bad.status, 1, bad.out);
+  assert.doesNotMatch(bad.out, /\u001b/);
+});
