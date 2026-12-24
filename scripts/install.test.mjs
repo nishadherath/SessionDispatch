@@ -628,6 +628,18 @@ test("V3E-4: a link that leads nowhere is refused, and a link that stays inside 
   });
 });
 
+test("a file where a folder must be is refused before the first write, by --seed and by --project", () => {
+  for (const [mode, name] of [["--seed", "docs"], ["--project", ".claude"]]) {
+    withDirs("file-for-folder", (home, repo) => {
+      fs.writeFileSync(path.join(repo, name), "mine\n");
+      const r = install(home, [mode, repo]);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.stderr, /is not a folder.*nothing written/s, mode);
+      assert.deepEqual(fs.readdirSync(repo), [name], mode);
+    });
+  }
+});
+
 const seededTexts = (repo) => Object.fromEntries(treeOf(repo).filter((f) => fs.statSync(path.join(repo, f)).isFile()).map((f) => [f, fs.readFileSync(path.join(repo, f), "utf8")]));
 // A project with its own text in three files that --seed replaces or merges.
 function ownProject(repo, settings) {
