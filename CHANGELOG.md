@@ -2,6 +2,29 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Stage V3, the text of the skill. `SKILL.md` is shorter and clearer after an audit
+  against the latest models: when a model note's output figure applies, a stale price table gives
+  `continue` and not a stop, the split has two pieces, step 3.1 is read before step 1.4, and the
+  escalation format and the word list are in the text. An effort field that a program reads holds
+  one word. The description starts with the words that trigger the skill. The older formulas moved
+  to `templates/older-formulas.md`. Proof: `eval/results-2026-12-24-v3.md`.
+- 2026-12-24: Stage V3, security (`docs/security-review-2026-12-24.md`). `install.mjs --seed` no
+  longer copies this repository's push approval into a new project: look at `approvals` in each
+  project that you seeded before. `--seed` and `--project` refuse a link that leaves the project,
+  and `--seed --force` keeps a copy of each file that it changes. `pricing-pull.mjs` prints each
+  change and stops for a new source host (exit 7, `--accept-host`). Price tables with an unknown key
+  or an unsafe name are refused. The dispatch hook refuses a network path of another computer, and
+  plan text is cleaned and limited. The weekly alarm trusts only its own issues.
+- 2026-12-24: Stage V3, the evaluation runner and scorer (P2-2 to P2-6, P3-2). A second attempt
+  starts in a clean sandbox, a record that is not collected is never removed, a subject gets only
+  permitted environment names and narrow grants, long-context prices or their bounds are recorded,
+  and a run with no record is a miss. The scorer accepts `cost_split` for one piece where the verdict
+  is `pieces`, and reads S from the record.
+- 2026-12-24: Stage V3, this project's own Claude Code set-up. New hooks: a reminder after a
+  compaction and after a model change, instructions for the summary, and a check that refuses a
+  `git commit` without `TZ=UTC` or with a red gate. Four sub-agent files in `.claude/agents/`. The
+  gate checks the "Model and effort" section of each adapter, the word list, and the size of
+  `docs/status.md` (16,000 bytes at most; older text is in `docs/status-archive.md`).
 - 2026-12-24: Stage V2, the price rules (findings P4-1, P1-6, P4-2 and P4-3). The calculator refuses a
   price table that breaks a rule of the table (exit 1, each fault named); before, a `max_age_days` above
   14, or one that is not a whole number, turned the stale check off. It also refuses a piece whose
