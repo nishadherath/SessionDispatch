@@ -10,7 +10,7 @@ arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 Last updated: 2026-12-24, seventy-seventh update, by the session of Stage W1 (claude-sonnet-5-6, high).
 Done since the last update: Stage W1, the model notes for `claude-opus-5-6` and `claude-sonnet-5-6` (row 1 of "To do"). The work is on the branch `claude/stage-w1-model-notes`. It is not merged, and no tag is made.
 The figures come from the ledger rows of Stages U1, T2, V1, V2 and V3. The transcript of each piece gives its model and its effort. No figure comes from a 5.5 note.
-No scenario of the evaluation names a 5.6 model, so no expected input changes. No model run for the evaluation was started.
+No scenario of the evaluation names a 5.6 model, so no expected input changes. No model run for the evaluation was started. Two test files now use a day that no model note is after: 15 tests failed with the new notes.
 After the merge, the four installed copies are behind by the two notes until the installer runs.
 
 ## Dashboards
