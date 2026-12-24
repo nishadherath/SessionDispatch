@@ -29,7 +29,8 @@ Paste into the project's `AGENTS.md` or `CLAUDE.md`:
 
 ```
 Session dispatch: before a stage of more than ten turns, at any model or
-effort change, after a compaction, or before delegating, run the
+effort change, after a compaction, or before delegating more
+than a short read-only task, run the
 `session-dispatch` skill and paste its record into the handoff.
 ```
 

@@ -30,7 +30,8 @@ makes the trigger explicit.
 ## Session dispatch
 
 Before a stage of more than ten turns, at any model or effort change,
-after a compaction, or before delegating to a sub-agent, load the
+after a compaction, or before delegating more
+than a short read-only task, load the
 `session-dispatch` skill and follow it. Paste its decision record into
 the handoff.
 ```

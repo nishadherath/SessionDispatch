@@ -31,7 +31,8 @@ session. Keep the block short.
 ## Session dispatch
 
 Before a stage of more than ten turns, at any model change, when
-`/stats` shows the context past 60 percent, or before delegating, read
+`/stats` shows the context past 60 percent, or before delegating more
+than a short read-only task, read
 `C:\Users\<you>\.claude\skills\session-dispatch\SKILL.md` and follow it.
 Paste its decision record into the handoff.
 ```
