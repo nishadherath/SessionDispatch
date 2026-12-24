@@ -2,6 +2,14 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Version 1.5.0 (`package.json`; the tag `v1.5.0`). The work since `v1.4.0`: Stages T2,
+  V1, V2 and V3, in the entries below. Acceptance: `docs/acceptance-2026-12-24-stage-v3.md`. After
+  this tag the gate refuses a tree with the older version: merge `main` into an open branch first.
+- 2026-12-24: Stage V3, the findings of its acceptance (V3J-4 to V3J-15). The commit check reads each
+  heredoc end word and says when it cannot name the tree. The dispatch hook accepts the long spelling
+  of a local path. The runner gives a run that crashed a clean sandbox and never collects its part
+  record; `prepare` checks the text before it changes a sandbox; a run that never started is in no rate.
+  A test that measured the clock now measures processor time.
 - 2026-12-24: Stage V3, the text of the skill. `SKILL.md` is shorter and clearer after an audit
   against the latest models: when a model note's output figure applies, a stale price table gives
   `continue` and not a stop, the split has two pieces, step 3.1 is read before step 1.4, and the
