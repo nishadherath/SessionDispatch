@@ -2,6 +2,9 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Version 1.6.0 (`package.json`; the tag `v1.6.0`). The work since `v1.5.0`, in the entries
+  below: decision D40, the model notes of Stage W1 and the price table of 2026-12-24. After this tag
+  the gate refuses a tree with the older version: merge `main` into an open branch first.
 - 2026-12-24: Price table of 2026-12-24. OpenAI and Google read live. Two models are new:
   `gpt-6.3-astra` (class `fable`, 8 / 40 USD) and `gemini-helium` (class `sonnet`, 1.5 / 7.5 USD).
   Each is now the model that its class selects in its family. No earlier figure changed. The notes

@@ -7,10 +7,10 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-24, seventy-eighth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
-Done since the last update: the price table of 2026-12-24 (`gpt-6.3-astra` and `gemini-helium` are new; no earlier figure of OpenAI or Google changed), then the merge of Stage W1 into `main`. The operator said: "Yes, but first, make sure price tables for OpenAI and Google are updated with the latest models as well."
-A script compared 134 values of the two families with the pages of the vendors: 0 differ. The session put the two new models in a class (`fable` and `sonnet`) by the tiers of the vendors. The operator can change the class.
-The evaluation has no run on the two new models. The scheduled refresh does not add a model: it names a new one in its report.
+Last updated: 2026-12-24, seventy-ninth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
+Done since the last update: the release `v1.6.0`. It holds decision D40, the model notes of Stage W1 and the price table of 2026-12-24. The operator said: "Once all the work is done, commit, merge to main, tag and push. Once the push is confirmed, delete any unused work trees and/or branches. install."
+The CI run on `6830338` passed on Ubuntu, on Windows and on Node 20. GitHub cancelled its macOS job, so macOS is not confirmed.
+The evaluation has no run on `gpt-6.3-astra` and `gemini-helium`. The session chose their classes (`fable` and `sonnet`), and the operator can change them.
 Session dispatch: continue on the same model. Fewer than 10 turns remained, so guardrail 1 refuses a handoff.
 
 ## Dashboards

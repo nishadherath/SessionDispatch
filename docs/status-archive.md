@@ -2,6 +2,14 @@
 
 Older parts of `docs/status.md`, moved on 2026-12-12 (Stage M2). The current update and the work still to do stay in `docs/status.md`. Nothing here is current.
 
+## Update 78
+
+Last updated: 2026-12-24, seventy-eighth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
+Done since the last update: the price table of 2026-12-24 (`gpt-6.3-astra` and `gemini-helium` are new; no earlier figure of OpenAI or Google changed), then the merge of Stage W1 into `main`. The operator said: "Yes, but first, make sure price tables for OpenAI and Google are updated with the latest models as well."
+A script compared 134 values of the two families with the pages of the vendors: 0 differ. The session put the two new models in a class (`fable` and `sonnet`) by the tiers of the vendors. The operator can change the class.
+The evaluation has no run on the two new models. The scheduled refresh does not add a model: it names a new one in its report.
+Session dispatch: continue on the same model. Fewer than 10 turns remained, so guardrail 1 refuses a handoff.
+
 ## Update 76
 
 Last updated: 2026-12-24, seventy-sixth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
