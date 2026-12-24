@@ -33,7 +33,7 @@ function dropData(text, ps) {
       continue;
     }
     kept.push(line);
-    for (const m of line.matchAll(/(?<!<)<<(?!<)-?\s*\\?(['"]?)([A-Za-z_]\w*)\1/g)) ends.push(m[2]);
+    for (const m of line.matchAll(/(?<!<)<<(?!<)-?\s*\\?(['"]?)(?!\d)([^\s'"<>|&;()]+)\1/g)) ends.push(m[2]);
   }
   return kept.join("\n");
 }
@@ -197,11 +197,12 @@ function preToolUse(input) {
   const project = treeOf(ROOT);
   const deny = (why) => ({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } });
   const noTz = `This repository's commits must run with TZ=UTC (AGENTS.md non-negotiable 9). ${tzAdvice(ps)}`;
+  const noTree = `This check cannot tell which repository this git commit is for: the command text does not name a folder that exists. A commit in this project needs TZ=UTC (AGENTS.md non-negotiable 9); in another repository it does no harm. ${tzAdvice(ps)}`;
   const notes = [];
   const gates = new Map();
   for (const { dir, tz } of commits) {
     if (dir === null || !fs.existsSync(dir)) {
-      if (tz !== "UTC") return deny(noTz);
+      if (tz !== "UTC") return deny(noTree);
       notes.push("The tree of this git commit cannot be named from the command text, so the gate did not run. Run node scripts/check.mjs in that tree yourself.");
       continue;
     }

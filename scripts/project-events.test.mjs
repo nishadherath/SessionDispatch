@@ -121,7 +121,7 @@ test("commands that are not a git commit pass untouched and run no gate", () => 
 });
 
 test("a commit without TZ=UTC is denied, with what to do", () => {
-  for (const command of ["git commit -m x", "TZ=Australia/Sydney git commit -m x", "export TZ=UTC; unset TZ; git commit -m x", "git commit -m x; export TZ=UTC"]) {
+  for (const command of ["git commit -m x", "TZ=Australia/Sydney git commit -m x", "export TZ=UTC; unset TZ; git commit -m x", "git commit -m x; export TZ=UTC", "TZ=UTC; git commit -m x"]) {
     const o = call(command);
     assert.equal(decision(o), "deny", command);
     assert.match(reason(o), /TZ=UTC git commit/, command);
@@ -130,6 +130,24 @@ test("a commit without TZ=UTC is denied, with what to do", () => {
   assert.equal(decision(o), "deny");
   assert.match(reason(o), /\$env:TZ = 'UTC'/);
   assert.equal(decision(call("TZ=Europe/Paris git commit -m x", { tz: "UTC" })), "deny", "an inline value beats the environment");
+});
+
+test("V3J-4: a heredoc body is data, whatever its end word is", () => {
+  for (const [open, end] of [["'END-OF-FILE'", "END-OF-FILE"], ['"end.txt"', "end.txt"], ["EOF", "EOF"], ["-'E_1'", "E_1"]]) {
+    assert.equal(call(`cat > notes.txt <<${open}\ngit commit -m x\n${end}\n`), null, open);
+    assert.equal(decision(call(`cat > notes.txt <<${open}\ntext\n${end}\ngit commit -m x`)), "deny", `after ${open}`);
+  }
+  assert.equal(decision(call("echo $((1<<2))\ngit commit -m x")), "deny", "a shift is not a heredoc");
+});
+
+test("V3J-5: a commit whose tree cannot be named is refused with that reason, not as this repository's", () => {
+  for (const command of ['cd "$CLONE" && git commit -m x', "cd $(mktemp -d); git commit -m x"]) {
+    const o = call(command);
+    assert.equal(decision(o), "deny", command);
+    assert.match(reason(o), /cannot tell which repository/, command);
+    assert.match(reason(o), /TZ=UTC git commit/, command);
+    assert.doesNotMatch(reason(o), /^This repository's commits/, command);
+  }
 });
 
 test("TZ=UTC is accepted from each of the four places, and the hook never says allow", () => {

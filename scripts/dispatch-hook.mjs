@@ -129,11 +129,13 @@ const TWO_SLASHES = /^[\\/]{2}/;
 // On Windows a path that starts with two slashes names another computer, and the first file call
 // on it can offer that computer the user's sign-in, before the harness has judged the call. Only
 // the share that the session's own folder is on is in use already. `file` is a resolved path.
-function foreignShare(file, cwd) {
+function foreignShare(target, cwd) {
+  // \\?\C:\x is the long spelling of a path on this computer.
+  const local = (p) => p.replace(/^[\\/]{2}\?[\\/](?=[A-Za-z]:)/, "");
+  const file = local(target), own = local(path.resolve(cwd));
   if (!TWO_SLASHES.test(file)) return false;
-  const own = path.resolve(cwd);
   const root = (p) => path.parse(p).root.toLowerCase();
-  // \\?\ and \\.\ are not a share: their root does not tell one computer from another.
+  // Any other \\?\ and \\.\ is not a share: their root does not tell one computer from another.
   return /^[\\/]{2}[?.]/.test(file) || !TWO_SLASHES.test(own) || root(file) !== root(own);
 }
 const NOT_OPENED = "is on a network path that this session does not work on, so it is not opened";

@@ -824,6 +824,18 @@ test("V3E-5: a session whose own folder is on a share can use that share, and no
   assert.ok(!other.asked.some((a) => a.includes("sd-other")), other.asked.join("\n"));
 });
 
+test("V3J-6: the prefix \\\\?\\ in front of a drive is this computer; a share and a device behind a prefix are not", onlyWindows, async () => {
+  const s = session();
+  const long = `\\\\?\\${path.resolve(s.cwd)}`;
+  assert.equal(await s.agent(line(s.rel), {}, { cwd: long }), null, long);
+  for (const bad of ["//?/UNC/sd-test.invalid/share/x.plan.json", "//./pipe/x.plan.json"]) {
+    const fresh = session();
+    const r = await withoutNetwork(() => fresh.agent(line(bad)));
+    assert.match(reasonOf(r.value), /network path/, bad);
+    assert.deepEqual(r.asked, [], bad);
+  }
+});
+
 test("V3E-7: a refusal with no line repeats no text of a plan that has a fault", async () => {
   const s = session();
   assert.equal(await s.agent(line(s.rel)), null);
