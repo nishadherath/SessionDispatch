@@ -342,8 +342,8 @@
         "H"
       ],
       "writes": [
-        "eval/runs/**",
-        "eval/results-2026-12-24.md"
+        "eval/runs/v3/**",
+        "eval/results-2026-12-24-v3.md"
       ],
       "uses": [],
       "oracle": "node scripts/check.mjs",
@@ -355,7 +355,7 @@
       "outward": [],
       "approval": null,
       "reason": "the runner does the work",
-      "state": "todo",
+      "state": "running",
       "restarts": 0
     },
     {
@@ -387,7 +387,7 @@
       "outward": [],
       "approval": null,
       "reason": "a reader above the class of the builders",
-      "state": "todo",
+      "state": "running",
       "restarts": 0
     },
     {
@@ -436,7 +436,7 @@
       "outward": [],
       "approval": null,
       "reason": "exact findings with corrections, many edge cases",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     }
   ],
