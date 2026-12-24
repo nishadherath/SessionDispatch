@@ -5,7 +5,7 @@ and 4.14), piece D of `docs/dispatch/2026-12-24-v3-outstanding.plan.json`. It do
 analysis brief (protocol section 1.1), and it does not supersede `docs/assessment-2026-12-12.md`.
 The name starts with `audit-`, because the newest `docs/assessment-*.md` is the analysis in force.
 
-Decision of the coordinating session, 2026-12-24: 15 findings accepted. V3D-11 waits for the operator, because it
+Decision of the coordinating session, 2026-12-24: 15 findings accepted. V3D-11 was accepted by the operator later that day (D40); it waited for the operator, because it
 makes the scope of the standing orders smaller. Flag 1 of section 4 is accepted too.
 The runs found a fault in the diff of V3D-3: subjects put the remark in the `effort` field. The text in
 force says that such a field holds one word (`eval/results-2026-12-24-v3.md`).

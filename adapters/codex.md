@@ -31,7 +31,8 @@ the skill body is read only then, so the standing cost is the block.
 ## Session dispatch
 
 Before a stage of more than ten turns, at any model or reasoning-effort
-change, after the thread is compacted, or before delegating, read
+change, after the thread is compacted, or before delegating more
+than a short read-only task, read
 `~/.codex/skills/session-dispatch/SKILL.md` and follow it. Paste its
 decision record into the handoff.
 ```

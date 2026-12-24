@@ -60,9 +60,8 @@ The old rows 1 to 9 are in `docs/status-archive.md`. The weekly price refresh is
 
 ## Decisions waiting
 
-Closed decisions (D1 to D36) are in `docs/status-archive.md`. D2 (ASD-STE100) is "yes" since 2026-12-12 (`docs/operator-preferences.json`).
+Closed decisions (D1 to D36, and D40) are in `docs/status-archive.md`. D2 (ASD-STE100) is "yes" since 2026-12-12 (`docs/operator-preferences.json`).
 
 - D37 to D39, the plugin: when to build it (recommended: not now, only when a second person or computer needs it), its form (recommended: the repository root), and if its start check is on at installation (recommended: yes). Set out in `docs/design-2026-12-24-plugin.md`.
-- D40 Finding V3D-11 (`docs/audit-2026-12-24-prompt-text.md`): trigger 4 of the skill asks for a full decision record for each small read-only sub-agent. A (recommended): a read-only sub-agent of a few calls is exempt. B: no change. It waits because it narrows a standing order of the operator.
 - D41 Finding V3E-14 (`docs/security-review-2026-12-24.md`): 215 old raw evaluation files in the public repository hold session ids and local paths, and no key. A: leave them (recommended: a removal from the history is a rewrite and a force push, and the data has low value to others). B: remove them from the newest tree only. C: rewrite the history. New files do not hold these fields.
 - Q3, the permission allowlist: the operator adds it by hand, because a session must not widen its own permissions. The list is in the handoff of Stage V3.
