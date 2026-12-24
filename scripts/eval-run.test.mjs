@@ -358,7 +358,8 @@ test("C8: a class with no row of its own in the family is refused, not run as th
     // The same manifest now holds a google run too; name it, since the kimi runs still have no model to plan.
     const only = prep(work, { harness: "codex", family: "google" }).runs.map((r) => r.run);
     const dry = await runCli({ ...ALL, date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, only });
-    assert.equal(dry.plan[0].model, "gemini-4-hydrogen");
+    // From the table in force, not a name here: a refresh can put a newer model first in its class.
+    assert.equal(dry.plan[0].model, modelForClass(NEWEST, "google", "sonnet").id);
     await assert.rejects(runCli({ ...ALL, date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: fake, dryRun: true, only, autocompact: { sonnet: 1000000 } }), /only the claude adapter sets a window/);
   } finally { rm(work); }
 });

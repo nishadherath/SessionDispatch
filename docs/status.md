@@ -7,11 +7,11 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-24, seventy-seventh update, by the session of Stage W1 (claude-sonnet-5-6, high).
-Done since the last update: Stage W1, the model notes for `claude-opus-5-6` and `claude-sonnet-5-6` (row 1 of "To do"). The work is on the branch `claude/stage-w1-model-notes`. It is not merged, and no tag is made.
-The figures come from the ledger rows of Stages U1, T2, V1, V2 and V3. The transcript of each piece gives its model and its effort. No figure comes from a 5.5 note.
-No scenario of the evaluation names a 5.6 model, so no expected input changes. No model run for the evaluation was started. Two test files now use a day that no model note is after: 15 tests failed with the new notes.
-After the merge, the four installed copies are behind by the two notes until the installer runs.
+Last updated: 2026-12-24, seventy-eighth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
+Done since the last update: the price table of 2026-12-24 (`gpt-6.3-astra` and `gemini-helium` are new; no earlier figure of OpenAI or Google changed), then the merge of Stage W1 into `main`. The operator said: "Yes, but first, make sure price tables for OpenAI and Google are updated with the latest models as well."
+A script compared 134 values of the two families with the pages of the vendors: 0 differ. The session put the two new models in a class (`fable` and `sonnet`) by the tiers of the vendors. The operator can change the class.
+The evaluation has no run on the two new models. The scheduled refresh does not add a model: it names a new one in its report.
+Session dispatch: continue on the same model. Fewer than 10 turns remained, so guardrail 1 refuses a handoff.
 
 ## Dashboards
 
@@ -37,7 +37,7 @@ Older rows are in `docs/status-archive.md`.
 | Stage V1: CI green | 2026-12-24 | A shared main-module check, one test corrected, a smaller tree copy, failing tests named in CI. 434 of 434 tests. 2.506 USD measured. Handoff: `docs/handoffs/2026-12-24-stage-v1-ci-green.md`. |
 | Stage V2: the price rules (P4-1, P1-6, P4-2, P4-3) | 2026-12-24 | The calculator applies the table rules, the pull never replaces a table, `--age` validates. 439 of 439 tests. About 3.34 USD measured. Handoff: `docs/handoffs/2026-12-24-stage-v2-price-rules.md`. |
 | Stage V3: the outstanding work | 2026-12-24 | The runner and the scorer, the gate checks, the Haiku cell at `low` and the Codex cell again, the event scripts and sub-agent files (Q1 to Q5), the trigger measurement, the audit, its proof, the security review and the plugin design (Q6 to Q10). 522 of 523 tests pass, 1 is skipped (POSIX only). Acceptance: `docs/acceptance-2026-12-24-stage-v3.md`. Handoff: `docs/handoffs/2026-12-24-stage-v3-outstanding-work.md`. |
-| Stage W1: the notes for the 5.6 models | 2026-12-24 | `models/claude-opus-5-6.md` and `models/claude-sonnet-5-6.md`, on a branch. An output figure at `high` only for build work. Handoff: `docs/handoffs/2026-12-24-stage-w1-model-notes.md`. |
+| Stage W1: the notes for the 5.6 models | 2026-12-24 | `models/claude-opus-5-6.md` and `models/claude-sonnet-5-6.md`. Merged into `main` on 2026-12-24. An output figure at `high` only for build work. Handoff: `docs/handoffs/2026-12-24-stage-w1-model-notes.md`. |
 
 ## In progress
 
