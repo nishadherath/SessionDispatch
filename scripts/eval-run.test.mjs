@@ -121,6 +121,8 @@ test("F10-4: a second prepare on the same date after a change to a model note is
     const note = path.join(variant, "models", "claude-fable-5-2.md");
     fs.appendFileSync(note, "\nA changed line.\n");
     assert.throws(() => prepare({ ...base, arms: ["calculator"], skillRoot: variant, force: true }), /different models_sha256/);
+    const shipped = manifest.runs[0].sandbox.replace(/hand$/, "calculator");
+    assert.doesNotMatch(fs.readFileSync(path.join(shipped, "skill", "models", "claude-fable-5-2.md"), "utf8"), /A changed line/, "V3J-11: a refused prepare leaves each sandbox with the text that the manifest records");
     assert.equal(JSON.parse(fs.readFileSync(manifestFile, "utf8")).runs.length, 2);
     // A manifest from before the field existed cannot vouch for the notes.
     const old = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
@@ -695,13 +697,85 @@ test("V3E-1: the file grants stop at the sandbox and the shell grants name the t
   for (const ok of [
     "node scripts/dispatch.mjs --T 40", "node skill/scripts/dispatch.mjs --T 40", "node ./scripts/plan-check.mjs ../plan.json",
     `node "${path.join(skill, "scripts", "dispatch.mjs")}" --T 40`, `node "${fwd}/scripts/dispatch.mjs" --T 40`, `node "${skill}/scripts/plan-check.mjs" plan.json`,
+    `cd "${skill}/scripts" && node dispatch.mjs --T 40`, "cd skill/scripts && node plan-check.mjs ../../plan.json", `cd "${sandbox}" && node skill/scripts/dispatch.mjs --T 40`,
     `cd "${skill}" && node scripts/dispatch.mjs --T 40`, `cd "${fwd}" && node scripts/dispatch.mjs --T 40`, "cd skill && node scripts/dispatch.mjs --T 40",
   ]) assert.equal(allowed(ok, real), true, ok);
   for (const no of [
     'node -e "1" scripts/dispatch.mjs', "node other.mjs dispatch.mjs", "node x/dispatch.mjs --T 1", "node --require ./a.js scripts/dispatch.mjs", "node ../scripts/dispatch.mjs --T 1",
     `node "${fwd}/../../other/scripts/dispatch.mjs" --T 1`, "cd /etc && node scripts/dispatch.mjs --T 1", `cd "${fwd}/.." && node scripts/dispatch.mjs --T 1`, "node scripts/price-table.mjs x",
+    "cd skill/../../x && node dispatch.mjs --T 1", "cd skill/scripts/.. && node dispatch.mjs", "cd skill && node price-table.mjs", "cd skill /etc && node scripts/dispatch.mjs --T 1",
   ]) assert.equal(allowed(no, real), false, no);
   assert.ok(grant.includes("Bash(node scripts/dispatch.mjs *)"));
+  assert.deepEqual(real.split(",").filter((r) => /^Bash\(cd .*\*/.test(r)), [], "no wildcard after cd: it would admit any folder");
+  // Git Bash writes a drive as /c/, so a subject on Windows gives the path that way too.
+  const posix = cliArgs({ model: "m", arm: "calculator", sandbox: "C:/tmp/sd/a" }), rules = posix[posix.indexOf("--allowedTools") + 1];
+  assert.equal(allowed("node /c/tmp/sd/a/skill/scripts/dispatch.mjs --T 40", rules), true);
+});
+
+test("V3J-8: a run that crashed is started again in a clean sandbox, and its part record is not collected as the next one's", async () => {
+  const work = tmpDir("eval-v3j-crash");
+  try {
+    const run = prep(work).runs[0], runDir = path.join(work, "runs", DATE, run.run), runsRoot = path.join(work, "runs");
+    const file = path.join(work, "crash.mjs");
+    fs.writeFileSync(file, `import fs from "node:fs";
+for await (const chunk of process.stdin) void chunk;
+process.stderr.write(JSON.stringify({ record: fs.existsSync("record.md"), extra: fs.existsSync("skill/plan.json"), skill: fs.existsSync("skill/SKILL.md") }));
+if (process.env.FAKE_CLAUDE_MODE === "write") { fs.writeFileSync("record.md", "part record\\n"); fs.writeFileSync("skill/plan.json", "{}"); }
+process.exit(3);
+`);
+    const go = () => runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: [process.execPath, file], passEnv: PASS });
+    const clean = { record: false, extra: false, skill: true };
+    process.env.FAKE_CLAUDE_MODE = "write";
+    try { assert.equal((await go()).failed.length, 1); } finally { delete process.env.FAKE_CLAUDE_MODE; }
+    assert.equal(fs.readFileSync(path.join(runDir, "record.unfinished.txt"), "utf8"), "part record\n");
+    assert.deepEqual(collect({ date: DATE, runsRoot }).missing, [run.run]);
+    // The runner itself can end before it cleans: a record that is there at the start is kept apart too.
+    fs.writeFileSync(run.record, "left by a stopped runner\n");
+    assert.equal((await go()).failed.length, 1);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(runDir, "cli-stderr.txt"), "utf8")), clean);
+    assert.equal(fs.readFileSync(path.join(runDir, "record.unfinished.2.txt"), "utf8"), "left by a stopped runner\n");
+    assert.deepEqual(collect({ date: DATE, runsRoot }).missing, [run.run]);
+  } finally { rm(work); }
+});
+
+test("V3J-12: a run that was prepared and never started is in no rate, and the report names it", async () => {
+  const work = tmpDir("eval-v3j-idle");
+  try {
+    const runsRoot = path.join(work, "runs"), resultsFile = path.join(work, "results.md");
+    const [a, b, c] = prep(work, { only: ["03", "04", "09"] }).runs;
+    await runCli({ date: DATE, runsRoot, repoRoot: ROOT, command: fake, only: [a.run, c.run] });
+    fs.rmSync(c.record, { force: true });
+    collect({ date: DATE, runsRoot });
+    const res = score({ date: DATE, runsRoot, repoRoot: ROOT, resultsFile });
+    assert.deepEqual([res.scored, res.skipped], [1, [b.run, c.run]]);
+    assert.match(fs.readFileSync(resultsFile, "utf8"), new RegExp(`never started, in no rate: ${b.run.replaceAll(".", "\\.")}(?!,)`));
+    assert.deepEqual([b, c].map((r) => fs.existsSync(path.join(runsRoot, DATE, r.run, "score.json"))), [false, true], "a run that started and left no record is a miss");
+  } finally { rm(work); }
+});
+
+test("V3J-13: a refused tool is kept by its name only, and a long error text is cut", async () => {
+  const work = tmpDir("eval-v3j-kept");
+  try {
+    const run = prep(work).runs[0], file = path.join(work, "denied.mjs");
+    fs.writeFileSync(file, `for await (const chunk of process.stdin) void chunk;
+process.stderr.write("x".repeat(9000) + "the reason");
+console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 1, usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: {}, permission_denials: [{ tool_name: "Bash", tool_use_id: "id-1", tool_input: { command: "type private.txt" } }] }));
+`);
+    await runCli({ date: DATE, runsRoot: path.join(work, "runs"), repoRoot: ROOT, command: [process.execPath, file] });
+    assert.deepEqual(rawOf(work, run.run).permission_denials, [{ tool_name: "Bash" }]);
+    const err = fs.readFileSync(path.join(work, "runs", DATE, run.run, "cli-stderr.txt"), "utf8");
+    assert.ok(err.length < 4100 && err.startsWith("[cut:") && err.endsWith("the reason"), `${err.length} characters`);
+  } finally { rm(work); }
+});
+
+test("V3J-13: a sandbox folder behind a link is named by its real path, where the harness anchors its rules", (t) => {
+  const work = fs.realpathSync(tmpDir("eval-v3j-link"));
+  try {
+    fs.mkdirSync(path.join(work, "real"));
+    try { fs.symlinkSync(path.join(work, "real"), path.join(work, "link"), "junction"); } catch (e) { if (e.code !== "EPERM") throw e; t.skip("no right to make a link here"); return; }
+    const run = prep(work, { sandboxRoot: path.join(work, "link") }).runs[0];
+    assert.equal(run.sandbox, path.join(work, "real", DATE, run.run));
+  } finally { rm(work); }
 });
 
 test("V3E-3: a program in the sandbox does not run in place of the harness", async () => {

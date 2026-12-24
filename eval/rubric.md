@@ -80,7 +80,8 @@ Unscorable runs are counted in the summary, never dropped: a subject that
 cannot produce the block is a finding about the subject. A run that left no
 record at all is unscorable in the same way, with the reason "no record", and
 is a miss in n; only a harness-limited run with no record is in no rate
-(section 8). So `collect` comes before `score`: a record that was not
+(section 8), and a run that was prepared and never started, which the report
+names. So `collect` comes before `score`: a record that was not
 collected counts as none.
 
 `inputs` may also hold `S` (a number, 0 or more, or null; the tokens a

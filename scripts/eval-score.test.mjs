@@ -587,12 +587,15 @@ test("where the verdict is not pieces, the figure for one piece is an arithmetic
   b.draft = { side: "continue", by: "cost" };
   b.final.outcome = "continue";
   const table = tableOf(s), current = findModel(table, s.current);
-  const inp = { ...b.inputs, formula: FORMULA_IN_FORCE, T: 20 };
+  const inp = { ...b.inputs, formula: FORMULA_IN_FORCE };
   delete inp.coordinator;
   delete inp.Mo;
-  const onePiece = splitCost(inp, current, modelForClass(table, current.family, "sonnet"), modelForClass(table, current.family, "opus")).total;
-  b.totals = { cost_continue: null, cost_fresh: null, cost_split: onePiece.toFixed(2), t_star: null };
-  assert.deepEqual(figures(score(s, b)), ["cost_split"]);
+  // Each size a piece can have, because the fresh side's pieces set theirs from the inputs.
+  for (let T = 2; T < 60; T++) {
+    const onePiece = splitCost({ ...inp, T }, current, modelForClass(table, current.family, "sonnet"), modelForClass(table, current.family, "opus")).total;
+    b.totals = { cost_continue: null, cost_fresh: null, cost_split: onePiece.toFixed(2), t_star: null };
+    assert.deepEqual(figures(score(s, b)), ["cost_split"], `a piece of ${T} turns`);
+  }
 });
 
 test("the scorer takes S from the block, else from the record's inputs table, else 30,000", () => {
@@ -621,6 +624,7 @@ test("P3-2: a run with no record that is not harness-limited is counted in n as 
     const runsRoot = path.join(work, "runs"), date = "2026-11-05";
     const { runs } = prepare({ date, only: ["03", "04"], subjects: ["sonnet"], arms: ["hand"], runsRoot, sandboxRoot: path.join(work, "sandbox"), skillRoot: ROOT, repoRoot: ROOT });
     const [done, silent] = runs;
+    fs.writeFileSync(path.join(runsRoot, date, silent.run, "cli-stderr.txt"), ""); // it was started
     fs.writeFileSync(done.record, recordOf(byId("03"), perfectBlock(byId("03"))));
     collect({ date, runsRoot });
     const resultsFile = path.join(work, "r.md");

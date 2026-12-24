@@ -175,9 +175,19 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
     }
   }
   // Every run is checked before any sandbox is touched, so a refused call changes nothing.
+  let commit = "unknown";
+  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim(); } catch { /* not a git checkout */ }
+  const manifestFile = path.join(dayDir, "manifest.json");
+  const head = { date, commit, table_in_force: newestTable(path.join(repoRoot, "pricing")), skill_source: skillRoot === REPO ? "repository" : skillRoot, skill_sha256: sha256(fs.readFileSync(skillMd)), models_sha256: folderSha256(path.join(skillRoot, "models")), prompt_sha256: promptSha };
+  const old = fs.existsSync(manifestFile) ? readJson(manifestFile) : null;
+  if (old) {
+    // F10-4: the text under test is SKILL.md, the prompt and the model notes the sandbox ships. A manifest from before
+    // models_sha256 existed cannot vouch for the notes, so it is refused as a changed text too.
+    for (const k of ["skill_sha256", "models_sha256", "prompt_sha256", "skill_source"]) if (old[k] !== head[k]) throw new Error(`${manifestFile} records ${old[k] === undefined ? `no ${k}` : `a different ${k}`}; one manifest records one text under test, so prepare this set under another --date`);
+  }
   if (!force) {
     for (const { runDir, sandbox } of pending) {
-      if (uncollected(sandbox, runDir)) throw new Error(`${sandbox} holds a finished run's record that was not collected; run collect --date ${date} first, or pass --force to prepare it again (the record is then kept in ${runDir})`);
+      if (uncollected(sandbox, runDir)) throw new Error(`${sandbox} holds a finished run's record that was not collected; run collect --date ${date} first, or pass --force to prepare it again (a record under 1 MB is then kept in ${runDir})`);
       if (fs.existsSync(path.join(runDir, "record.txt"))) throw new Error(`${runDir} already holds a record; pass --force to prepare it again`);
     }
   }
@@ -201,17 +211,8 @@ export function prepare({ date, subjects, arms, only, skillRoot = REPO, repoRoot
       fs.writeFileSync(path.join(runDir, "prompt.txt"), `${prompt}\n`);
       runs.push({ run: id, scenario: sc.id, subject, family, harness, effort, arm, sandbox, record: recordPath, prompt: path.join(runDir, "prompt.txt") });
   }
-  let commit = "unknown";
-  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim(); } catch { /* not a git checkout */ }
-  const manifestFile = path.join(dayDir, "manifest.json");
-  fs.mkdirSync(dayDir, { recursive: true });
-  const head = { date, commit, table_in_force: newestTable(path.join(repoRoot, "pricing")), skill_source: skillRoot === REPO ? "repository" : skillRoot, skill_sha256: sha256(fs.readFileSync(skillMd)), models_sha256: folderSha256(path.join(skillRoot, "models")), prompt_sha256: promptSha };
   let all = runs;
-  if (fs.existsSync(manifestFile)) {
-    const old = readJson(manifestFile);
-    // F10-4: the text under test is SKILL.md, the prompt and the model notes the sandbox ships. A manifest from before
-    // models_sha256 existed cannot vouch for the notes, so it is refused as a changed text too.
-    for (const k of ["skill_sha256", "models_sha256", "prompt_sha256", "skill_source"]) if (old[k] !== head[k]) throw new Error(`${manifestFile} records ${old[k] === undefined ? `no ${k}` : `a different ${k}`}; one manifest records one text under test, so prepare this set under another --date`);
+  if (old) {
     const fresh = new Map(runs.map((r) => [r.run, r]));
     all = [...old.runs.map((r) => fresh.get(r.run) ?? r), ...runs.filter((r) => !old.runs.some((o) => o.run === r.run))];
   }
@@ -305,21 +306,23 @@ export const CLI_TOOLS = { hand: { tools: "Read,Write" }, calculator: { tools: "
 /**
  * The shell rules of the calculator arm: `node <script>` for the two scripts, by the paths a subject writes from the sandbox or
  * from its skill folder, and by the absolute path the prompt shows (`sandbox`, in each spelling a Bash command can give it); and
- * `cd` to the skill folder, exact, with no wildcard.
+ * `cd` to the sandbox, its skill folder and its scripts folder, exact, with no wildcard.
  */
 function shellGrant(sandbox) {
   const relative = ["", "./", "skill/", "./skill/"], quoted = (p) => [p, `"${p}"`, `'${p}'`];
-  const dirs = new Set();
-  if (sandbox) {
-    const skill = path.join(sandbox, "skill"), forward = skill.replaceAll("\\", "/");
-    for (const d of [skill, forward, forward.replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`)]) if (!d.includes(",")) dirs.add(d);
-  }
+  const spellings = (dir) => {
+    const forward = dir.replaceAll("\\", "/");
+    return new Set([dir, forward, forward.replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`)].filter((d) => !d.includes(",")));
+  };
+  const dirs = sandbox ? spellings(path.join(sandbox, "skill")) : new Set(), roots = sandbox ? spellings(path.join(sandbox)) : new Set();
   const rules = new Set();
   for (const name of SCRIPT_NAMES) {
+    rules.add(`Bash(node ${name} *)`); // after `cd` to the scripts folder; no other folder that `cd` may name can hold a script
     const paths = [...relative.map((p) => `${p}scripts/${name}`), ...[...dirs].flatMap((d) => [`${d}/scripts/${name}`, `${d}\\scripts\\${name}`])];
     for (const p of paths.flatMap(quoted)) rules.add(`Bash(node ${p} *)`);
   }
-  for (const d of ["skill", "./skill", ...dirs].flatMap(quoted)) rules.add(`Bash(cd ${d})`);
+  const folders = ["skill", "./skill", ...dirs];
+  for (const d of [...folders, ...folders.map((f) => `${f}/scripts`), "scripts", ...roots].flatMap(quoted)) rules.add(`Bash(cd ${d})`);
   return [...rules];
 }
 
@@ -625,7 +628,7 @@ function runOneCli({ plan, runDir, command, limits, pricing, attempt, passEnv, s
     child.on("error", (e) => { cancel(); resolve({ run: r.run, ok: false, error: `could not start ${command[0]}: ${e.message}`, limits: [] }); });
     child.on("close", (code) => {
       cancel();
-      fs.writeFileSync(path.join(runDir, "cli-stderr.txt"), err);
+      fs.writeFileSync(path.join(runDir, "cli-stderr.txt"), err.length > STDERR_KEPT ? `[cut: the last ${STDERR_KEPT} characters]\n${err.slice(-STDERR_KEPT)}` : err);
       const p = HARNESSES[harness].parse({ stdout: out, code, timedOut, timeoutMs, pricing, requested: model, wallMs: Date.now() - started, effort, level });
       if (p.raw) fs.writeFileSync(path.join(runDir, "cli-result.json"), `${JSON.stringify(rawResult ? p.raw : HARNESSES[harness].keep(p.raw), null, 2)}\n`);
       if (p.usage) fs.writeFileSync(path.join(runDir, "usage.json"), `${JSON.stringify(p.usage, null, 2)}\n`);
@@ -639,6 +642,8 @@ function runOneCli({ plan, runDir, command, limits, pricing, attempt, passEnv, s
     child.stdin.end(prompt);
   });
 }
+
+const STDERR_KEPT = 4000; // enough for a reason; the file goes into the repository
 
 /** What usage.attempt<n>.json says of an attempt that the time limit stopped before its harness reported any usage. */
 const unknownUsage = ({ harness, model, effort, level }, wallMs) => ({
@@ -663,15 +668,27 @@ function restoreSandbox(r, copy) {
   fs.cpSync(copy, r.sandbox, { recursive: true });
 }
 
-/** One run: the first attempt, and after a harness limit a second in a clean sandbox with the limits doubled. */
+/**
+ * One run: the first attempt, and after a harness limit a second in a clean sandbox with the limits doubled. An attempt that
+ * ends with no usage at all leaves a clean sandbox too, and its part record as `record.unfinished.txt`.
+ */
 async function runWithRetry({ plan, runDir, manifestFile, limited, ...one }) {
   const { r } = plan;
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "sd-eval-clean-"));
   try {
+    // A record from before this run is of an attempt that did not end well: it is kept apart, never collected as this run's.
+    if (uncollected(r.sandbox, runDir)) keepRecord(r.record, runDir, "unfinished");
+    fs.rmSync(r.record, { recursive: true, force: true });
     fs.cpSync(r.sandbox, copy, { recursive: true });
-    fs.rmSync(path.join(copy, path.basename(r.record)), { force: true });
     const first = await runOneCli({ plan, runDir, limits: plan.limits, attempt: 1, ...one });
-    if (!first.limits?.length) return first;
+    if (!first.limits?.length) {
+      // No usage.json: a later `run` starts this run again, so it must find the sandbox as `prepare` made it.
+      if (!first.usage) {
+        if (isNormalFile(r.record)) keepRecord(r.record, runDir, "unfinished");
+        restoreSandbox(r, copy);
+      }
+      return first;
+    }
     const retryLimits = doubled(plan.limits);
     keepFirstAttempt(runDir, r.record);
     let second;
@@ -748,13 +765,13 @@ export function collect({ date, runsRoot = path.join(REPO, "eval", "runs") }) {
 
 /**
  * Scores every run of the day, writes score.json per run and the results file. A run with no record counts as a miss (rubric
- * section 2), except a harness-limited one, which is in no rate. Returns { scored (runs with a record), skipped (without), resultsFile }.
+ * section 2), except a harness-limited one and one that was never started, which are in no rate. Returns { scored (runs with a record), skipped (without), resultsFile }.
  */
 export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRoot = REPO, resultsFile = path.join(repoRoot, "eval", `results-${date}.md`) }) {
   const m = loadManifest(runsRoot, date);
   const pricingName = newestTable(path.join(repoRoot, "pricing"));
   const pricing = readJson(path.join(repoRoot, "pricing", pricingName));
-  const scores = [], subjectModels = {}, skipped = [], unrecorded = [];
+  const scores = [], subjectModels = {}, skipped = [], unrecorded = [], notStarted = [];
   // The scorer groups by cell (class, harness, family, effort, arm), so a day may hold several cells. A run made before Stage N2b has no
   // harness, family or effort in its manifest entry and takes the scorer's defaults (claude, anthropic, no effort named).
   const cellOf = (r) => ({ harness: r.harness ?? "claude", family: r.family ?? "anthropic", effort: r.effort ?? null });
@@ -764,6 +781,8 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
     const recordFile = path.join(dir, "record.txt"), record = fs.existsSync(recordFile) ? fs.readFileSync(recordFile, "utf8") : null;
     if (record === null) {
       skipped.push(r.run);
+      // Prepared and never started: the folder holds the prompt and nothing of a run. It says nothing about the subject.
+      if (!r.harness_limited && !["usage.json", "cli-result.json", "cli-stderr.txt"].some((f) => fs.existsSync(path.join(dir, f)))) { notStarted.push(r.run); continue; }
       // A harness-limited run that left no record still counts in Runs and Limited, and is in no rate (rubric section 8).
       if (r.harness_limited) { unrecorded.push({ subject: r.subject, arm: r.arm, ...cellOf(r) }); continue; }
     }
@@ -784,7 +803,7 @@ export function score({ date, runsRoot = path.join(REPO, "eval", "runs"), repoRo
   if (!recorded) throw new Error(`no run under ${path.join(runsRoot, date)} has a record.txt; run collect first`);
   const earlier = fs.readdirSync(path.join(repoRoot, "eval")).filter((n) => /^results-\d{4}-\d{2}-\d{2}\.md$/.test(n) && n !== path.basename(resultsFile)).sort().pop();
   const earlierSha = earlier ? fs.readFileSync(path.join(repoRoot, "eval", earlier), "utf8").match(/Subject prompt SHA-256: ([0-9a-f]{64})/)?.[1] : null;
-  const promptNote = `Subject prompt SHA-256: ${m.prompt_sha256}; ${earlier ? (earlierSha === m.prompt_sha256 ? `unchanged since ${earlier}` : `changed since ${earlier}`) : "no earlier results file"}. Skill source: ${m.skill_source}, SKILL.md SHA-256 ${m.skill_sha256}`;
+  const promptNote = `Subject prompt SHA-256: ${m.prompt_sha256}; ${earlier ? (earlierSha === m.prompt_sha256 ? `unchanged since ${earlier}` : `changed since ${earlier}`) : "no earlier results file"}. Skill source: ${m.skill_source}, SKILL.md SHA-256 ${m.skill_sha256}${notStarted.length ? `. Prepared and never started, in no rate: ${notStarted.join(", ")}` : ""}`;
   const text = renderReport({ header: { date, commit: m.commit, tableName: `pricing/${pricingName}`, subjectModels, promptNote, unrecorded }, scores });
   fs.writeFileSync(resultsFile, text);
   return { scored: recorded, skipped, resultsFile };

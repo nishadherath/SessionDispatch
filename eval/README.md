@@ -426,6 +426,12 @@ split in scenario 22.
   threshold of 100,000 tokens.
 - **Codex.** The three probes before cell C1 are in the section "Running it" below.
 
+**The counts are those of the scorer of their date.** The scorer of Stage V3 gives other counts for
+three published cells, and no other final agreement: 2026-11-01, Haiku with the calculator, n is
+21 and not 20 (a run with no record is a miss); 2026-12-22, Sonnet at `medium`, arithmetic is 51 of
+51 and not 49; 2026-12-24, Sonnet at `medium`, 18 of 18 and not 17 (the split for one piece). Where
+`usd_priced` is null, a cost bar reads `usd_high`.
+
 ## Running it
 
 `eval/run.mjs` prepares one sandbox and prompt per run, runs each prompt on a
@@ -440,7 +446,7 @@ node eval/run.mjs collect --date YYYY-MM-DD
 node eval/run.mjs score   --date YYYY-MM-DD
 ```
 
-`prepare` merges into the day's manifest if one exists (a new call adds its runs, `--force` replaces a run's entry) and refuses when the skill text, the model notes in `models/` (`models_sha256`) or the prompt differs from the manifest's, or the manifest has no `models_sha256`: one manifest, one text under test. `collect` takes a `record.md` only where it is a normal file under 1 MB (a link or a junction could name any file of the operator) and names what it refused. A sandbox that holds a record `collect` has not copied is never removed: `prepare` refuses the whole call, and with `--force` it keeps that record first, as `record.uncollected.txt` in the run's folder (then `.2`, `.3`). `--skill` takes the payload from another folder, so a variant of `SKILL.md`
+`prepare` merges into the day's manifest if one exists (a new call adds its runs, `--force` replaces a run's entry) and refuses when the skill text, the model notes in `models/` (`models_sha256`) or the prompt differs from the manifest's, or the manifest has no `models_sha256`: one manifest, one text under test. `collect` takes a `record.md` only where it is a normal file under 1 MB (a link or a junction could name any file of the operator) and names what it refused. A sandbox that holds a record `collect` has not copied is never removed: `prepare` refuses the whole call, and with `--force` it keeps that record first, as `record.uncollected.txt` in the run's folder (then `.2`, `.3`). A run that ends with no `usage.json` leaves a clean sandbox for the next `run`, and its part record as `record.unfinished.txt`: it is never collected. `--skill` takes the payload from another folder, so a variant of `SKILL.md`
 can be scored on the same scenarios. `scripts/eval-score.test.mjs` is the
 scorer's oracle and `scripts/eval-run.test.mjs` the CLI runner's (against a
 stand-in for `claude`).
@@ -482,13 +488,16 @@ documentation, read 2026-12-24):
   change or add no script.
 - Shell, calculator arm: `node <script>` for `dispatch.mjs` and `plan-check.mjs`
   only, by `scripts/` or `skill/scripts/` and by the sandbox's absolute path in
-  the spellings a Bash command takes, and `cd` to the skill folder. No `*`
-  stands before a script's name.
+  the spellings a Bash command takes; the script by its bare name; and `cd` to
+  the sandbox, the skill folder and its `scripts/`. No `*` stands before a
+  script's name or after `cd`.
 
-Not checked: no run with a model has used these grants. In particular, how the
-program matches a Bash rule that holds Windows backslashes is not documented;
-the relative and forward-slash spellings do not depend on it. Read the
-`permission_denials` names of the first run. The arguments after a script's name
+The Claude cells of 2026-12-24 (35 runs, before the bare name and the last two `cd`
+forms were added) used these grants. The calculator ran, and most runs had one or
+more refused shell calls (`permission_denials` keeps the tool's name only, so the
+refused forms are not known). How the program matches a Bash rule that holds
+Windows backslashes is not documented; the relative and forward-slash spellings
+do not depend on it. The arguments after a script's name
 are free, so a subject can give the calculator a `--json` or `--table` file
 outside the sandbox.
 

@@ -73,6 +73,11 @@ origin through the REST API with the stored credential (there is no
 
 ## Schema
 
+The rules refuse a key that they do not know, at each level of a table. So a new
+key needs a release of the rules first, and each installed copy must have that
+release before a table uses the key: an older copy refuses the table (the pull
+ends with exit 5) and its own table becomes stale.
+
 | Field | Meaning |
 |---|---|
 | `table_date` | Must equal the filename's date. Not in the future. |
