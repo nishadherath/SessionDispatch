@@ -563,9 +563,11 @@ medium, high, xhigh, max). The level the model runs at is the one its
 row's `effort.map` in the price table gives for that step: write that
 level in the brief, the handoff's front matter and the plan table (the
 calculator prints it in its Step B table). Where the row's `effort` is
-null, write the step and after it "(levels unknown for <model id>)",
-as the calculator does; where the harness refuses the step, its default
-applies. When a raise gives the same level as before, the effort lever
+null, use the step itself as the level, and write "(levels unknown for
+<model id>)" after it in the plan table only. An effort field that a
+program reads (the front matter, the call that starts a session, a result
+block) holds one word, never a remark. Where the harness refuses the
+step, its default applies. When a raise gives the same level as before, the effort lever
 is used up (the calculator prints "lever used up"), and the ladder below
 gives the next lever. When the harness cannot set the level (its adapter
 says so) and its default for the model is below the step, the piece
