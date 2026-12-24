@@ -6,6 +6,10 @@ User-visible changes to SessionDispatch, newest first. One entry for each change
   `gpt-6.3-astra` (class `fable`, 8 / 40 USD) and `gemini-helium` (class `sonnet`, 1.5 / 7.5 USD).
   Each is now the model that its class selects in its family. No earlier figure changed. The notes
   of the table name the price changes that Google announces for 2027-01-01 and 2027-01-12.
+- 2026-12-24: Stage W1, model notes for `claude-opus-5-6` and `claude-sonnet-5-6` (flag 2 of the
+  prompt audit). At `high`, a build piece now uses the measured output per turn when both sides run
+  on that model (1,604 on Opus from 7 pieces, 2,093 on Sonnet from 10). Sonnet at `medium` and
+  reviews keep the default of 1,500: 2 pieces each are too few. The default in the skill does not move.
 - 2026-12-24: Decision D40. Trigger 4 of the skill covers delegated work that writes files or takes
   more than 10 turns. A short sub-agent that only reads and answers does not call the skill. The
   pointer blocks of the adapters say the same: paste the new block where you pasted the old one.

@@ -2,6 +2,14 @@
 
 Older parts of `docs/status.md`, moved on 2026-12-12 (Stage M2). The current update and the work still to do stay in `docs/status.md`. Nothing here is current.
 
+## Update 76
+
+Last updated: 2026-12-24, seventy-sixth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
+Done since the last update: Stage V3, the outstanding work (rows 3, 4, 5, 7 and 8 of "To do", and part of row 9). The operator said: "complete all outstanding work, autonomously. Once all the work is done, commit, merge to main, tag and push." A Fable session accepted the stage with 15 findings; each one is corrected or closed. The release is `v1.5.0`.
+Gate exit 0, 0 findings. Full tests: 522 of 523 tests pass, 1 is skipped (POSIX only). Cost: about 60.9 USD at list price for the session and its sub-agents, and about 39 USD for the runs of the evaluation and of the trigger measurement.
+`v1.5.0` and `main` were pushed on 2026-12-24, and the four installed copies are current.
+The CI run of the tag is red on Ubuntu and macOS: two tests used the old name of the state folder of the dispatch hook, which has the user id in it on POSIX since this stage. The fault is in the tests only. It is corrected on `main` after the tag; the tag was not moved.
+
 ## Updates 55 down to 40
 
 The fifty-fifth update, of 2026-12-06, by the Stage M1 session (claude-sonnet-5-5, medium), follows.

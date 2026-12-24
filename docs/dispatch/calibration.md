@@ -80,6 +80,7 @@ with: a session on a model the newest table no longer lists needs the older one.
 | SessionDispatch V3 2026-12-24 | G trigger measurement, without its runs (sub-agent) | sonnet | high | 35 | 34 | 3,812 (3,273 after the first call) | 1,312 | not projected for each piece | 1.172 | sub-agent agent-afc21631726656bd6 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
 | SessionDispatch V3 2026-12-24 | K security corrections (sub-agent) | sonnet | high | 60 | 46 | 7,126 (6,805 after the first call) | 2,413 | not projected for each piece | 3.164 | sub-agent agent-a5a387f2afc6e53db under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
 | SessionDispatch V3 2026-12-24 | J acceptance (sub-agent) | fable | high | 35 | 115 | 9,310 (8,921 after the first call) | 1,253 | not projected for each piece | 21.047, and 3.087 for its Opus sub-agent | sub-agent agent-afdf1747d72933771 under transcript 781fa14f-fd5a-4b22-ae5a-c1a479c379c5, table 2026-12-22 |
+| SessionDispatch W1 2026-12-24 | the model notes for the two 5.6 models, and the pinned day of two test files | sonnet | high | 40 | 44 | 4,417 (3,565 after the first call) | 1,145 | 2 to 4 (estimate) | 2.105 | transcript f8f3c9cc-cfc5-4f91-9888-bd2498a71e67, table 2026-12-22, priced before the last commit |
 
 ## Notes on the rows
 
