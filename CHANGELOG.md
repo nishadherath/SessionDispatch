@@ -2,6 +2,10 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Price table of 2026-12-24. OpenAI and Google read live. Two models are new:
+  `gpt-6.3-astra` (class `fable`, 8 / 40 USD) and `gemini-helium` (class `sonnet`, 1.5 / 7.5 USD).
+  Each is now the model that its class selects in its family. No earlier figure changed. The notes
+  of the table name the price changes that Google announces for 2027-01-01 and 2027-01-12.
 - 2026-12-24: Decision D40. Trigger 4 of the skill covers delegated work that writes files or takes
   more than 10 turns. A short sub-agent that only reads and answers does not call the skill. The
   pointer blocks of the adapters say the same: paste the new block where you pasted the old one.
