@@ -136,7 +136,17 @@ Use an existing, empty folder. Read the preview. Then run the command
 again without `--dry-run`. The installer refuses to overwrite a file
 that differs. Add `--force` to replace such a file. With `--force`, an
 existing `AGENTS.md` and an existing `.claude/settings.json` are merged
-and never replaced.
+and never replaced. Each file that `--force` changes is first copied to
+`<name>.bak-<date>` beside it. A copy of `.claude/settings.json` can hold
+values of `env`: look at it before you commit, then delete it.
+
+The new project gets no standing approval: the approvals of this
+repository are not copied. Before 2026-12-24 they were. So in a project
+that was seeded earlier, look at `approvals` in
+`docs/operator-preferences.json`, and remove `push_origin` if you did not
+give that approval there.
+
+`--seed` and `--project` stop when a link in the project leads out of it.
 
 ## Test that the skill loads
 
@@ -174,7 +184,10 @@ node scripts/pricing-pull.mjs
 
 Exit 0 means it wrote a table. Exit 3 means nothing newer exists, so the
 table is refreshed in this repository as above, or that the newer table is
-dated after your local day; run the command again tomorrow.
+dated after your local day; run the command again tomorrow. The command
+prints each figure that changes. Exit 7 means that the table names a source
+host that is new to this copy: look at the host, then run the command again
+with `--accept-host <host>`.
 
 ## Troubleshooting
 

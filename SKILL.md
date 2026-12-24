@@ -251,8 +251,8 @@ unmeasured, use 25,000 and say so.
    continue, not a stop. Tell the operator the figures are stale and
    name the refresh steps (first `node scripts/pricing-pull.mjs`, which
    copies the newest table from the public repository, where exit 3
-   means that no newer table exists; then `node
-   scripts/pricing-new.mjs`). The reason: a verdict from a stale price
+   means that no newer table exists and exit 7 that the operator must
+   look at a new source host; then `node scripts/pricing-new.mjs`). The reason: a verdict from a stale price
    is a guess dressed as arithmetic. The calculator also refuses a table
    that breaks a rule of the table (exit 1, each fault named), such as a
    `max_age_days` above 14: correct the field, never the rule.
