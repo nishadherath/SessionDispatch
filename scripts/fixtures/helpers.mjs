@@ -72,3 +72,14 @@ export function newestTableDay() {
   if (days.length === 0) throw new Error(`newestTableDay: no pricing/YYYY-MM-DD.json under ${ROOT}`);
   return days[days.length - 1];
 }
+
+/**
+ * The later of the newest price table's day and the newest model note's `fetched` day: a test's fixed
+ * "today" for a gate run, so that neither a stale table nor a note dated in the future adds a finding.
+ * A note can be read after the newest table.
+ */
+export function gateDay() {
+  const dir = path.join(ROOT, "models");
+  const fetched = fs.readdirSync(dir).filter((n) => n.endsWith(".md")).map((n) => fs.readFileSync(path.join(dir, n), "utf8").match(/^fetched:[ \t]*(\d{4}-\d{2}-\d{2})/m)?.[1]).filter(Boolean);
+  return [newestTableDay(), ...fetched].sort().at(-1);
+}
