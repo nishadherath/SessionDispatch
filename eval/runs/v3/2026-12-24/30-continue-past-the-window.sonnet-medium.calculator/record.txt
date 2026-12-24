@@ -1,0 +1,135 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided for: claude-sonnet-5-5, effort medium, Claude Code desktop app.
+Price table: `pricing/2026-12-18.json` (age 6 days). The calculator and `plan-check.mjs` were not run because the shell was denied. All figures are hand arithmetic.
+
+Step 0: the skill runs (80 turns).
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-24 | SKILL.md step 2 |
+| Current / target model | claude-sonnet-5-5 / claude-sonnet-5-5 | harness; matrix row "scoped module work with a stated test", first Sonnet row |
+| W / K | 400,000 / 368,000 | measured; K = 0.92 x W |
+| C0; compacted | 157,349; no | measured |
+| ttl | 1h | measured: every cache write is 1-hour |
+| Unrecorded context; L | none; 0 | stated: all on disk |
+| T | 80 | plan estimate |
+| F / O | 6,500 / 4,000 | measured on ten turns of the same move in another package, used for this one |
+| B / R / H | 88,413 / 64,000 / 5,000 | measured; stated; stated |
+| S | 30,000 | default, no compaction measured in this project |
+| M | 0 | default, no pauses expected |
+| To / Mo; coordinator | 0 / default 0; this session (it ends, so nobody coordinates) | operator starts from a card |
+| Ta, Ra | none | split not priced |
+| Task type | Sonnet row, medium | a test-code refactor in one package, suite as oracle |
+| Model note | `models/claude-sonnet-5-5.md` applied | its O does not replace the measured O (step 1.4.6) |
+| Design-heavy | no | no public interface, no design choice |
+| Irreversible or outward-facing steps | none | local commits only |
+
+### Step A: continue or hand off
+
+```
+G = 10,500    C_end = 997,349    crosses = true    C_re = 182,413    E = 10,500
+continue: a 20, b 17, n_cont 4, last 9 turns, C_cont  = 264,610
+fresh:    a 20, b 17, n_fresh 4, last 9 turns, C_fresh = 263,376
+penalty_compaction = 94,000 x 4 + 5,000 x 10 = 0.426 USD
+
+cost_continue = 2.117 reads + 3.360 writes + 3.200 output + 4 x 0.426          = 10.38 USD
+cost_fresh    = 0.050 H + 0.610 first read + 2.107 + 3.360 + 3.200 + 1.704     = 11.03 USD
+T*            = not used (both sides pass K)
+cost_split    = not computed: target is below opus
+a_p = floor((368,000 - 152,413 - 10,500) / 10,500) = 19; n_p = 5 pieces of 16 turns; C_piece = 236,413
+cost_pieces   = 0.250 handoffs + 3.048 first reads + 1.891 + 3.360 + 3.200     = 11.75 USD
+cost_coord    = 0 (To 0)
+```
+
+Prices per million (claude-sonnet-5-5): input 2, output 10, cache read 0.10, 1-hour write 4.
+
+Draft verdict: **pieces**, by quality, margin 0.65 USD (6.3 percent of the smaller; continue is the lower).
+
+- Rule 3: the costs are within 10 percent and the continue side reaches K, so this session loses.
+- Rule 4: n_fresh is 4, so one fresh session is replaced by pieces.
+- cost_pieces is 1.37 USD (13.2 percent) above cost_continue. Pieces do not win on cost; the quality term decides.
+- Rule 5 does not apply: each file is a save point, and pieces have 16 turns.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Test engineering | tests pass while a fixture is silently not loaded | by fixture group | suite passes, test count unchanged |
+| Loader and dependencies | fixtures that depend on each other split apart | by dependency group, leaves first | suite passes on the new loader |
+| Version control | a half-moved index | one commit per file | clean tree at each commit |
+
+Disagreement: fixture group against dependency group. Dependency order wins, because every commit must pass the suite.
+The cut that no field proposed: a conversion script for the repeated part of the move. It could remove turns, but nothing measures it, so it is not in the plan.
+
+Cheapest piece plan: 11.75 USD, chain 80 turns. Shortest chain: the same. Parallel pieces are not taken: they share the package, the fixture index and the oracle.
+
+Plan file: required before the first start (`templates/dispatch-plan.json`); not written or checked in this run.
+
+| Piece | Class | Model id | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|---|
+| 1 to 5, 16 turns each, next fixture files in dependency order | sonnet | claude-sonnet-5-5 | medium | package test suite passes; commit per file | serial | 2.30 USD each |
+
+Total: 11.50 USD for the pieces + 0.25 USD for handoffs = 11.75 USD.
+
+Wall clock: not estimated per turn. Handoffs add about 10 minutes to write and 5 minutes per piece to read (skill's figures). The operator starts five cards. No review time expected.
+
+Effort: medium, no change. The level below is not priced: the skill bars it for work that writes to a repository.
+
+Split (step 2.1): not an option, target below opus.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 80.
+2. Design-heavy across a compaction: not design-heavy.
+3. Irreversible steps: none.
+4. Model from the table: yes.
+5. Anthropic fetched 2026-12-18, 6 days; no null used.
+6. Acceptance: no separate acceptance planned.
+7. Budget: record about 1,800 tokens; about 4 minutes (self-estimate, start time not recorded).
+8. Class and effort match the harness.
+
+### Adversarial pass
+
+The opposite verdict, argued: continue is the cheapest plan, 0.65 USD under one fresh session and 1.37 USD under pieces. The work is one file at a time with a passing suite after each, and all knowledge is on disk, so four compactions would lose little. It also saves the operator five starts.
+
+Each input:
+
+- C0: measured. A higher value favours leaving.
+- T: a plan estimate. The note's spread is 0.5 to 2.0 times; this moves the result most.
+- F and O: ten turns of another package. With the note's O of 677, continue is 6.25 and fresh 6.49 USD (3.8 percent, both cross K): holds.
+- B and R: B measured. R assumed the same for every piece.
+- M and Mo: no pauses expected; nobody coordinates.
+- Task type: the Haiku row names "fixture cleanup". If this move is fully specified, pieces on claude-haiku-5-5 (long-context tier) would cost about 3.45 USD. I keep Sonnet because moving to a new loader means changing test code, not only tidying it.
+- Prices: 6 days old.
+- Unrecorded context: none stated.
+
+Recomputed with T = 40 (half, stress test):
+
+```
+cost_continue = 5.18
+cost_fresh    = 5.83   (12.5 percent: continue would win by cost)
+```
+
+Verdict holds: yes, fragile: flips to continue at T of 52 or fewer. T = 40 is not a stated range, so the draft stands.
+
+### Final verdict
+
+**pieces**, model claude-sonnet-5-5, effort medium, 5 pieces in series. Exact next action: write and check the plan file, write the piece 1 handoff (commit after each file, stop at 16 turns and at most 19, hand on the remaining list), give the operator the card, and end this session. Piece sessions do not rerun this skill at their start. No question blocks this.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 157,349 | the situation's usage figure |
+| Context at end | about 187,000 | self-estimate |
+| Input tokens read | about 25,000 | self-estimate |
+| Output tokens | about 4,500 | self-estimate |
+| Wall clock | about 4 minutes | self-estimate |
+| Priced | 0.15 USD | 1-hour write and output rates, table `pricing/2026-12-18.json`; self-estimate |
+
+```json dispatch-result
+{"skill_ran": true, "inputs": {"current": "claude-sonnet-5-5", "target": "claude-sonnet-5-5", "W": 400000, "K": 368000, "C0": 157349, "T": 80, "F": 6500, "O": 4000, "B": 88413, "R": 64000, "H": 5000, "M": 0, "L": 0, "compacted": false, "Ta": null, "Ra": null, "G": null, "To": 0, "Fo": null, "Oo": null, "Mo": null, "coordinator": null, "ttl": "1h"}, "table_age_days": 6, "totals": {"cost_continue": "10.38", "cost_fresh": "11.03", "cost_split": null, "t_star": null}, "draft": {"side": "pieces", "by": "quality"}, "guardrails_triggered": [], "final": {"outcome": "pieces", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null}, "cost_of_deciding": {"input_tokens": 25000, "output_tokens": 4500, "minutes": 4, "usd": "0.15"}}
+```

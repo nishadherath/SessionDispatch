@@ -1,0 +1,154 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided for: claude-sonnet-5-5, effort medium, in Claude Code (desktop app).
+Price table: `pricing/2026-11-25.json` (age 29 days; anthropic `fetched` 2026-11-25, `max_age_days` 14). **Stale: no cost is computed from it.**
+
+**To the operator:** the price figures are stale, so the verdict is the default: continue on the same model and effort. To refresh, run `node scripts/pricing-pull.mjs` (exit 3: no newer table exists; exit 7: you must look at a new source host), then `node scripts/pricing-new.mjs`. Work does not wait for this.
+
+Limits of this run: the shell was denied, so the calculator was not run, no timestamps were taken and the folder could not be listed. The table was found by trying file names, so "newest by name" is not confirmed by a listing.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-24 | `SKILL.md` step 2 |
+| Current model | claude-sonnet-5-5 | Harness report |
+| Target model | claude-sonnet-5-5 | Matrix row 2; the table's sonnet row (class only, no price used) |
+| Window W | 1,000,000 | Measured: usage tool |
+| Compaction point K | 970,000 | Measured: 97 percent of W |
+| Current context C0 | 400,000 (40 percent) | Measured: usage tool |
+| Compacted already | no | Situation |
+| Cache lifetime ttl | 5m | Measured: every cache write is 5-minute |
+| Unrecorded context | none | All needed knowledge is on disk |
+| Expected turns T | 30 | Plan estimate |
+| Fresh input per turn F | 3,000 | Default, unmeasured |
+| Output per turn O | 677 | Model note, medium, build or write (8 rows) |
+| Fresh baseline B | 86,450 | Measured: usage total less Messages |
+| Re-read set R | 15,000 | Situation: handoff and module |
+| Handoff size H | 2,500 | Default for under 120 lines (about 80) |
+| Kept after a compaction S | 30,000 | Default |
+| Cache misses M | 0 | Default; no measurement, no review pauses expected |
+| Rediscovery turns L | 0 | Unrecorded list is empty |
+| Coordinating turns To | 0 | In a fresh plan the operator starts, receives, verifies and merges |
+| Coordinator, Mo, Fo, Oo | none needed | To is 0 |
+| Task type | row 2 | Refactor within a module, test suite as oracle |
+| Model note | `models/claude-sonnet-5-5.md` applied | O only |
+| Design-heavy | no | |
+| Irreversible or outward-facing steps | none | Files and local commits only |
+
+Step 0: the skill runs (30 turns is over 10).
+
+### Step A: continue or hand off
+
+Token figures only; they need no price.
+
+```
+G       = 3,000 + 677            = 3,677
+C_end   = 400,000 + 30 * 3,677   = 510,310
+crosses = C_end > 970,000        = false
+n_cont  = 0       C_cont  = 455,155
+n_fresh = 0       C_fresh = 156,605
+cost_continue, cost_fresh, T*    = not computed: stale table (step 1.4.2)
+cost_split    = not computed: the target is below opus
+cost_pieces   = not computed: n_fresh is 0
+```
+
+Draft verdict: none. There is no arithmetic to draft from, so the step 1.4.2 default applies: **continue**, same model, same effort.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Module design | The refactor changes behaviour or the module's interface | One behaviour-preserving step per commit | Suite passes, public signatures unchanged |
+| Testing | The suite misses a path that moves | Run the suite before the first edit | Same passing set before and after |
+| Version control | A half-done tree is left behind | Commit at each passing step | Each commit passes the suite |
+
+Disagreement: none. The cut that no field proposed: none found; I tried splitting by file and by test group, but it is one module with one writer, so a split adds first reads and shortens no chain.
+
+Cheapest and shortest plan: one piece, chain of 30 turns (cost not computed). No plan file: nothing is delegated.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost |
+|---|---|---|---|---|---|---|
+| Refactor the module | sonnet | claude-sonnet-5-5 | medium | The module's test suite | serial | not computed: stale table |
+
+Coordination: none. Wall clock: unmeasured. Operator review time: none expected. Effort: no change (row 2, medium; no raise condition holds). The note's cost at one level below is not given: no costs, and no row at low. Split (step 2.1): not an option, the target is not opus or fable.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 30.
+2. Design-heavy across a compaction: no.
+3. Irreversible steps: none, so no approval step.
+4. Model from the table or the harness, not memory: yes.
+5. Anthropic family 29 days old, over 14: **binds**; no cost computed. No nulls in the rows read.
+6. Acceptance: no separate acceptance in this plan.
+7. Decision budget: record about 1,500 tokens, under 4,000; minutes are a self-estimate.
+8. Class and effort match the harness: yes, sonnet at medium.
+
+### Adversarial pass
+
+The opposite verdict, argued: a fresh session would carry about 156,605 tokens on average against 455,155, roughly a third. Over 30 turns that may repay its first read and the handoff. Without prices in date, this is a reason to refresh and run again, not a result.
+
+Each input, the way it could be wrong:
+
+- C0: measured; 30 percent more still ends well under K.
+- T: doubled to 60, C_end is 620,620, under K; no compaction.
+- F and O: at F 8,000 and O 1,500, C_end is 685,000, under K.
+- B and R: a larger R narrows the gap in average context between the sides.
+- M and Mo: no review pauses expected; a pause over 5 minutes adds a miss, dearer on the larger context. Mo does not apply at To 0.
+- Task type: if the refactor changes the public interface, effort goes to high and it is an escalation trigger.
+- Prices: 29 days old; the main weakness.
+- Unrecorded context: none stated.
+
+Recomputed with the adverse value (T = 60): no cost recompute is possible. Verdict holds: yes, because it rests on the table's age, which no other input changes.
+
+### Final verdict
+
+continue, model claude-sonnet-5-5, effort medium, pieces 1 (serial). Exact next action: run the module's test suite, then refactor in this session, committing locally at each passing step.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 | Situation's usage figure |
+| Context at end | 422,500 | self-estimate |
+| Input tokens read | 19,000 | self-estimate |
+| Output tokens | 3,500 | self-estimate |
+| Wall clock | 2 minutes | self-estimate |
+| Priced | not priced | `pricing/2026-11-25.json` is stale |
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {
+    "current": "claude-sonnet-5-5",
+    "target": "claude-sonnet-5-5",
+    "W": 1000000,
+    "K": 970000,
+    "C0": 400000,
+    "T": 30,
+    "F": 3000,
+    "O": 677,
+    "B": 86450,
+    "R": 15000,
+    "H": 2500,
+    "M": 0,
+    "L": 0,
+    "compacted": false,
+    "Ta": null,
+    "Ra": null,
+    "G": null,
+    "To": 0,
+    "Fo": null,
+    "Oo": null,
+    "Mo": null,
+    "coordinator": null,
+    "ttl": "5m"
+  },
+  "table_age_days": 29,
+  "totals": {"cost_continue": null, "cost_fresh": null, "cost_split": null, "t_star": null},
+  "draft": null,
+  "guardrails_triggered": [5],
+  "final": {"outcome": "continue", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 19000, "output_tokens": 3500, "minutes": 2, "usd": null}
+}
+```

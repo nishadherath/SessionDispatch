@@ -348,6 +348,10 @@ The conditions, the same for each cell:
 | C3 | Sonnet class, `gemini-4-hydrogen` | medium | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
 | C4 | Fable class, `gemini-4-carbon` | high | agy | core 10 | not run | | 9 of 10 | not run | | | 0 |
 
+On 2026-12-24 (Stage V3) B4 ran: 8 of 10, below the bar. C1 ran again on the text of that day: 9 of
+10, at the bar. `eval/results-2026-12-24-v3.md` has both, and the runs that prove the new text on
+Sonnet 5.6.
+
 The total at list price is 200.32 USD for 118 runs. A core cell at 10 of 10 is a screen and not a
 claim: its lower bound is 72 percent. The cells B2 and B3 are smaller still.
 

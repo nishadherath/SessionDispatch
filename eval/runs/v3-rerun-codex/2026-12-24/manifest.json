@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-24",
+  "commit": "8af0803",
+  "table_in_force": "2026-12-22.json",
+  "skill_source": "repository",
+  "skill_sha256": "2bc56662644ab20f19ac81713d15e3abddf37f9cfa31b3041bcab2bc932139cc",
+  "models_sha256": "68d9f5a2c94a07310ee243836edb59bfaa66617fb857e0b5a85ba745a816c73f",
+  "prompt_sha256": "0b35c87053c5afd1972fcd9c08facafd4edd2e1b9ede17fa3e7051ab799d762a",
+  "runs": [
+    {"run":"07-split-plan.sonnet-openai-medium.calculator","scenario":"07-split-plan","subject":"sonnet","family":"openai","harness":"codex","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\07-split-plan.sonnet-openai-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\07-split-plan.sonnet-openai-medium.calculator\\record.md","prompt":"C:\\Users\\Bob\\AppData\\Local\\Temp\\claude\\s\\544454556879\\scratchpad\\rr-codex\\eval\\runs\\2026-12-24\\07-split-plan.sonnet-openai-medium.calculator\\prompt.txt"},
+    {"run":"22-split-coordinator-class.sonnet-openai-medium.calculator","scenario":"22-split-coordinator-class","subject":"sonnet","family":"openai","harness":"codex","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\22-split-coordinator-class.sonnet-openai-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\22-split-coordinator-class.sonnet-openai-medium.calculator\\record.md","prompt":"C:\\Users\\Bob\\AppData\\Local\\Temp\\claude\\s\\544454556879\\scratchpad\\rr-codex\\eval\\runs\\2026-12-24\\22-split-coordinator-class.sonnet-openai-medium.calculator\\prompt.txt"},
+    {"run":"23-band-coordinated-fresh.sonnet-openai-medium.calculator","scenario":"23-band-coordinated-fresh","subject":"sonnet","family":"openai","harness":"codex","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\23-band-coordinated-fresh.sonnet-openai-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\23-band-coordinated-fresh.sonnet-openai-medium.calculator\\record.md","prompt":"C:\\Users\\Bob\\AppData\\Local\\Temp\\claude\\s\\544454556879\\scratchpad\\rr-codex\\eval\\runs\\2026-12-24\\23-band-coordinated-fresh.sonnet-openai-medium.calculator\\prompt.txt"},
+    {"run":"24-cache-lifetime-break-even.sonnet-openai-medium.calculator","scenario":"24-cache-lifetime-break-even","subject":"sonnet","family":"openai","harness":"codex","effort":"medium","arm":"calculator","sandbox":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\24-cache-lifetime-break-even.sonnet-openai-medium.calculator","record":"C:\\Users\\Bob\\AppData\\Local\\Temp\\sd-eval\\2026-12-24\\24-cache-lifetime-break-even.sonnet-openai-medium.calculator\\record.md","prompt":"C:\\Users\\Bob\\AppData\\Local\\Temp\\claude\\s\\544454556879\\scratchpad\\rr-codex\\eval\\runs\\2026-12-24\\24-cache-lifetime-break-even.sonnet-openai-medium.calculator\\prompt.txt"}
+  ]
+}

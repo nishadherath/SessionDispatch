@@ -7,6 +7,8 @@ The name starts with `audit-`, because the newest `docs/assessment-*.md` is the 
 
 Decision of the coordinating session, 2026-12-24: 15 findings accepted. V3D-11 waits for the operator, because it
 makes the scope of the standing orders smaller. Flag 1 of section 4 is accepted too.
+The runs found a fault in the diff of V3D-3: subjects put the remark in the `effort` field. The text in
+force says that such a field holds one word (`eval/results-2026-12-24-v3.md`).
 
 ## 0. Answer first
 

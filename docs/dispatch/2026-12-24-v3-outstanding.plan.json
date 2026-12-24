@@ -355,7 +355,7 @@
       "outward": [],
       "approval": null,
       "reason": "the runner does the work",
-      "state": "running",
+      "state": "done",
       "restarts": 0
     },
     {

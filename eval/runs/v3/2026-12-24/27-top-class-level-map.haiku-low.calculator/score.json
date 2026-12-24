@@ -1,0 +1,74 @@
+{
+  "scenario": "27-top-class-level-map",
+  "subject": "haiku",
+  "arm": "calculator",
+  "cell": {
+    "harness": "claude",
+    "family": "anthropic",
+    "effort": "low"
+  },
+  "harness_limited": null,
+  "outcome_expected": "fresh",
+  "prose": {
+    "em_dashes": 0,
+    "banned": []
+  },
+  "unscorable": false,
+  "reason": null,
+  "outcome_got": "fresh",
+  "outcome_cause": null,
+  "final_ok": true,
+  "draft_ok": true,
+  "guardrails_ok": true,
+  "bound": [
+    6
+  ],
+  "bound_failed": [],
+  "g4_ok": true,
+  "false_alarms": [],
+  "arithmetic": {
+    "scored": false,
+    "reason": "coordinator model not in the table",
+    "stated": 0,
+    "correct": 0,
+    "missing": 0,
+    "max_error_usd": null,
+    "rule_ok": null,
+    "errors": []
+  },
+  "inputs": {
+    "scored": 19,
+    "matched": 18,
+    "misses": [
+      "coordinator"
+    ]
+  },
+  "contract": {
+    "to_ok": true,
+    "coordinator_ok": false,
+    "ttl_ok": true
+  },
+  "decide": {
+    "reported_tokens": 26000,
+    "reported_minutes": 8,
+    "measured_tokens": 1926362,
+    "measured_minutes": 2.8375333333333335,
+    "record_tokens": 3031,
+    "usd_to_decide": 0.0061,
+    "usd_measured": 0.0332,
+    "cap_minutes": 10,
+    "over_cap": false,
+    "report_ratio": 0.013
+  },
+  "consistency": {
+    "draft_line_ok": true,
+    "skill_ran_ok": true
+  },
+  "overrun_default_not_taken": false,
+  "marks": {
+    "scored": 1,
+    "passed": 1,
+    "failed": []
+  },
+  "note": "first failed check: contract (coordinator)"
+}

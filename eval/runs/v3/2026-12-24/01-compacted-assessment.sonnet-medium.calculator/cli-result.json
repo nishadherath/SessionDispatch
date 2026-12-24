@@ -1,0 +1,52 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "num_turns": 15,
+  "duration_ms": 101403,
+  "stop_reason": "end_turn",
+  "terminal_reason": "completed",
+  "total_cost_usd": 1.6148579000000003,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 13124,
+    "cache_read_input_tokens": 2989339,
+    "cache_creation_input_tokens": 296159,
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 296159,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "iterations": [
+      {
+        "type": "message",
+        "input_tokens": 2,
+        "output_tokens": 41,
+        "cache_read_input_tokens": 291927,
+        "cache_creation_input_tokens": 4232,
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 4232,
+          "ephemeral_5m_input_tokens": 0
+        }
+      }
+    ]
+  },
+  "modelUsage": {
+    "claude-sonnet-5-6": {
+      "inputTokens": 24,
+      "outputTokens": 13124,
+      "cacheReadInputTokens": 2989339,
+      "cacheCreationInputTokens": 296159,
+      "costUSD": 1.6148579000000003,
+      "costBasis": "list",
+      "contextWindow": 1000000
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash"
+    },
+    {
+      "tool_name": "Bash"
+    }
+  ]
+}

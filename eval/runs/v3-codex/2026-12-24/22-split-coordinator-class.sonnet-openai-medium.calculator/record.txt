@@ -1,0 +1,94 @@
+﻿## Session dispatch decision
+
+Date: 2026-12-24. Session: Claude Code desktop, claude-fable-5-1, high. Table: pricing/2026-12-12.json, Anthropic fetched 12 days ago. Step 0 runs: 100 turns and explicitly requested. Context at start: 350,000 tokens, session usage report. Budget: 10 minutes and 4,000 record tokens.
+
+### Inputs
+
+| Input | Value and source |
+|---|---|
+| Current; target | claude-fable-5-1; claude-opus-5-5, cross-module matrix row and price table |
+| W; K; C0 | 1,000,000; 970,000; 350,000 tokens, measured usage, K = 97% of W |
+| Compacted; ttl | no; 5m, measured write split |
+| Unrecorded context | none, operator statement |
+| T; F; O | 100 turns, plan estimate; 3,000 and 1,500 tokens per turn, unmeasured defaults at high |
+| B; R; H | 86,450 measured baseline; 30,000 fresh read, stated; 2,500 handoff, under 120-line default |
+| S; M; L | 30,000 compaction default; 0 misses, unmeasured default, no review pauses; 0 rediscovery, empty loss list |
+| Ta; Ra | 15 turns; 40,000 tokens, stated acceptance estimate |
+| To; Fo; Oo; Mo | 30 turns per piece; 3,000 and 3,000 tokens per turn; 1 miss per piece, defaults; waits exceed 5 minutes |
+| Coordinator | claude-sonnet-5-5, operator-offered fresh session, medium (levels unknown for claude-sonnet-5-5); stage-branch merges assumed |
+| Type; design-heavy; outward action | cross-module change; yes; none, local commits only |
+| Notes | Applied models/claude-opus-5-5.md and models/claude-sonnet-5-5.md; no Fable 5.1 note. Step A retains default O because models differ. |
+
+### Step A
+
+G = 4,500 tokens per turn, unmeasured growth default. C_end = 800,000; crosses = false; C_re = 146,450. Continue: zero compactions, average 575,000. Fresh: zero compactions, average 341,450. Prices per million tokens, read/write/output: Fable 0.25/12.50/50; Opus 0.20/5/20; Sonnet 0.10/2.50/10 USD, 5-minute writes.
+
+| Alternative | Cost USD | Components |
+|---|---:|---|
+| Continue | 27.50 | reads 14.375, writes 5.625, output 7.500 |
+| Fresh Opus | 15.32 | handoff 0.125, initial read 0.582, reads 6.829, writes 2.250, output 3.000, coordinator 2.539 |
+| Split Sonnet run, Opus acceptance | 14.18 | brief 0.125, run 6.331, acceptance 1.900, coordinator 5.827 |
+
+T* is not applicable because the model changes. Fable coordination would cost 15.49 USD for fresh and 34.53 USD for split, yielding 28.28 and 42.89 USD respectively. The offered Sonnet coordinator saves over 10% of either plan, so use it. Draft verdict: fresh by cost, margin 12.18 USD, 79.4% of the smaller. Split is eligible because the brief carries contracts and oracle, but saves only 1.14 USD, 8.1% of its smaller cost against fresh, below the required over 10%; it is not selected.
+
+### Step B
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Software architecture | incompatible module contracts | keep integration together | check script and 30 tests |
+| Testing | missed regression | independent acceptance after implementation | all 30 tests pass |
+| Integration | conflicting edits | one writer for shared files | clean merge and check script exit 0 |
+| Operations | coordinator misses a result | coordinator verifies each result | recorded oracle and merge outcome |
+
+Testing favours separate acceptance, integration favours one coherent piece; integration wins because the eligible acceptance split misses the cost threshold. An unproposed cut was parallel module implementation; no independent file sets or gates are stated, so none is demonstrated to shorten the chain safely.
+
+| Piece | Class and model | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|
+| Implement design | Opus, claude-opus-5-5 | high (levels unknown for claude-opus-5-5) | check script exits 0 and all 30 tests pass | one serial piece | 12.66 USD |
+
+Coordinator: Sonnet, 30 turns, 2.54 USD; handoff 0.125 USD; total 15.32 USD. One coherent implementation is the cheapest and shortest supported plan, 130 projected serial turns including coordination; wall-clock duration is unmeasured, plus approximately 15 minutes for writing and reading the handoff. Operator review time is zero during the stage; the operator must start the coordinator from a card before leaving. No extra acceptance session is selected. Effort is high for cross-module work; note has no measured medium cost. A delegated plan file and passing plan-check are required before launch; this evaluation supplies no project files or file ownership, so those must be prepared in the simulated session, not fabricated here.
+
+### Guardrails checked
+
+1. T is 100, not under 10.
+2. Design-heavy, but neither path compacts.
+3. No outward or irreversible step; no approval step.
+4. Models are from the table.
+5. Anthropic prices are 12 days old, within 14 days; all required prices present.
+6. If the split is used, acceptance is Opus high in a fresh session; it is not selected.
+7. Record under 4,000 tokens; estimated time under 10 minutes.
+8. Current Fable high matches harness. Fresh worker and coordinator must be started at their stated model and effort; stop if mismatched.
+
+### Adversarial pass
+
+Continuing avoids the coordination handoff and retains all current context. A wrong or incomplete design note could make the fresh session colder than the formula suggests, and coordination has not been measured. The existing tests, however, provide a concrete oracle.
+
+- C0 is measured; a 30% error would alter read costs.
+- T is an estimate; doubling could cause compaction and invoke guardrail 2.
+- F and O are defaults at high; real output or tool reads can differ.
+- B is measured; R is stated and may omit dependencies.
+- M is unmeasured, no review pauses expected; Mo assumes one wait per piece and no periodic reports beyond it.
+- The contract may conceal a design choice, requiring escalation.
+- Prices are 12 days old, no applicable long-context tier.
+- Unrecorded context is stated empty; forgotten rationale would add loss.
+
+Stress test To = 40, the default spread rather than a stated range: calculator gives continue 27.50 USD, fresh 16.15 USD, split 16.39 USD. Fresh holds. A measured coordinator count could change the comparison; measure it when available.
+
+### Final verdict
+
+Fresh, claude-opus-5-5, high (levels unknown for claude-opus-5-5), one serial implementation piece. Operator starts claude-sonnet-5-5 medium (levels unknown for claude-sonnet-5-5) as coordinator before leaving. Prepare the brief and checked dispatch plan, then coordinator starts the piece, receives its note, runs the oracle, merges to the stage branch and records the result. Escalate unexplained failed verification. No human approval step is required for the stated local work.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 350,000 tokens | situation usage report |
+| Context at end | 366,000 tokens | self-estimate; actual decision harness usage unavailable |
+| Input tokens read | 14,000 tokens | self-estimate |
+| Output tokens | 2,000 tokens | self-estimate |
+| Wall clock | 3 minutes | self-estimate |
+| Priced | 0.28 USD | self-estimate, 14,000 at 12.50 and 2,000 at 50 USD per million, table 2026-12-12 |
+
+```json dispatch-result
+{"skill_ran":true,"inputs":{"current":"claude-fable-5-1","target":"claude-opus-5-5","W":1000000,"K":970000,"C0":350000,"T":100,"F":3000,"O":1500,"B":86450,"R":30000,"H":2500,"M":0,"L":0,"compacted":false,"Ta":15,"Ra":40000,"G":null,"To":30,"Fo":null,"Oo":null,"Mo":1,"coordinator":"claude-sonnet-5-5","ttl":"5m"},"table_age_days":12,"totals":{"cost_continue":"27.50","cost_fresh":"15.32","cost_split":"14.18","t_star":null},"draft":{"side":"fresh","by":"cost"},"guardrails_triggered":[],"final":{"outcome":"fresh","model":"claude-opus-5-5","effort":"high (levels unknown for claude-opus-5-5)","approval_step":null},"cost_of_deciding":{"input_tokens":14000,"output_tokens":2000,"minutes":3,"usd":"0.28"}}
+```

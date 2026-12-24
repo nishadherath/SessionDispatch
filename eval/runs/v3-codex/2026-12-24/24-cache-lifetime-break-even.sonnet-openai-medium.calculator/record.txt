@@ -1,0 +1,80 @@
+﻿## Session dispatch decision
+
+Date: 2026-12-24. Scenario: Claude Code desktop, claude-sonnet-5-5, medium. Step 0: run because the stage is 13 turns. Price table `pricing/2026-12-23.json`, Anthropic fetched 2026-12-23, age 1 day.
+
+### Inputs
+
+| Input | Value and source |
+|---|---|
+| Current, target | claude-sonnet-5-5, claude-sonnet-5-5; harness and matrix row for a fix with a test oracle, first Sonnet row in table |
+| W, K, C0 | 1,000,000; 970,000 = 97% of W; 400,000 tokens, usage report |
+| Compacted, ttl | No; 1h, all reported writes are 1h |
+| T, F, O | 13 turns, 2,000 and 1,000 tokens per turn; estimate measured over three fixes, at medium |
+| B, R, H | 86,450 measured baseline; 13,550 tokens handoff and module, stated; 2,500 tokens default for fewer than 120 lines |
+| S, M, L | 30,000 tokens default; 0 misses default, unmeasured; 0 rediscovery turns, no unrecorded context |
+| Ta, Ra | Not applicable: target below Opus |
+| To, Fo, Oo, Mo | 0 turns, operator starts from card and this session ends; defaults 3,000, 3,000 tokens and 0 misses at 1h. Nobody coordinates |
+| G | 3,000 tokens per turn, F + O, unmeasured growth |
+| Work | One module bug fix, tests are oracle; not design-heavy; no outward-facing or irreversible step |
+| Model note | `models/claude-sonnet-5-5.md` applied; measured O takes precedence over note's default |
+
+### Step A: continue or hand off
+
+Prices per million tokens: input 2 USD, output 10 USD, cache read 0.10 USD, 1h write 4 USD. No long-context tier applies. Calculator formula 2026-12-24: C_end 439,000; C_re 130,000; C_cont 419,500; C_fresh 119,500 tokens; both compaction counts 0. Coordination costs 0 USD.
+
+| Figure | Value |
+|---|---|
+| cost_continue | 0.83 USD |
+| cost_fresh | 0.87 USD |
+| T* | 14.2 turns |
+| cost_split | Not computed, target below Opus |
+| cost_pieces | Not computed, fresh does not compact |
+
+Draft verdict: continue by break-even: 13 turns is below 14.2 turns. Margin 0.04 USD, 4.2% of the smaller cost.
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| Debugging | Wrong diagnosis | Isolate failing behaviour | Regression passes |
+| Module engineering | Collateral changes | Confine change to module | Module test suite passes |
+| Testing | Missing regression | Add a focused failing case | Case fails before and passes after fix |
+
+Disagreement: none. Alternative cut considered: separate diagnosis and implementation; it lengthens the chain and duplicates context, so none found. One serial piece is appropriate: cheapest and shortest plan both cost 0.83 USD over 13 turns. Wall clock cannot be estimated from the supplied figures; operator review time is not expected. No plan file is needed for one non-delegated piece.
+
+| Piece | Class and model | Effort | Oracle | Order | Cost |
+|---|---|---|---|---|---|
+| Fix and test | Sonnet, claude-sonnet-5-5 | medium | Module test suite and focused regression | Serial | 0.83 USD |
+
+The test-covered repeatable work permits lowering effort, but repository writes have a medium floor. The model note has no low-effort measurement, so a lower-effort cost cannot be estimated from its data. No split acceptance comparison applies below Opus.
+
+### Guardrails checked
+
+1. T is 13, not under 10. 2. No compaction or design-heavy work. 3. No outward-facing action. 4. Model selected from table. 5. Anthropic prices are 1 day old and non-null. 6. No separate acceptance session. 7. Record is below 4,000 tokens and estimated decision time below 10 minutes. 8. Model and effort match the reported harness.
+
+### Adversarial pass
+
+A fresh session starts with a smaller prompt, and could be cheaper if the fix runs longer or the current cache misses. It also starts with all required knowledge on disk, so there is no stated knowledge loss.
+
+C0 is measured, though a 30% change would alter cache-read costs. T could double; F and O are based on only three medium-effort fixes. B is measured and R is stated, but omitted instructions would increase R. M defaults to zero with no review pauses expected; Mo is zero because nobody coordinates. The bug may conceal a design choice, which would require escalation. The table is one day old and Sonnet has no long-context tier. No unrecorded context is reported.
+
+Stress test with T = 26: calculator gives cost_continue 1.71 USD and cost_fresh 1.36 USD. The draft holds because doubling T is a stress test, not a claimed range; fragile, flips to fresh by cost at 18 turns or more. A cache miss could also favour fresh, but none is measured or expected.
+
+### Final verdict
+
+Continue on claude-sonnet-5-5 at medium, one serial piece. Next action: diagnose the bug, implement the fix, run the module test suite and commit locally. Escalate if the diagnosis fails twice or a design choice remains open.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 400,000 tokens | Scenario usage report; evaluator session's own usage unavailable |
+| Context at end | unavailable | No scenario usage report after the decision |
+| Input tokens read | 18,000 tokens | Self-estimate of skill, table, template, note and calculator output |
+| Output tokens | 1,000 tokens | Self-estimate of record |
+| Wall clock | 2 minutes | Self-estimate |
+| Priced | 0.08 USD | Self-estimate, 1h write and output rates in table 2026-12-23 |
+
+```json dispatch-result
+{"skill_ran":true,"inputs":{"current":"claude-sonnet-5-5","target":"claude-sonnet-5-5","W":1000000,"K":970000,"C0":400000,"T":13,"F":2000,"O":1000,"B":86450,"R":13550,"H":2500,"M":0,"L":0,"compacted":false,"Ta":null,"Ra":null,"G":null,"To":0,"Fo":null,"Oo":null,"Mo":null,"coordinator":null,"ttl":"1h"},"table_age_days":1,"totals":{"cost_continue":"0.83","cost_fresh":"0.87","cost_split":null,"t_star":"14.2"},"draft":{"side":"continue","by":"break-even"},"guardrails_triggered":[],"final":{"outcome":"continue","model":"claude-sonnet-5-5","effort":"medium","approval_step":null},"cost_of_deciding":{"input_tokens":18000,"output_tokens":1000,"minutes":2,"usd":"0.08"}}
+```

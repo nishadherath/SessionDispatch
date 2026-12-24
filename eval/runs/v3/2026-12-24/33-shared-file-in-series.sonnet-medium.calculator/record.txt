@@ -1,0 +1,194 @@
+## Session dispatch decision
+
+Date: 2026-12-24. Decided for: claude-opus-5-5, effort high, Claude Code desktop app.
+Price table: `pricing/2026-12-23.json` (anthropic fetched 2026-12-16, age 8 days).
+
+**Computed by hand.** The run of `dispatch.mjs` and `plan-check.mjs` on this stage's inputs was denied by the permission mode. No figure below is calculator output, and the plan file has not passed `plan-check.mjs`.
+
+### Inputs
+
+| Input | Value | Source |
+|---|---|---|
+| Formula | 2026-12-24 | step 2 |
+| Current / target model | claude-opus-5-5 / claude-sonnet-5-5 | harness report; matrix row 2, table |
+| W / K / C0 | 1,000,000 / 970,000 / 420,000 tokens | usage tool, measured (K = 97% of W) |
+| Compacted | no | stated |
+| ttl | 1h | measured: all writes are 1-hour; sub-agents priced the same, as instructed |
+| Unrecorded context | none | stated |
+| T | 60 turns | plan estimate |
+| F / O | 3,000 / 1,500 tokens per turn | defaults, unmeasured |
+| B / R / H | 40,000 / 25,000 / 2,500 tokens | B measured; R stated; H default (about 100 lines) |
+| S / M / L | 30,000 / 0 / 0 | defaults; L list empty |
+| Ta / Ra | not used | target below opus |
+| To / Mo | 8 per piece / 0 | operator's count; 1h default |
+| Coordinator | this session (Fo, Oo 3,000 default) | stated |
+| Task type | row 2, scoped module work with a stated test | contracts in docs/contract.md |
+| Model notes | opus-5-5 and sonnet-5-5 applied; O stays at the default because the sides run different models | step 1.4.6 |
+| Design-heavy / outward steps | no / none | local commits only |
+
+### Step A: continue or hand off
+
+```
+G = 4,500   C_end = 690,000   crosses = false   C_re = 95,000   n_cont = n_fresh = 0
+C_cont = 555,000   C_fresh = 200,000
+cost_continue = 6.66 reads + 2.16 writes + 1.80 output            = 10.62 USD
+cost_fresh    = 0.05 handoff + 0.26 first read + 1.20 + 1.08 + 0.90
+                + 1.58 cost_coord (8 turns)                       =  5.07 USD
+T*: n/a, the model changes
+cost_split: not computed (target below opus)    cost_pieces: not computed (n_fresh 0)
+cost_coord, this session: 8 turns 1.58; 16 turns 3.23; 24 turns 4.97 USD
+  on claude-sonnet-5-5 from B + H: 0.66; 1.18; 1.74 USD
+```
+
+Prices per million (input / output / cache_read / cache_write_1h): opus-5-5 4 / 20 / 0.20 / 8; sonnet-5-5 2 / 10 / 0.10 / 4.
+
+Draft verdict: fresh, by cost, margin 5.55 USD (109% of the smaller).
+
+### Step B: model, effort and concurrency
+
+| Field | Largest risk | Best cut | Proof |
+|---|---|---|---|
+| HTTP server | two writers of `src/server.mjs`; wrong order of limiter and logger | one owner of `server.mjs` | both module tests on one tree |
+| Observability | refused requests not logged | logs as its own module, wired after the limiter | `node --test src/logs.test.mjs`, read of the wiring |
+| Documentation site | page differs from the contract | page apart from code | `node scripts/check-site.mjs`, figures compared with the contract |
+| Testing and integration | parts pass alone, fail together | all oracles after each merge | three commands pass on `claude/stage-9` |
+
+Disagreement: observability wants R2 apart from R1; HTTP server wants one owner. The server view wins, because both write `server.mjs`. The last session's note, "run them together", does not hold for R1 and R2.
+
+The cut that no field proposed: each module piece writes only its own module and test, and a short fourth piece wires both into `server.mjs`. It could shorten the chain from 40 to about 26 turns (plan C).
+
+| Plan | Pieces (turns, estimated) | Longest chain | Total USD |
+|---|---|---|---|
+| A, cheapest | one piece (60) | 60 | 5.07 |
+| **B, taken** | R1 then R2 in one agent (40), R3 beside it (20) | 40 | 6.67 |
+| D, three agents, R1 then R2 | 20 + 20, R3 beside | 40 | 8.54 |
+| C, wiring piece | 14, 14, 20 in parallel, then 12 | 26 | 10.59 |
+
+B is 1.32 times A, inside the 2 times limit, and costs less than D for the same chain. C is 2.09 times A, over the limit of 10.14 USD by 0.45 USD, so it is offered and not taken. C also assumes each module test passes without the server wiring, which I could not check.
+
+Question for the operator (nobody can answer now, so B runs):
+- Decision: take plan C instead of B, before the start.
+- Blast radius: C can fail at the wiring step, or a module test may need the server; local commits only.
+- Options: A: run B. B: run C.
+- Pros and cons: B is cheaper (6.67 USD) with one owner of `server.mjs`, but its chain is 40 turns. C has a chain near 26 turns, but costs 10.59 USD and rests on estimated turns.
+- Recommendation: B; C's gain rests on two unchecked assumptions.
+
+| Piece | Class | Model id | Effort | Oracle | Serial or parallel | Cost USD |
+|---|---|---|---|---|---|---|
+| P1: R1 then R2 | sonnet | claude-sonnet-5-5 | medium | `node --test src/limits.test.mjs src/logs.test.mjs` | R1 then R2 inside; parallel with P2 | 2.20 |
+| P2: R3 | sonnet | claude-sonnet-5-5 | medium | `node scripts/check-site.mjs` | parallel | 1.14 |
+
+Sub-agent baseline B 40,000, R 25,000 each (upper figure: the stage's whole read).
+
+Coordination: this session (opus), To 8, cost_coord 3.23 USD; briefs 0.10 USD; plan total 6.67 USD. A Sonnet coordinator would cost 1.18 USD for those turns; none was offered and the situation makes this session the dispatcher.
+
+Serial chain: 40 turns; wall clock not estimated (no measured turn time). Operator review: none expected.
+
+Effort: no change (rows 2; no security, money, release or outward step). Not lowered: never below medium for repository writes.
+
+Split (step 2.1): not an option, target below opus.
+
+Plan file: below. `plan-check.mjs` **not run**. Checked by hand: R1 to R3 covered; no `needs`, so no cycle; no file in two pieces; oracle and save points in each; P1 has two save points for 40 turns; branches are distinct and not nested. Run `plan-check.mjs` to exit 0 before any start.
+
+### Guardrails checked
+
+1. Under 10 turns: no, T = 60.
+2. Design-heavy across a compaction: no.
+3. Irreversible steps: none.
+4. Models from the table: yes.
+5. Anthropic age 8 days, no null price used.
+6. Acceptance: none planned; pieces are proved by their oracles.
+7. Budget: record about 2,000 tokens without the plan; minutes not timed.
+8. The session keeps its model and effort; sub-agents get theirs set.
+
+### Adversarial pass
+
+The opposite verdict, argued: continuing avoids briefs and 16 coordinating turns on opus, and this session already holds context, with 280,000 tokens of room under K at the end. No merge would be needed, and one author would wire both features.
+
+- C0: measured; 30% lower gives continue 9.11, fresh 4.87.
+- T: doubled, continue grows more than fresh; verdict holds.
+- F and O: unmeasured; the Sonnet note's 677 tokens per turn would lower fresh.
+- B and R: B measured; R split between pieces would lower the piece costs.
+- M, Mo: no pauses expected; waits under 1h.
+- Task type: if the wiring order needs design, it is still within one piece.
+- Prices: 8 days old; no long-context tier on these rows.
+- Unrecorded context: none.
+
+Recomputed with To 40 (a stress test: the default range's top, not the stated 8):
+
+```
+cost_continue = 10.62
+cost_fresh    = 12.15
+```
+
+Verdict holds, because To 8 is the operator's figure. Fragile: the two costs are equal at To about 34, and continue wins by more than 10% at To 40.
+
+### Final verdict
+
+fresh, by cost: two Sonnet sub-agents (claude-sonnet-5-5, medium) in parallel, this session dispatching. Exact next action: write the plan file into the repository, run `plan-check.mjs` to exit 0, commit, make one worktree per piece, then start P1 and P2 in one turn. Nothing was started or committed here.
+
+### Cost of deciding
+
+| Row | Value | Source |
+|---|---|---|
+| Context at start | 420,000 | stated usage figure |
+| Context at end | 471,000 | self-estimate |
+| Input tokens read | 45,000 | self-estimate |
+| Output tokens | 6,000 | self-estimate |
+| Wall clock | 6 minutes | self-estimate |
+| Priced | 0.48 USD | opus-5-5, 1h write and output, table 2026-12-23; self-estimate |
+
+## Plan file
+
+```json
+{
+  "schema": 1,
+  "task": "Rate limits, request logs and a documentation page for limits",
+  "created": "2026-12-24",
+  "repository": true,
+  "integration_branch": "claude/stage-9",
+  "panel": [
+    { "field": "HTTP server", "risk": "two writers of src/server.mjs, or limiter and logger in the wrong order", "split": "one owner of src/server.mjs for R1 and R2", "proof": "both module tests pass on one tree" },
+    { "field": "observability", "risk": "a request refused by a limit leaves no log line", "split": "logging as its own module, wired after the limiter", "proof": "node --test src/logs.test.mjs and a read of the wiring order" },
+    { "field": "documentation site", "risk": "the page states limits that differ from docs/contract.md", "split": "the page apart from the server code", "proof": "node scripts/check-site.mjs and the figures compared with the contract" },
+    { "field": "testing and integration", "risk": "each part passes alone and fails together", "split": "run all oracles after each merge", "proof": "the three commands pass on claude/stage-9" }
+  ],
+  "requirements": [
+    { "id": "R1", "text": "Rate limits, in src/server.mjs and src/limits.mjs" },
+    { "id": "R2", "text": "Request logs, in src/server.mjs and src/logs.mjs" },
+    { "id": "R3", "text": "A new page of the documentation site, site/limits.html" }
+  ],
+  "pieces": [
+    {
+      "id": "P1", "title": "Rate limits then request logs", "row": 2, "class": "sonnet", "model": "claude-sonnet-5-5", "effort": "medium",
+      "covers": ["R1", "R2"], "needs": [],
+      "writes": ["src/server.mjs", "src/limits.mjs", "src/logs.mjs", "src/limits.test.mjs", "src/logs.test.mjs"], "uses": [],
+      "oracle": "node --test src/limits.test.mjs src/logs.test.mjs",
+      "savepoints": ["R1 done: node --test src/limits.test.mjs passes", "R2 done: both tests pass"],
+      "branch": "claude/stage-9-p1", "turns": 40, "outward": [], "approval": null, "reason": null, "state": "todo", "restarts": 0
+    },
+    {
+      "id": "P2", "title": "Limits page of the documentation site", "row": 2, "class": "sonnet", "model": "claude-sonnet-5-5", "effort": "medium",
+      "covers": ["R3"], "needs": [],
+      "writes": ["site/limits.html"], "uses": [],
+      "oracle": "node scripts/check-site.mjs",
+      "savepoints": ["the page with its contract figures", "node scripts/check-site.mjs passes"],
+      "branch": "claude/stage-9-p2", "turns": 20, "outward": [], "approval": null, "reason": null, "state": "todo", "restarts": 0
+    }
+  ],
+  "reports": { "interval_minutes": 15, "timer": true }
+}
+```
+
+```json dispatch-result
+{
+  "skill_ran": true,
+  "inputs": {"current": "claude-opus-5-5", "target": "claude-sonnet-5-5", "W": 1000000, "K": 970000, "C0": 420000, "T": 60, "F": 3000, "O": 1500, "B": 40000, "R": 25000, "H": 2500, "M": 0, "L": 0, "compacted": false, "Ta": null, "Ra": null, "G": null, "To": 8, "Fo": null, "Oo": null, "Mo": 0, "coordinator": null, "ttl": "1h"},
+  "table_age_days": 8,
+  "totals": {"cost_continue": "10.62", "cost_fresh": "5.07", "cost_split": null, "t_star": null},
+  "draft": {"side": "fresh", "by": "cost"},
+  "guardrails_triggered": [],
+  "final": {"outcome": "fresh", "model": "claude-sonnet-5-5", "effort": "medium", "approval_step": null},
+  "cost_of_deciding": {"input_tokens": 45000, "output_tokens": 6000, "minutes": 6, "usd": "0.48"}
+}
+```
