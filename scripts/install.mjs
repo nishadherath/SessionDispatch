@@ -61,22 +61,22 @@ const HARNESSES = {
   claude: {
     target: path.join(HOME, ".claude", "skills", NAME),
     file: "the project's AGENTS.md or CLAUDE.md",
-    pointer: "Session dispatch: before a stage of more than ten turns, at any model or\neffort change, after a compaction, or before delegating, run the\n`session-dispatch` skill and paste its record into the handoff.",
+    pointer: "Session dispatch: before a stage of more than ten turns, at any model or\neffort change, after a compaction, or before delegating more\nthan a short read-only task, run the\n`session-dispatch` skill and paste its record into the handoff.",
   },
   codex: {
     target: path.join(HOME, ".codex", "skills", NAME),
     file: path.join(HOME, ".codex", "AGENTS.md"),
-    pointer: "## Session dispatch\n\nBefore a stage of more than ten turns, at any model or reasoning-effort\nchange, after the thread is compacted, or before delegating, read\n`{path}` and follow it. Paste its decision record into the handoff.",
+    pointer: "## Session dispatch\n\nBefore a stage of more than ten turns, at any model or reasoning-effort\nchange, after the thread is compacted, or before delegating more\nthan a short read-only task, read\n`{path}` and follow it. Paste its decision record into the handoff.",
   },
   zcode: {
     target: path.join(HOME, ".zcode", "skills", NAME),
     file: "the project's AGENTS.md or CLAUDE.md",
-    pointer: "Session dispatch: before a stage of more than ten turns, at any model or\neffort change, after a compaction, or before delegating, run the\n`session-dispatch` skill and paste its record into the handoff.",
+    pointer: "Session dispatch: before a stage of more than ten turns, at any model or\neffort change, after a compaction, or before delegating more\nthan a short read-only task, run the\n`session-dispatch` skill and paste its record into the handoff.",
   },
   opencode: {
     target: path.join(HOME, ".config", "opencode", "skill", NAME),
     file: path.join(HOME, ".config", "opencode", "AGENTS.md"),
-    pointer: "## Session dispatch\n\nBefore a stage of more than ten turns, at any model or effort change,\nafter a compaction, or before delegating to a sub-agent, load the\n`session-dispatch` skill and follow it. Paste its decision record into\nthe handoff.",
+    pointer: "## Session dispatch\n\nBefore a stage of more than ten turns, at any model or effort change,\nafter a compaction, or before delegating more\nthan a short read-only task, load the\n`session-dispatch` skill and follow it. Paste its decision record into\nthe handoff.",
   },
   cline: {
     target: null,
@@ -87,7 +87,7 @@ const HARNESSES = {
   gemini: {
     target: null,
     file: path.join(HOME, ".gemini", "GEMINI.md"),
-    pointer: "## Session dispatch\n\nBefore a stage of more than ten turns, at any model change, when\n`/stats` shows the context past 60 percent, or before delegating, read\n`{path}` and follow it. Paste its decision record into the handoff.",
+    pointer: "## Session dispatch\n\nBefore a stage of more than ten turns, at any model change, when\n`/stats` shows the context past 60 percent, or before delegating more\nthan a short read-only task, read\n`{path}` and follow it. Paste its decision record into the handoff.",
   },
 };
 

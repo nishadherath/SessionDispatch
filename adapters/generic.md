@@ -24,7 +24,8 @@ fires.
 
 Before a stage of more than ten turns, at any model or effort change,
 after a compaction, when the context is past 60 percent of the window,
-or before delegating, read
+or before delegating more
+than a short read-only task, read
 `<absolute path>/session-dispatch/SKILL.md` and follow it. Paste its
 decision record into the handoff.
 ```

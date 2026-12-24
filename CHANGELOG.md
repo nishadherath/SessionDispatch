@@ -2,6 +2,9 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-24: Decision D40. Trigger 4 of the skill covers delegated work that writes files or takes
+  more than 10 turns. A short sub-agent that only reads and answers does not call the skill. The
+  pointer blocks of the adapters say the same: paste the new block where you pasted the old one.
 - 2026-12-24: Version 1.5.0 (`package.json`; the tag `v1.5.0`). The work since `v1.4.0`: Stages T2,
   V1, V2 and V3, in the entries below. Acceptance: `docs/acceptance-2026-12-24-stage-v3.md`. After
   this tag the gate refuses a tree with the older version: merge `main` into an open branch first.

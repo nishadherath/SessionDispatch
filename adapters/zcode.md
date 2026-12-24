@@ -25,7 +25,8 @@ Claude Code pointer block in the project's instruction file.
 
 ```
 Session dispatch: before a stage of more than ten turns, at any model or
-effort change, after a compaction, or before delegating, run the
+effort change, after a compaction, or before delegating more
+than a short read-only task, run the
 `session-dispatch` skill and paste its record into the handoff.
 ```
 

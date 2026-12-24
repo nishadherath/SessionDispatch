@@ -98,8 +98,9 @@ Run it when any of these holds:
 2. The model class or the effort level is about to change.
 3. The session has just been compacted, or the context is past 60
    percent of the window.
-4. Work is about to be delegated to a sub-agent, a sub-session or
-   another harness.
+4. Work that writes files, or that takes more than 10 turns, is about to
+   be delegated to a sub-agent, a sub-session or another harness. A short
+   sub-agent that only reads and answers does not call the skill.
 5. The operator asked for it, with `/session-dispatch` or in words. Then it
    always runs, for work of each size. One exception: when the whole text
    after the command is `off`, the operator ends the orders for this
