@@ -2,6 +2,9 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-26: price table of 2026-12-26. Anthropic, OpenAI, DeepSeek, Kimi and GLM re-read live. No figure
+  changed. Google keeps its read date of 2026-12-24: its page does not list `gemini-4-argon`, so the
+  family was not read in full.
 - 2026-12-24: Version 1.6.0 (`package.json`; the tag `v1.6.0`). The work since `v1.5.0`, in the entries
   below: decision D40, the model notes of Stage W1 and the price table of 2026-12-24. After this tag
   the gate refuses a tree with the older version: merge `main` into an open branch first.
