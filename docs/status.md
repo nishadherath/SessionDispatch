@@ -7,8 +7,9 @@ estimate moves by more than a quarter (AGENTS.md rule 11). Handoffs in
 `docs/handoffs/` are the per-stage snapshots; the roadmap and its
 arithmetic are in the newest `docs/assessment-YYYY-MM-DD.md`.
 
-Last updated: 2026-12-24, seventy-ninth update, by the session of Stages T2, V2 and V3 (claude-opus-5-6, high).
-Done since the last update: the release `v1.6.0`. It holds decision D40, the model notes of Stage W1 and the price table of 2026-12-24. The operator said: "Once all the work is done, commit, merge to main, tag and push. Once the push is confirmed, delete any unused work trees and/or branches. install."
+Last updated: 2026-12-26, eightieth update, by the scheduled price refresh session (claude-opus-5-6).
+Done since the last update: the price table of 2026-12-26. All six families were read live and no figure changed. The operator decided on 2026-12-26 to remove the row `gemini-4-argon` ("Remove the row"), because the Google page no longer lists it.
+Done on 2026-12-24: the release `v1.6.0`. It holds decision D40, the model notes of Stage W1 and the price table of 2026-12-24. The operator said: "Once all the work is done, commit, merge to main, tag and push. Once the push is confirmed, delete any unused work trees and/or branches. install."
 The CI run on `6830338` passed on Ubuntu, on Windows and on Node 20. GitHub cancelled its macOS job, so macOS is not confirmed.
 The evaluation has no run on `gpt-6.3-astra` and `gemini-helium`. The session chose their classes (`fable` and `sonnet`), and the operator can change them.
 Session dispatch: continue on the same model. Fewer than 10 turns remained, so guardrail 1 refuses a handoff.

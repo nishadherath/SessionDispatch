@@ -2,6 +2,9 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-26: The row `gemini-4-argon` is removed from the price table of 2026-12-26 (the operator's decision).
+  The Google page no longer lists the model. Google is now read in full, with the read date 2026-12-26,
+  and no figure changed. The model that each class selects is unchanged.
 - 2026-12-26: price table of 2026-12-26. Anthropic, OpenAI, DeepSeek, Kimi and GLM re-read live. No figure
   changed. Google keeps its read date of 2026-12-24: its page does not list `gemini-4-argon`, so the
   family was not read in full.

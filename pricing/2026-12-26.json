@@ -17,7 +17,8 @@
     "2026-12-06: Anthropic, OpenAI and Google read live by one sub-agent each. Anthropic and OpenAI figures are unchanged. Google: gemini-4-carbon and gemini-4-argon now 4 / 20 / 0.20 (introductory prices ended 2026-11-30); gemini-4-argon is deprecated (see its note). gemini-2.5-pro and gemini-2.5-flash are removed: the pricing page no longer lists a standard text rate for either, so no figure can be verified. The first-listed model of each class is unchanged (fable gemini-4-carbon, opus gemini-4-neon, sonnet gemini-4-hydrogen, haiku gemini-3.5-flash-lite). gemini-3.8-flash and gemini-3.6-flash double on 2027-01-01 (1.5 / 7.5 / 0.15); refresh by 2026-12-31. The 2026-11-20 notes on introductory prices are superseded by this one. The deepseek and glm families list no models; kimi rows stay null (not read in this stage).",
     "2026-12-12 (Stage N2a): each model row gains an effort field ({ levels, default, map } or null) and each family gains effort_source, effort_fetched and effort_fetched_by. The levels were read live on 2026-12-12 from the pages in effort_source. effort_fetched has no maximum age; the price figures keep the max_age_days rule and are unchanged. A null effort means the page did not give the levels; the plan then says the levels are unknown. The deepseek, kimi and glm rows are null by decision D26 (open). This file was edited in place so that the fixed-day tests of the gate keep a table that is not dated in their future; the next refresh copies the fields through scripts/pricing-new.mjs.",
     "2026-12-22: Anthropic and Google read live. claude-opus-5-6 and claude-sonnet-5-6 added, listed before the 5.5 rows so that the classes opus and sonnet resolve to them. Google figures unchanged; the page of this day warns that from 2027-01-12 cache writes on all Gemini 4 models cost 1.25 times base input, which this table does not yet apply. OpenAI, DeepSeek, Kimi and GLM were not read (fetched 2026-12-19, 3 days old).",
-    "2026-12-24: OpenAI and Google read live, at the operator's request to add the latest models. gpt-6.3-astra (fable) and gemini-helium (sonnet) added, each listed first in its class, so the class fable of OpenAI and the class sonnet of Google resolve to them; the prices equal those of gpt-6.2-astra and gemini-4-hydrogen, so no cost changes. The session placed both classes by the vendor's own tiers. Every earlier figure is unchanged. Two changes are announced: on 2027-01-01 gemini-3.8-flash and gemini-3.6-flash double (1.5 / 7.5 / 0.15), and on 2027-01-12 cache writes on all Gemini 4 models cost 1.25 times base input (a 5-minute lifetime). Refresh on or after each day; until then this table is correct. Specialised models (healthcare, law, cyber, live, image, speech) are not listed. Anthropic was read 2026-12-22 and was not read again."
+    "2026-12-24: OpenAI and Google read live, at the operator's request to add the latest models. gpt-6.3-astra (fable) and gemini-helium (sonnet) added, each listed first in its class, so the class fable of OpenAI and the class sonnet of Google resolve to them; the prices equal those of gpt-6.2-astra and gemini-4-hydrogen, so no cost changes. The session placed both classes by the vendor's own tiers. Every earlier figure is unchanged. Two changes are announced: on 2027-01-01 gemini-3.8-flash and gemini-3.6-flash double (1.5 / 7.5 / 0.15), and on 2027-01-12 cache writes on all Gemini 4 models cost 1.25 times base input (a 5-minute lifetime). Refresh on or after each day; until then this table is correct. Specialised models (healthcare, law, cyber, live, image, speech) are not listed. Anthropic was read 2026-12-22 and was not read again.",
+    "2026-12-26: all six families read live; no figure changed. gemini-4-argon is removed on the operator's decision of this day: the pricing page does not list it, and the vendor routes it to gemini-4-carbon from 2026-12-15. Earlier notes that name it are history. The first-listed model of each class is unchanged."
   ],
   "families": {
     "anthropic": {
@@ -452,8 +453,8 @@
     },
     "google": {
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "fetched": "2026-12-24",
-      "fetched_by": "live read 2026-12-24 of https://ai.google.dev/gemini-api/docs/pricing (it redirects to aistudio.google.com/docs/pricing; the raw page, read directly); Standard Paid Tier rates; every earlier figure is unchanged; gemini-helium added, its input and output the same on https://aistudio.google.com/docs/choosing-a-model; the page does not list gemini-4-argon (see its note); implicit caching charges no write surcharge (cache_write equals input) until 2027-01-12 (see the note of 2026-12-24)",
+      "fetched": "2026-12-26",
+      "fetched_by": "live read 2026-12-24 of https://ai.google.dev/gemini-api/docs/pricing (it redirects to aistudio.google.com/docs/pricing; the raw page, read directly); Standard Paid Tier rates; every earlier figure is unchanged; gemini-helium added, its input and output the same on https://aistudio.google.com/docs/choosing-a-model; gemini-4-argon, which the page does not list, was removed 2026-12-26 and the other rows were read again that day, unchanged; implicit caching charges no write surcharge (cache_write equals input) until 2027-01-12 (see the note of 2026-12-24)",
       "effort_source": "https://aistudio.google.com/docs/thinking",
       "effort_fetched": "2026-12-24",
       "effort_fetched_by": "live read 2026-12-24 of https://aistudio.google.com/docs/thinking (the table \"Model | Default Thinking | Levels Supported\"); gemini-helium added; the other rows are unchanged; gemini-2.5-flash-lite lists low, medium and high with thinking Off by default, so its default is null (Off is not a level); gemini-4-argon is not in the table of the page: it is deprecated and routes to gemini-4-carbon from 2026-12-15",
@@ -504,29 +505,6 @@
           "cache_read": 0.15,
           "cache_write": 3,
           "note": "Standard Paid Tier rates (no introductory pricing). Unified 1M context window, implicit caching only."
-        },
-        "gemini-4-argon": {
-          "class": "opus",
-          "effort": {
-            "levels": [
-              "low",
-              "medium",
-              "high"
-            ],
-            "default": "medium",
-            "map": {
-              "low": "low",
-              "medium": "medium",
-              "high": "high",
-              "xhigh": "high",
-              "max": "high"
-            }
-          },
-          "input": 4,
-          "output": 20,
-          "cache_read": 0.2,
-          "cache_write": 4,
-          "note": "Read 2026-12-24. The pricing page no longer lists this model. https://ai.google.dev/gemini-api/docs/deprecations says it is deprecated and that from 2026-12-15 requests to it route to gemini-4-carbon at Carbon rates, so these figures are the gemini-4-carbon Standard Paid Tier figures of the pricing page read on the same day."
         },
         "gemini-helium": {
           "class": "sonnet",
