@@ -2,6 +2,9 @@
 
 User-visible changes to SessionDispatch, newest first. One entry for each change: the date, the stage, what changed.
 
+- 2026-12-26: Version 1.6.1 (`package.json`; the tag `v1.6.1`). The price table of 2026-12-26, in the two
+  entries below. After this tag the gate refuses a tree with the older version: merge `main` into an
+  open branch first.
 - 2026-12-26: The row `gemini-4-argon` is removed from the price table of 2026-12-26 (the operator's decision).
   The Google page no longer lists the model. Google is now read in full, with the read date 2026-12-26,
   and no figure changed. The model that each class selects is unchanged.
